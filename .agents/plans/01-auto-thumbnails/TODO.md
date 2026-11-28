@@ -9,8 +9,8 @@
 - [x] `frame.tsx`: on img error, reads the status (2xx pending, else failed), so a failure remembered before page load does not pulse forever
 - [x] `POST /api/thumbs` and `bin/irsim thumbs [--page] [--board] [--force]`
 - [x] Tests: `tests/thumbs-queue.test.ts`, 202 and failure cases in `tests/thumbs-route.test.ts`
-- [x] Verify: typecheck, lint, 44 tests in 4 files; live on CRM: 202 then 200 WebP, `irsim thumbs` queued 210, all 211 rendered, 0 failed
-- [ ] Browser pass: zoom out below 25% on CRM and watch the boards fill in (user)
+- [x] Verify: typecheck, lint, 44 tests in 4 files; live on a project: 202 then 200 WebP, `irsim thumbs` queued 210, all 211 rendered, 0 failed
+- [ ] Browser pass: zoom out below 25% on a project and watch the boards fill in (user)
 - [x] Standalone build includes `playwright-core` for `/api/thumbs`: `bun run build` lists it in both thumbs routes' `.nft.json` and in `.next/standalone/node_modules` (14 MB of 56 MB)
 
 ## Revision: installed browser
@@ -19,7 +19,7 @@
 - [x] `src/lib/browser-path.ts`: find the installed browser (order in PLAN.md), `launchChromium` uses it as `executablePath`, Playwright's download as the last fallback, error text names `IRSIM_BROWSER`
 - [x] Tests for the lookup order with a fake `PATH` and env
 - [x] README: the browser requirement and `IRSIM_BROWSER`, drop the `playwright install` line
-- [x] Verify: 17 tests in 3 files, typecheck, lint; CRM `Leads`, `LeadDetail`, `Badge` rendered by headless Brave with `PLAYWRIGHT_BROWSERS_PATH=/nonexistent`; `bun run build` contains `playwright-core`
+- [x] Verify: 17 tests in 3 files, typecheck, lint; project boards rendered by headless Brave with `PLAYWRIGHT_BROWSERS_PATH=/nonexistent`; `bun run build` contains `playwright-core`
 - [x] A bad `IRSIM_BROWSER` stops the thumbnail queue like a missing browser, instead of failing once per board
 
 ## Revision: review fixes

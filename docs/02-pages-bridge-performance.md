@@ -76,7 +76,7 @@ Ordered by expected gain per change.
 ## Risks
 
 - **Mods need Claude Code 2.1.287 or later, interactive.** `claude -p` and older builds get the CLI fallback only.
-- **Plugin install** is one-time per machine: `claude plugin marketplace add ./plugins` then `claude plugin install design-canvas@bond`. `claude plugin validate plugins/design-canvas` runs in the plugin task.
+- **Plugin install** is one-time per machine: `claude plugin marketplace add ./plugins` then `claude plugin install design-canvas@local`. `claude plugin validate plugins/design-canvas` runs in the plugin task.
 - **Line stamps** add one attribute per element. Every `[data-…]` selector in `design/` names a specific attribute (`data-slot`, `data-state`, …), so none matches `data-dc-at`.
 - **Thumbnails** are a Playwright run over 181 boards, about 2 to 3 minutes; it runs through `ajq`, on demand, never on canvas start.
 
@@ -181,7 +181,7 @@ Reply to each with design_canvas {action: "reply", id, body}; resolve with {acti
 Ids: c_…, c_…
 ```
 
-Plugin `plugins/design-canvas/`, marketplace `plugins/.claude-plugin/marketplace.json` (name `bond`):
+Plugin `plugins/design-canvas/`, marketplace `plugins/.claude-plugin/marketplace.json` (name `local`):
 
 | Piece | Behaviour |
 | --- | --- |

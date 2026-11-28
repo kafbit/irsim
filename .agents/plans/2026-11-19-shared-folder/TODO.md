@@ -4,4 +4,4 @@
 - [x] Export: inject CSS and modules, copy the folder
 - [x] Tests for each part
 - [x] Docs: runtime doc, agents block, irsim-workflow skill
-- [x] Verify, PR, tell the CRM session
+- [x] Verify, PR, tell the project session

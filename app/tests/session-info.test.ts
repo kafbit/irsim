@@ -32,7 +32,7 @@ describe('session info', () => {
   })
 
   it('replaces every character outside letters and digits with a dash', () => {
-    expect(projectSlug('/home/assawalhy/Projects/irsim')).toBe('-home-assawalhy-Projects-irsim')
+    expect(projectSlug('/home/me/projects/irsim')).toBe('-home-me-projects-irsim')
     expect(projectSlug(cwd)).toBe('-work-my-app-1')
   })
 
