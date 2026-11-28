@@ -404,7 +404,7 @@ const runtimeChecks = async (root, env) => {
   const running = await probeCanvas(port)
   checks.push(
     running
-      ? check('canvas', 'runtime', 'canvas', 'ok', `http://localhost:${port}`)
+      ? check('canvas', 'runtime', 'canvas', 'ok', `http://${env.IRSIM_PUBLIC_HOST?.trim() || 'localhost'}:${port}`)
       : check(
           'canvas',
           'runtime',

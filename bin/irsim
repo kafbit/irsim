@@ -361,10 +361,11 @@ const serve = async (args) => {
     ;({ port, serving } = await canvasPort(root))
   }
   const url = `http://localhost:${port}`
+  const shown = `http://${process.env.IRSIM_PUBLIC_HOST?.trim() || 'localhost'}:${port}`
   if (serving) {
     const stamp = buildStamp()
     if (stamp !== null && (await restartRunning(port, url, stamp))) return
-    console.log(`irsim: ${url} (already running)`)
+    console.log(`irsim: ${shown} (already running)`)
     return
   }
   await register(design)
@@ -373,7 +374,7 @@ const serve = async (args) => {
     IRSIM_DESIGN_DIR: design,
     IRSIM_ROOT: root,
     PORT: String(port),
-    HOSTNAME: '127.0.0.1',
+    HOSTNAME: process.env.IRSIM_HOST?.trim() || '127.0.0.1',
     IRSIM_VERSION: installedVersion(),
     IRSIM_BUILD: buildStamp() ?? '',
     IRSIM_LAUNCHER: join(ROOT, 'bin', 'irsim'),
@@ -406,7 +407,7 @@ const serve = async (args) => {
     argv = ['dev', '--port', String(port)]
     childCwd = APP
   }
-  console.log(`irsim: ${url}`)
+  console.log(`irsim: ${shown}`)
   let active = null
   let pidFile = null
   let movedTo = null

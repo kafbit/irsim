@@ -105,6 +105,11 @@ export async function baseUrl($: Engine): Promise<string> {
   return `http://localhost:${(await worktreeOf($)).port}`
 }
 
+export async function publicBaseUrl($: Engine): Promise<string> {
+  const host = ((await $.env.get('IRSIM_PUBLIC_HOST')) ?? '').trim() || 'localhost'
+  return `http://${host}:${(await worktreeOf($)).port}`
+}
+
 export async function api<T>(
   $: Engine,
   path: string,

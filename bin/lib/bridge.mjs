@@ -141,6 +141,7 @@ export const canvasPort = async (root, env = process.env) => {
 }
 
 const baseUrl = (port) => `http://localhost:${port}`
+const publicUrl = (port) => `http://${process.env.IRSIM_PUBLIC_HOST?.trim() || 'localhost'}:${port}`
 
 const request = async (port, path, init = {}) => {
   const url = `${baseUrl(port)}${path}`
@@ -426,7 +427,7 @@ const runTool = async ({ action, ...args }) => {
       ...(page && board ? [`board=${encodeURIComponent(board)}`] : []),
       ...(session ? [`session=${encodeURIComponent(session)}`] : []),
     ].join('&')
-    const url = `${baseUrl(port)}${page ? `/p/${encodeURIComponent(page)}` : '/'}${query ? `?${query}` : ''}`
+    const url = `${publicUrl(port)}${page ? `/p/${encodeURIComponent(page)}` : '/'}${query ? `?${query}` : ''}`
     openBrowser(url)
     return `Canvas open at ${url}${session ? ', listening for comments.' : '.'}`
   }
@@ -1085,7 +1086,7 @@ export const runBridge = async (args) => {
       await leave(port, session)
       return
     case 'url':
-      console.log(baseUrl(port))
+      console.log(publicUrl(port))
       return
     case 'help':
     case '--help':

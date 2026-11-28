@@ -116,6 +116,12 @@ describe('bridge', () => {
     expect(calls[0]?.body).toMatchObject({ author: 'claude', body: 'Fixed the padding' })
   })
 
+  it('prints the url with the public host, or localhost when it is unset or blank', async () => {
+    expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: 'kafbit-box' })).trim()).toBe(`http://kafbit-box:${port}`)
+    expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: '   ' })).trim()).toBe(`http://localhost:${port}`)
+    expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: '' })).trim()).toBe(`http://localhost:${port}`)
+  })
+
   it('prints the claim text for a listening session', async () => {
     const text = (await bridge(['claim', '--session', 'abc123def', '--cwd', ROOT])).trim()
     expect(text).toBe(claimText)
