@@ -24,7 +24,7 @@ const taken =
 
 describe('hashPort', () => {
   it('is stable and stays inside 3200..3299', () => {
-    const root = '/home/me/.herdr/worktrees/CRM/leads-table-and-others'
+    const root = '/home/me/worktrees/my-project/feature-branch'
     expect(hashPort(root)).toBe(hashPort(root))
     for (const path of [root, '/a', '/b/c', '/d/e/f', '']) {
       const port = hashPort(path)

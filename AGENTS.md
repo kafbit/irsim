@@ -74,12 +74,10 @@ On top of the format rules, `irsim lint` checks the geometry of a page and `desi
 
 ## Public repository
 
-irsim is public and open source, and any team can use it. Everything committed here, and every pull request title, body, review and comment, is public.
+irsim is public and open source, and any team can use it. Follow "Keep private details out of public repositories" in the `engineering-discipline` skill from [kafbit/skills](https://github.com/kafbit/skills) (`npx skills add kafbit/skills --skill engineering-discipline`).
 
-- Never write private details: host names, IP addresses, domains, user names, home paths, customer or project names, internal URLs, tokens or keys.
-- Examples, tests, docs and plans use generic values: `my-box`, `example.com`, `/home/me`, `my-project`, `Acme`.
-- Describe a feature by the general case it serves, never by one company's setup. Write "a remote box on a private network", not the name of a team's server.
-- The publisher name in the license, the package scope and the plugin manifests is the only company name the repository uses.
+- Describe a feature by the general case it serves: "a remote box on a private network", not the name of a team's server.
+- Kafbit, the publisher, is the only company name the repository uses: in the license, the package scope and the plugin manifests.
 
 ## Pull request description
 
@@ -100,7 +98,7 @@ The user accepts a board by looking at it in irsim (the Approve button or a repl
   - a new part, state or prop has a board or prop, a table row and a position in `design/canvas.json`,
   - a token change in `app/ui-tokens.css` or `app/globals.css` is copied into every board token block.
 - Report a mismatch as a finding on the app file, and name the board.
-- Check the diff, the commit messages and the pull request text for private details, as "Public repository" lists. Report each one as a finding with its file and line.
+- Check the diff, the commit messages and the pull request text for private details, as the `engineering-discipline` rule in "Public repository" lists. Report each one as a finding with its file and line.
 
 ## Before you finish
 
