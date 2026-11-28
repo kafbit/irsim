@@ -1,4 +1,4 @@
-import { api, baseUrl, listenKey } from './api'
+import { api, listenKey, publicBaseUrl } from './api'
 import type { Claim, Engine, Release } from './api'
 
 const POLL_MS = 2000
@@ -29,7 +29,7 @@ export async function syncPoll($: Engine): Promise<void> {
   const isOn = Boolean(await $.store.get(listenKey(sessionId)))
   if (isOn && !timer) {
     timer = $.clock.every(POLL_MS, () => poll($))
-    const url = await baseUrl($).catch(() => '')
+    const url = await publicBaseUrl($).catch(() => '')
     if (timer) $.ui.status(statusLine(url))
   } else if (!isOn && timer) {
     timer.cancel()

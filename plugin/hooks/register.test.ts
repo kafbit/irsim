@@ -13,7 +13,7 @@ const run = ($: Engine, command: string, args: string) =>
     presentation: { isFullscreen: false, columns: 80 },
   })
 
-type Call = { method: string; path: string; body: unknown; port: string }
+type Call = { method: string; path: string; body: unknown; port: string; host: string }
 type Worktrees = Record<string, { root: string; port: number }>
 
 const DEFAULT_WORKTREES: Worktrees = { '/work/design-app': { root: '/work', port: 3238 } }
@@ -21,7 +21,7 @@ const DEFAULT_WORKTREES: Worktrees = { '/work/design-app': { root: '/work', port
 function world(
   on: On,
   claim: { count: number; text?: string } = { count: 0 },
-  options: { worktrees?: Worktrees; env?: string; submit?: 'drop' | 'reject'; hold?: Promise<void>; lint?: unknown; files?: string[]; texts?: Record<string, string> } = {},
+  options: { worktrees?: Worktrees; env?: string; publicHost?: string; submit?: 'drop' | 'reject'; hold?: Promise<void>; lint?: unknown; files?: string[]; texts?: Record<string, string> } = {},
 ) {
   const worktrees = options.worktrees ?? DEFAULT_WORKTREES
   const session = { cwd: '/work/design-app' }
@@ -39,7 +39,7 @@ function world(
   on('session.start', (_, e) => ({ cwd: e.cwd }))
   on('turn.start', (_, e) => ({ turnId: e.turnId }))
   on('turn.complete', (_, e) => ({ text: e.answer }))
-  on('env.get', () => ({ value: options.env }))
+  on('env.get', (_, e) => ({ value: e.name === 'IRSIM_PUBLIC_HOST' ? options.publicHost : options.env }))
   on('session.id', () => ({ value: SESSION }))
   on('fs.exists', (_, e) => ({ value: (options.files ?? ['/work/.irsim.json']).includes(e.path) }))
   on('fs.read', (_, e) => ({ value: options.texts?.[e.path] ?? '{}' }))
@@ -94,7 +94,7 @@ function world(
     const url = new URL(e.url)
     const method = e.init?.method ?? 'GET'
     const body = e.init?.body ? JSON.parse(e.init.body) : undefined
-    calls.push({ method, path: url.pathname, body, port: url.port })
+    calls.push({ method, path: url.pathname, body, port: url.port, host: url.hostname })
     if (url.pathname === '/api/health') return json({ ok: true, version: 1, root: '/work' })
     if (url.pathname === '/api/pages') {
       return json([
@@ -228,6 +228,7 @@ test('the poll submits one prompt when claim returns comments and none when it r
     path: '/api/comments/claim',
     body: { sessionId: SESSION },
     port: '3238',
+    host: 'localhost',
   })
 })
 
@@ -289,6 +290,7 @@ for (const submit of ['drop', 'reject'] as const) {
           replies: [{ comment: 'c_1', at: '2026-11-08T10:00:00.000Z' }],
         },
         port: '3238',
+        host: 'localhost',
       },
     ])
   })
@@ -435,6 +437,28 @@ test('IRSIM_PORT wins and `irsim port` is not run', async ($, on) => {
 
   expect(text).toContain('http://localhost:4555/')
   expect(w.processes.some((argv) => argv[0] === 'irsim' && argv[1] === 'port')).toBe(false)
+})
+
+test('IRSIM_PUBLIC_HOST sets the host of the open text and the status line, API calls stay on localhost', async ($, on) => {
+  const w = world(on, { count: 0 }, { publicHost: 'my-box' })
+  await $.session.start({ cwd: '/work/design-app', surface: 'terminal', isInteractive: true })
+
+  const { text } = await run($, 'irsim', 'Leads')
+
+  expect(text).toContain('http://my-box:3238/p/sales?board=Leads')
+  expect(w.statuses).toContain('canvas http://my-box:3238 · listening')
+  expect(w.calls.length).toBeGreaterThan(0)
+  expect(w.calls.every((call) => call.host === 'localhost')).toBe(true)
+})
+
+test('a whitespace IRSIM_PUBLIC_HOST falls back to localhost', async ($, on) => {
+  const w = world(on, { count: 0 }, { publicHost: '   ' })
+  await $.session.start({ cwd: '/work/design-app', surface: 'terminal', isInteractive: true })
+
+  const { text } = await run($, 'irsim', 'Leads')
+
+  expect(text).toContain('http://localhost:3238/p/sales')
+  expect(w.statuses).toContain('canvas http://localhost:3238 · listening')
 })
 
 test('the check action reports ok boards in one line and failures with their errors', async ($, on) => {

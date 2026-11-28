@@ -1,4 +1,4 @@
-import { CanvasError, api, baseUrl, ensureServer, listenKey, openUrl, registerSession } from './api'
+import { CanvasError, api, ensureServer, listenKey, openUrl, publicBaseUrl, registerSession } from './api'
 import type { Comment, Engine, Page, PageSummary } from './api'
 import { syncPoll } from './poll'
 
@@ -46,7 +46,7 @@ export async function openCanvas($: Engine, target: Target | string): Promise<st
     ...(page && board ? [`board=${encodeURIComponent(board)}`] : []),
     `session=${encodeURIComponent(sessionId)}`,
   ].join('&')
-  const url = `${await baseUrl($)}${page ? `/p/${encodeURIComponent(page)}` : '/'}?${query}`
+  const url = `${await publicBaseUrl($)}${page ? `/p/${encodeURIComponent(page)}` : '/'}?${query}`
   await openUrl($, url)
   return `Canvas open at ${url}, listening for comments.`
 }
