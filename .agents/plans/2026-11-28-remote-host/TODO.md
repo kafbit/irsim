@@ -5,4 +5,3 @@
 - [x] `IRSIM_PUBLIC_HOST` in `plugin/hooks/api.ts` links used by `plugin/hooks/canvas.ts` and `plugin/hooks/poll.ts`
 - [x] Tests for both variables and the defaults
 - [x] Affected tests, lint and typecheck green
-- [x] Box `~/.bashrc` sets `IRSIM_HOST=0.0.0.0` and `IRSIM_PUBLIC_HOST=kafbit-staging-1` (after release)

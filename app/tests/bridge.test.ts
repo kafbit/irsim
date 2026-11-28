@@ -117,7 +117,7 @@ describe('bridge', () => {
   })
 
   it('prints the url with the public host, or localhost when it is unset or blank', async () => {
-    expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: 'kafbit-box' })).trim()).toBe(`http://kafbit-box:${port}`)
+    expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: 'my-box' })).trim()).toBe(`http://my-box:${port}`)
     expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: '   ' })).trim()).toBe(`http://localhost:${port}`)
     expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: '' })).trim()).toBe(`http://localhost:${port}`)
   })

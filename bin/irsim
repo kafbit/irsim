@@ -315,7 +315,7 @@ const fetchBuild = async (port) => {
   }
 }
 
-const restartRunning = async (port, url, stamp) => {
+const restartRunning = async (port, shown, stamp) => {
   const running = await fetchBuild(port)
   if (running === undefined || running === stamp) return false
   let response
@@ -328,16 +328,16 @@ const restartRunning = async (port, url, stamp) => {
     return false
   }
   if (response.status === 409 || response.status === 404) {
-    console.log(`irsim: ${url} runs an older build, stop it and run irsim serve again`)
+    console.log(`irsim: ${shown} runs an older build, stop it and run irsim serve again`)
     return true
   }
   if (response.status !== 202) return false
-  console.log(`irsim: ${url} (restarting on the new build)`)
+  console.log(`irsim: ${shown} (restarting on the new build)`)
   const deadline = Date.now() + 30_000
   while (Date.now() < deadline) {
     await new Promise((done) => setTimeout(done, 500))
     if ((await fetchBuild(port)) === stamp) {
-      console.log(`irsim: ${url} (running the new build)`)
+      console.log(`irsim: ${shown} (running the new build)`)
       return true
     }
   }
@@ -360,11 +360,10 @@ const serve = async (args) => {
   } else {
     ;({ port, serving } = await canvasPort(root))
   }
-  const url = `http://localhost:${port}`
   const shown = `http://${process.env.IRSIM_PUBLIC_HOST?.trim() || 'localhost'}:${port}`
   if (serving) {
     const stamp = buildStamp()
-    if (stamp !== null && (await restartRunning(port, url, stamp))) return
+    if (stamp !== null && (await restartRunning(port, shown, stamp))) return
     console.log(`irsim: ${shown} (already running)`)
     return
   }
@@ -405,6 +404,7 @@ const serve = async (args) => {
     if (!existsSync(next)) fail(`run bun install in ${APP} first`)
     command = next
     argv = ['dev', '--port', String(port)]
+    if (process.env.IRSIM_HOST?.trim()) argv.push('--hostname', env.HOSTNAME)
     childCwd = APP
   }
   console.log(`irsim: ${shown}`)

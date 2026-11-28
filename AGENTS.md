@@ -72,6 +72,15 @@ On top of the format rules, `irsim lint` checks the geometry of a page and `desi
 - Tokens come from `app/src/app/ui-tokens.css` and `app/src/app/globals.css`. Use `var(--token)` only, never a close color.
 - State boards (`CanvasFramePending`, `CanvasAppPlaying`, and the others) are `dc-import` wrappers with fixed props, so they follow the base board without a second copy of the markup.
 
+## Public repository
+
+irsim is public and open source, and any team can use it. Everything committed here, and every pull request title, body, review and comment, is public.
+
+- Never write private details: host names, IP addresses, domains, user names, home paths, customer or project names, internal URLs, tokens or keys.
+- Examples, tests, docs and plans use generic values: `my-box`, `example.com`, `/home/me`, `my-project`, `Acme`.
+- Describe a feature by the general case it serves, never by one company's setup. Write "a remote box on a private network", not the name of a team's server.
+- The publisher name in the license, the package scope and the plugin manifests is the only company name the repository uses.
+
 ## Pull request description
 
 - Use `.github/pull_request_template.md` and fill in every section.
@@ -91,6 +100,7 @@ The user accepts a board by looking at it in irsim (the Approve button or a repl
   - a new part, state or prop has a board or prop, a table row and a position in `design/canvas.json`,
   - a token change in `app/ui-tokens.css` or `app/globals.css` is copied into every board token block.
 - Report a mismatch as a finding on the app file, and name the board.
+- Check the diff, the commit messages and the pull request text for private details, as "Public repository" lists. Report each one as a finding with its file and line.
 
 ## Before you finish
 

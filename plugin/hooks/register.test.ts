@@ -440,13 +440,13 @@ test('IRSIM_PORT wins and `irsim port` is not run', async ($, on) => {
 })
 
 test('IRSIM_PUBLIC_HOST sets the host of the open text and the status line, API calls stay on localhost', async ($, on) => {
-  const w = world(on, { count: 0 }, { publicHost: 'kafbit-box' })
+  const w = world(on, { count: 0 }, { publicHost: 'my-box' })
   await $.session.start({ cwd: '/work/design-app', surface: 'terminal', isInteractive: true })
 
   const { text } = await run($, 'irsim', 'Leads')
 
-  expect(text).toContain('http://kafbit-box:3238/p/sales?board=Leads')
-  expect(w.statuses).toContain('canvas http://kafbit-box:3238 · listening')
+  expect(text).toContain('http://my-box:3238/p/sales?board=Leads')
+  expect(w.statuses).toContain('canvas http://my-box:3238 · listening')
   expect(w.calls.length).toBeGreaterThan(0)
   expect(w.calls.every((call) => call.host === 'localhost')).toBe(true)
 })
