@@ -364,10 +364,16 @@ export const runDoctor = async (cwd = process.cwd()) => {
   return report({ cwd: projectRoot(cwd), env: { ...process.env, IRSIM_ROOT: projectRoot(cwd) } })
 }
 
+const canOpenBrowser = () =>
+  process.platform === 'darwin' || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY)
+
 const openBrowser = (url) => {
+  if (!canOpenBrowser()) return
   const command = process.platform === 'darwin' ? 'open' : 'xdg-open'
   try {
-    spawn(command, [url], { detached: true, stdio: 'ignore' }).unref()
+    const child = spawn(command, [url], { detached: true, stdio: 'ignore' })
+    child.on('error', () => {})
+    child.unref()
   } catch {}
 }
 
