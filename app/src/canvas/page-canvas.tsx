@@ -939,6 +939,7 @@ export function PageCanvas({
           askFocus={askFocus}
           variantsOpen={variantsOpen}
           searchRef={searchRef}
+          statusOf={approvals.stateOf}
           onFocusBoard={focusBoard}
           onSelectBoards={selectBoards}
           onFrameMenu={(name, point) => openFrameMenu(name, point, true)}

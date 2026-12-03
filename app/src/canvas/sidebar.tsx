@@ -1,6 +1,7 @@
 "use client";
 
 import type { SectionColor } from "../lib/canvas-layout";
+import type { ApprovalState } from "./approvals/use-approvals";
 import { formatNumber } from "../lib/format-number";
 import { Input, cn } from "../ui";
 import { ChevronDown, Play } from "../ui/icons";
@@ -29,6 +30,13 @@ import {
 } from "./page-groups-dnd";
 import { SECTION_TONES } from "./section-colors";
 import { byTitle, bySectionTitle, membersOf } from "./sections";
+import {
+  type BoardFilter,
+  countLabel,
+  emptyText,
+  filterBoards,
+  reviewStatus,
+} from "./sidebar-filter";
 import type { CanvasSection, ManifestBoard, PageSummary } from "./types";
 import { UpdateNotice } from "./update-notice";
 import { usePageGroups } from "./use-page-groups";
@@ -44,6 +52,7 @@ function BoardRow({
   board,
   pageId,
   selected,
+  status,
   indent = 0,
   onFocusBoard,
   onMenu,
@@ -53,6 +62,8 @@ function BoardRow({
   /** Levels of sections the board sits in; each indents it by 12 px. */
   indent?: number;
   selected: boolean;
+  /** The word the review shows for this board, or nothing when it is approved or as first seen. */
+  status?: "changed" | "new" | undefined;
   onFocusBoard: (name: string) => void;
   onMenu: (name: string, point: Point) => void;
 }) {
@@ -81,8 +92,18 @@ function BoardRow({
         <span dir="auto" className="block truncate text-sm text-foreground">
           {board.title}
         </span>
-        <span className="block truncate text-xs text-muted-foreground">
-          {board.name}
+        <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <span className="truncate">{board.name}</span>
+          {status ? (
+            <span
+              className={`inline-flex shrink-0 items-center gap-1 ${
+                status === "new" ? "text-info-foreground" : "text-warning-foreground"
+              }`}
+            >
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
+              {status === "new" ? "New" : "Changed"}
+            </span>
+          ) : null}
         </span>
       </button>
       <Link
@@ -394,6 +415,7 @@ export function Sidebar({
   askFocus,
   variantsOpen,
   searchRef,
+  statusOf,
   onFocusBoard,
   onSelectBoards,
   onFrameMenu,
@@ -409,15 +431,19 @@ export function Sidebar({
   askFocus: number;
   variantsOpen: number;
   searchRef: Ref<HTMLInputElement>;
+  /** The approval state of a board, which the review filter and each row read. */
+  statusOf: (name: string) => ApprovalState | undefined;
   onFocusBoard: (name: string) => void;
   onSelectBoards: (names: string[]) => void;
   onFrameMenu: (name: string, point: Point) => void;
   onSectionMenu: (id: string, point: Point) => void;
 }) {
   const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<BoardFilter>("all");
   const [collapsed, setCollapsed] = useState<string[]>([]);
   useEffect(() => {
     setCollapsed(readCollapsedSections(pageId));
+    setFilter("all");
   }, [pageId]);
   const toggleSection = (id: string) => {
     const next = collapsed.includes(id)
@@ -427,12 +453,10 @@ export function Sidebar({
     writeCollapsedSections(pageId, next);
   };
   const needle = query.trim().toLowerCase();
-  const shown = boards.filter(
-    (board) =>
-      needle === "" ||
-      board.name.toLowerCase().includes(needle) ||
-      board.title.toLowerCase().includes(needle),
-  );
+  const shown = filterBoards(boards, { filter, query, statusOf });
+  const reviewCount = boards.filter(
+    (board) => reviewStatus(statusOf(board.name)) !== undefined,
+  ).length;
 
   const known = new Set(sections.map((section) => section.id));
   const loose = shown
@@ -444,6 +468,7 @@ export function Sidebar({
       board={board}
       pageId={pageId}
       selected={selected.includes(board.name)}
+      status={reviewStatus(statusOf(board.name))}
       indent={indent}
       onFocusBoard={onFocusBoard}
       onMenu={onFrameMenu}
@@ -516,15 +541,46 @@ export function Sidebar({
         dir="ltr"
         lang="en"
       />
-      <p className="text-xs text-muted-foreground">
-        {shown.length} {shown.length === 1 ? "board" : "boards"}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs text-muted-foreground">
+          {countLabel(shown.length, boards.length, filter)}
+        </p>
+        <div
+          role="group"
+          aria-label="Show boards"
+          className="inline-flex items-center gap-0.5 rounded-[10px] border border-border p-0.5"
+        >
+          {(
+            [
+              ["all", "All"],
+              ["changed", "Changed"],
+            ] as const
+          ).map(([value, text]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={filter === value}
+              onClick={() => setFilter(value)}
+              className={`inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[6px] border-0 px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-ring ${
+                filter === value
+                  ? "bg-secondary font-semibold text-foreground"
+                  : "bg-transparent font-medium text-muted-foreground"
+              }`}
+            >
+              {text}
+              {value === "changed" ? (
+                <span className="font-normal text-muted-foreground">{reviewCount}</span>
+              ) : null}
+            </button>
+          ))}
+        </div>
+      </div>
       <ul className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto">
         {loose.map((board) => renderBoard(board, 0))}
         {roots.map((section) => renderSection(section, 0, []))}
         {shown.length === 0 ? (
           <li className="px-2 py-6 text-center text-sm text-muted-foreground">
-            No boards match
+            {emptyText(filter, query)}
           </li>
         ) : null}
       </ul>

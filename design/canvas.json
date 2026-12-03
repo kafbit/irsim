@@ -1402,6 +1402,24 @@
           "width": 1440,
           "height": 900,
           "section": "full-screen-views-compare-view"
+        },
+        {
+          "name": "CanvasSidebarChanged",
+          "title": "Canvas sidebar: changed boards",
+          "x": 4528,
+          "y": 13536,
+          "width": 288,
+          "height": 820,
+          "section": "sidebar-and-pages-sidebar"
+        },
+        {
+          "name": "CanvasSidebarChangedNone",
+          "title": "Canvas sidebar: no changed boards",
+          "x": 4896,
+          "y": 13536,
+          "width": 288,
+          "height": 820,
+          "section": "sidebar-and-pages-sidebar"
         }
       ]
     },
