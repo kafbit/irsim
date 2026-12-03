@@ -28,18 +28,18 @@ body{margin:0}
 </sc-for>
 </nav>
 <div style="display: flex; align-items: center; height: 36px; box-sizing: border-box; padding: 0 10px; border: 1px solid var(--input); border-radius: 10px; font-size: 14px; color: {{searchColor}};">{{searchText}}</div>
-<p style="margin: 0; font-size: 12px; color: var(--muted-foreground);">{{countLabel}}</p>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px;"><p style="margin: 0; font-size: 12px; color: var(--muted-foreground);">{{countLabel}}</p><div role="group" aria-label="Show boards" style="display: inline-flex; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 10px;"><button type="button" aria-pressed="{{allPressed}}" style="display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: {{allBg}}; color: {{allColor}}; font: inherit; font-size: 12px; font-weight: {{allWeight}}; cursor: pointer;">All</button><button type="button" aria-pressed="{{changedPressed}}" style="display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: {{changedBg}}; color: {{changedColor}}; font: inherit; font-size: 12px; font-weight: {{changedWeight}}; cursor: pointer;">Changed<span style="color: var(--muted-foreground); font-weight: 400;">{{reviewCount}}</span></button></div></div>
 <ul style="display: flex; flex-direction: column; flex: 1; min-height: 0; margin: 0 -4px; padding: 0; list-style: none;">
 <sc-for list="{{rows}}" as="row">
 <sc-if value="{{row.isHeader}}" hint-placeholder-val="{{false}}">
 <li style="position: relative; display: flex; align-items: center; gap: 4px; margin-top: 8px; margin-left: {{row.indent}}px; padding: 6px 8px 6px 4px; border-radius: 10px; background: {{row.bg}};"><button type="button" aria-label="{{row.toggleLabel}}" style="display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; flex-shrink: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); cursor: pointer; transform: rotate({{row.rotate}}deg);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></button><div style="display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1;"><span aria-hidden="true" style="width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: {{row.dot}};"></span><span style="min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600;">{{row.title}}</span><span style="font-size: 12px; color: var(--muted-foreground);">{{row.count}}</span></div><sc-if value="{{row.menu}}" hint-placeholder-val="{{false}}"><div style="position: absolute; left: 96px; top: 24px; z-index: 30;"><dc-import name="CanvasContextMenu" target="section" sidebar="yes" session="one" nestable="yes" theme="{{theme}}" hint-size="240px,320px"></dc-import></div></sc-if></li>
 </sc-if>
 <sc-if value="{{row.isBoard}}" hint-placeholder-val="{{true}}">
-<li style="position: relative; display: flex; align-items: center; gap: 4px; margin-left: {{row.indent}}px; border-radius: 10px; background: {{row.bg}};"><div style="min-width: 0; flex: 1; padding: 6px 8px;"><span style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--foreground);">{{row.title}}</span><span style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted-foreground);">{{row.name}}</span></div><span style="display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding: 4px 8px; border-radius: 8px; font-size: 12px; color: var(--muted-foreground);"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>Play</span><sc-if value="{{row.menu}}" hint-placeholder-val="{{false}}"><div style="position: absolute; left: 96px; top: 32px; z-index: 30;"><dc-import name="CanvasContextMenu" target="frame" sidebar="yes" session="one" play="yes" pending="1" theme="{{theme}}" hint-size="240px,260px"></dc-import></div></sc-if></li>
+<li style="position: relative; display: flex; align-items: center; gap: 4px; margin-left: {{row.indent}}px; border-radius: 10px; background: {{row.bg}};"><div style="min-width: 0; flex: 1; padding: 6px 8px;"><span style="display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--foreground);">{{row.title}}</span><span style="display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; color: var(--muted-foreground);"><span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{row.name}}</span><sc-if value="{{row.hasStatus}}" hint-placeholder-val="{{false}}"><span style="display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; color: {{row.statusColor}};"><span aria-hidden="true" style="width: 6px; height: 6px; border-radius: 50%; background: {{row.statusColor}};"></span>{{row.status}}</span></sc-if></span></div><span style="display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; padding: 4px 8px; border-radius: 8px; font-size: 12px; color: var(--muted-foreground);"><svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="6 3 20 12 6 21 6 3"/></svg>Play</span><sc-if value="{{row.menu}}" hint-placeholder-val="{{false}}"><div style="position: absolute; left: 96px; top: 32px; z-index: 30;"><dc-import name="CanvasContextMenu" target="frame" sidebar="yes" session="one" play="yes" pending="1" theme="{{theme}}" hint-size="240px,260px"></dc-import></div></sc-if></li>
 </sc-if>
 </sc-for>
 <sc-if value="{{empty}}" hint-placeholder-val="{{false}}">
-<li style="padding: 24px 8px; text-align: center; font-size: 14px; color: var(--muted-foreground);">No boards match</li>
+<li style="padding: 24px 8px; text-align: center; font-size: 14px; color: var(--muted-foreground);">{{emptyText}}</li>
 </sc-if>
 </ul>
 <sc-if value="{{showUpdate}}" hint-placeholder-val="{{true}}">
@@ -61,10 +61,10 @@ body{margin:0}
 </aside>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"menu":{"editor":"enum","default":"none","options":["none","group","page","frame","section"]},"picker":{"editor":"enum","default":"no","options":["no","yes"]},"theme":{"editor":"enum","default":"light","options":["light","dark"]},"page":{"editor":"enum","default":"Components","options":["Components","Home"]},"selected":{"editor":"enum","default":"Button","options":["Button","none"]},"search":{"editor":"text","default":""},"update":{"editor":"enum","default":"none","options":["none","available"]},"sections":{"editor":"enum","default":"no","options":["no","yes"]},"groups":{"editor":"enum","default":"no","options":["no","yes"]},"collapsed":{"editor":"enum","default":"no","options":["no","yes"]},"$preview":{"width":288,"height":820}}'>
+<script type="text/x-dc" data-dc-script data-props='{"menu":{"editor":"enum","default":"none","options":["none","group","page","frame","section"]},"picker":{"editor":"enum","default":"no","options":["no","yes"]},"theme":{"editor":"enum","default":"light","options":["light","dark"]},"page":{"editor":"enum","default":"Components","options":["Components","Home"]},"selected":{"editor":"enum","default":"Button","options":["Button","none"]},"search":{"editor":"text","default":""},"update":{"editor":"enum","default":"none","options":["none","available"]},"sections":{"editor":"enum","default":"no","options":["no","yes"]},"groups":{"editor":"enum","default":"no","options":["no","yes"]},"collapsed":{"editor":"enum","default":"no","options":["no","yes"]},"filter":{"editor":"enum","default":"all","options":["all","changed"]},"review":{"editor":"enum","default":"some","options":["some","none"]},"$preview":{"width":288,"height":820}}'>
 class Component extends DCLogic {
   renderVals() {
-    const { page, selected, search, update, theme, sections, groups, collapsed, menu, picker } = this.props
+    const { page, selected, search, update, theme, sections, groups, collapsed, menu, picker, filter, review } = this.props
     const icons = { Components: 'M4 3h5a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1zM15 3h5a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1zM15 12h5a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1zM4 16h5a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z', Checkout: 'M2.05 2.05l1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25M16 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0' }
     const grouped = sections === 'yes'
     const pages = [
@@ -88,14 +88,18 @@ class Component extends DCLogic {
       },
     ]
     const current = pages.find((item) => item.title === page) || pages[1]
+    const statuses = review === 'none' ? {} : { Button: 'changed', Table: 'new', Card: 'changed', Badge: 'new' }
+    const onlyChanged = filter === 'changed'
+    const pending = current.boards.filter((board) => statuses[board.name])
     const needle = String(search || '').trim().toLowerCase()
     const byTitle = (a, b) => a.title.localeCompare(b.title, undefined, { numeric: true }) || a.name.localeCompare(b.name, undefined, { numeric: true })
     const sortText = (a, b) => a.localeCompare(b, undefined, { numeric: true })
     const shown = current.boards.filter(
       (board) =>
-        needle === '' ||
+        (!onlyChanged || statuses[board.name]) &&
+        (needle === '' ||
         board.name.toLowerCase().includes(needle) ||
-        board.title.toLowerCase().includes(needle),
+        board.title.toLowerCase().includes(needle)),
     ).sort(byTitle)
     const rowsFor = (boards, active, withSections) => {
       const board = (item, indent) => ({
@@ -106,6 +110,9 @@ class Component extends DCLogic {
         title: item.title,
         bg: menu === 'frame' && item.name === 'Button' ? 'var(--accent)' : item.name === active ? 'var(--secondary)' : 'transparent',
         menu: menu === 'frame' && item.name === 'Button',
+        hasStatus: Boolean(statuses[item.name]),
+        status: statuses[item.name] === 'new' ? 'New' : 'Changed',
+        statusColor: statuses[item.name] === 'new' ? 'var(--info-foreground)' : 'var(--warning-foreground)',
       })
       if (!withSections) return boards.map((item) => board(item, 0))
       const dots = { 'Checkout flow': 'var(--muted-foreground)', Details: 'var(--info-foreground)', Reports: 'var(--success-foreground)' }
@@ -169,7 +176,17 @@ class Component extends DCLogic {
       navRows,
       searchText: search ? search : 'Search boards',
       searchColor: search ? 'var(--foreground)' : 'var(--muted-foreground)',
-      countLabel: `${shown.length} ${shown.length === 1 ? 'board' : 'boards'}`,
+      countLabel: onlyChanged ? `${shown.length} of ${current.boards.length} boards` : `${shown.length} ${shown.length === 1 ? 'board' : 'boards'}`,
+      reviewCount: pending.length,
+      allPressed: onlyChanged ? 'false' : 'true',
+      allBg: onlyChanged ? 'transparent' : 'var(--secondary)',
+      allColor: onlyChanged ? 'var(--muted-foreground)' : 'var(--foreground)',
+      allWeight: onlyChanged ? 500 : 600,
+      changedPressed: onlyChanged ? 'true' : 'false',
+      changedBg: onlyChanged ? 'var(--secondary)' : 'transparent',
+      changedColor: onlyChanged ? 'var(--foreground)' : 'var(--muted-foreground)',
+      changedWeight: onlyChanged ? 600 : 500,
+      emptyText: onlyChanged && needle === '' ? 'No boards to review.' : 'No boards match',
       rows: rowsFor(shown, selected, grouped),
       empty: shown.length === 0,
       showUpdate: update === 'available',
