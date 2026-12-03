@@ -2,15 +2,19 @@ import { api, listenKey, publicBaseUrl, registerSession } from './api'
 import type { Claim, Engine, Release } from './api'
 
 const POLL_MS = 2000
+const SUBMIT_GRACE_MS = 60_000
+const SUBMIT_GRACE_TICKS = SUBMIT_GRACE_MS / POLL_MS
 const statusLine = (url: string): string =>
   url ? `canvas ${url} · listening` : 'canvas · listening'
 
 let timer: { cancel: () => void } | null = null
 let isPolling = false
 let turnRunning = false
+let pendingSubmitTicks: number | null = null
 
 export const setTurnRunning = (running: boolean): void => {
   turnRunning = running
+  if (running) pendingSubmitTicks = null
 }
 
 const releaseOf = (sessionId: string, claim: Claim): Release => ({
@@ -45,6 +49,15 @@ async function poll($: Engine): Promise<void> {
     await registerSession($, await $.session.cwd(), sessionId).catch(() => undefined)
     return
   }
+  if (pendingSubmitTicks !== null) {
+    if (pendingSubmitTicks >= SUBMIT_GRACE_TICKS) {
+      pendingSubmitTicks = null
+      return
+    }
+    pendingSubmitTicks += 1
+    await registerSession($, await $.session.cwd(), sessionId).catch(() => undefined)
+    return
+  }
   if (isPolling) return
   isPolling = true
   try {
@@ -53,10 +66,16 @@ async function poll($: Engine): Promise<void> {
       body: { sessionId },
     })
     if (claim.count > 0 && claim.text) {
-      const delivered = await $.prompt
-        .submit({ text: claim.text })
-        .then((result) => result?.drop === undefined)
-        .catch(() => false)
+      pendingSubmitTicks = 0
+      let delivered = false
+      try {
+        delivered = await $.prompt
+          .submit({ text: claim.text })
+          .then((result) => result?.drop === undefined)
+          .catch(() => false)
+      } finally {
+        pendingSubmitTicks = null
+      }
       if (!delivered)
         await api($, '/api/comments/release', {
           method: 'POST',
@@ -73,5 +92,6 @@ async function poll($: Engine): Promise<void> {
 export function stopPolling($: Engine): void {
   timer?.cancel()
   timer = null
+  pendingSubmitTicks = null
   $.ui.status(undefined)
 }
