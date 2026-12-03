@@ -1,4 +1,4 @@
-import { api, listenKey, publicBaseUrl } from './api'
+import { api, listenKey, publicBaseUrl, registerSession } from './api'
 import type { Claim, Engine, Release } from './api'
 
 const POLL_MS = 2000
@@ -39,11 +39,15 @@ export async function syncPoll($: Engine): Promise<void> {
 }
 
 async function poll($: Engine): Promise<void> {
-  if (isPolling || turnRunning) return
+  const sessionId = await $.session.id()
+  if (!(await $.store.get(listenKey(sessionId)))) return await syncPoll($)
+  if (turnRunning) {
+    await registerSession($, await $.session.cwd(), sessionId).catch(() => undefined)
+    return
+  }
+  if (isPolling) return
   isPolling = true
   try {
-    const sessionId = await $.session.id()
-    if (!(await $.store.get(listenKey(sessionId)))) return await syncPoll($)
     const claim = await api<Claim>($, '/api/comments/claim', {
       method: 'POST',
       body: { sessionId },

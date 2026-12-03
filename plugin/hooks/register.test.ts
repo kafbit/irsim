@@ -235,15 +235,17 @@ test('the poll submits one prompt when claim returns comments and none when it r
 const claimCalls = (w: { calls: Call[] }) =>
   w.calls.filter((call) => call.path === '/api/comments/claim').length
 
-test('the poll does not claim while a main-loop turn runs and claims again after it completes', async ($, on) => {
+test('the poll does not claim while a main-loop turn runs but keeps the session registered', async ($, on) => {
   const text = 'Design canvas: 1 comment on page sales (batch b_1).'
   const w = world(on, { count: 1, text })
   await $.session.start({ cwd: '/work/design-app', surface: 'terminal', isInteractive: true })
   await run($, 'irsim', '')
 
+  const registered = w.calls.filter((call) => call.path === '/api/sessions').length
   await $.turn.start({ text: 'go', turnId: 't1' })
   await w.clock.advance(6000)
   expect(claimCalls(w)).toBe(0)
+  expect(w.calls.filter((call) => call.path === '/api/sessions').length).toBeGreaterThan(registered)
 
   await $.turn.start({ text: 'sub', turnId: 't2', agentId: 'agent-1' })
   await $.turn.complete({ turnId: 't2', agentId: 'agent-1', reason: 'answer', answer: '', durationMs: 1 })

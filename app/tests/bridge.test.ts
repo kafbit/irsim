@@ -103,7 +103,7 @@ describe('bridge', () => {
     await bridge(['register', '--agent', 'codex', '--session', 'abc123def', '--cwd', ROOT])
     const post = received.find((one) => one.path === '/api/sessions')
     expect(post?.body).toMatchObject({ id: 'abc123def', agent: 'codex', cwd: ROOT })
-    expect((post?.body as { label: string }).label).toBe('Codex · irsim abc123')
+    expect((post?.body as { label: string }).label).toBe(`Codex · ${ROOT.split('/').pop()} abc123`)
   })
 
   it('posts the body as a reply before resolving', async () => {
@@ -120,6 +120,24 @@ describe('bridge', () => {
     expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: 'my-box' })).trim()).toBe(`http://my-box:${port}`)
     expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: '   ' })).trim()).toBe(`http://localhost:${port}`)
     expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: '' })).trim()).toBe(`http://localhost:${port}`)
+  })
+
+  it('opens the canvas without a browser opener and without crashing', async () => {
+    const out = await bridge(
+      ['tool', 'open', '--session', 'abc123def', '--cwd', ROOT],
+      '',
+      { DISPLAY: ':0', WAYLAND_DISPLAY: '', PATH: '' },
+    )
+    expect(out.trim()).toBe(`Canvas open at http://localhost:${port}/?session=abc123def, listening for comments.`)
+  })
+
+  it('skips the browser opener on a headless host', async () => {
+    const out = await bridge(
+      ['tool', 'open', '--session', 'abc123def', '--cwd', ROOT],
+      '',
+      { DISPLAY: '', WAYLAND_DISPLAY: '', PATH: '' },
+    )
+    expect(out.trim()).toBe(`Canvas open at http://localhost:${port}/?session=abc123def, listening for comments.`)
   })
 
   it('prints the claim text for a listening session', async () => {
