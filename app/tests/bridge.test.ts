@@ -20,6 +20,7 @@ describe('bridge', () => {
   const received: Received[] = []
   const claimText = 'Design canvas: 1 comment on page canvas-app (batch b1).'
   let claimed = true
+  let servedPublicHost = ''
   let lintReport: unknown = { ok: true, problems: [] }
   let onSessionPost: (() => Promise<void>) | null = null
   const lintProblems = [
@@ -39,7 +40,8 @@ describe('bridge', () => {
           response.writeHead(200, { 'content-type': 'application/json' })
           response.end(JSON.stringify(value))
         }
-        if (request.url === '/api/health') return json({ ok: true, root: ROOT })
+        if (request.url === '/api/health')
+          return json({ ok: true, root: ROOT, ...(servedPublicHost ? { publicHost: servedPublicHost } : {}) })
         if (request.url === '/api/sessions' && request.method === 'POST') {
           if (onSessionPost) {
             const wait = onSessionPost
@@ -82,6 +84,7 @@ describe('bridge', () => {
   beforeEach(() => {
     received.length = 0
     claimed = true
+    servedPublicHost = ''
     lintReport = { ok: true, problems: [] }
     onSessionPost = null
   })
@@ -120,6 +123,17 @@ describe('bridge', () => {
     expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: 'my-box' })).trim()).toBe(`http://my-box:${port}`)
     expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: '   ' })).trim()).toBe(`http://localhost:${port}`)
     expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: '' })).trim()).toBe(`http://localhost:${port}`)
+  })
+
+  it('prints the host the server reports when IRSIM_PUBLIC_HOST is auto', async () => {
+    servedPublicHost = 'my-box'
+    expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: 'auto' })).trim()).toBe(`http://my-box:${port}`)
+  })
+
+  it('keeps localhost for auto when the server reports no host', async () => {
+    expect((await bridge(['url'], '', { IRSIM_PUBLIC_HOST: 'auto', PATH: '' })).trim()).toBe(
+      `http://localhost:${port}`,
+    )
   })
 
   it('opens the canvas without a browser opener and without crashing', async () => {

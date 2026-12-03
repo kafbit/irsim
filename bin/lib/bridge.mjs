@@ -5,6 +5,7 @@ import { constants, homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { boardNameOf, listBoards } from './board-file.mjs'
+import { resolvePublicHost } from './public-host.mjs'
 
 const CONFIG_FILE = '.irsim.json'
 const PORT_MIN = 3200
@@ -103,7 +104,12 @@ const probePort = async (port) => {
       signal: AbortSignal.timeout(800),
     })
     const body = await response.json()
-    if (body.ok === true && typeof body.root === 'string') return { state: 'canvas', root: body.root }
+    if (body.ok === true && typeof body.root === 'string')
+      return {
+        state: 'canvas',
+        root: body.root,
+        publicHost: typeof body.publicHost === 'string' ? body.publicHost.trim() : '',
+      }
   } catch {
     return { state: 'busy' }
   }
@@ -141,7 +147,14 @@ export const canvasPort = async (root, env = process.env) => {
 }
 
 const baseUrl = (port) => `http://localhost:${port}`
-const publicUrl = (port) => `http://${process.env.IRSIM_PUBLIC_HOST?.trim() || 'localhost'}:${port}`
+const publicHostOf = async (port, env = process.env) => {
+  if ((env.IRSIM_PUBLIC_HOST ?? '').trim().toLowerCase() === 'auto') {
+    const found = await probePort(port)
+    if (found.publicHost) return found.publicHost
+  }
+  return resolvePublicHost(env, env.IRSIM_HOST)
+}
+const publicUrl = async (port) => `http://${await publicHostOf(port)}:${port}`
 
 const request = async (port, path, init = {}) => {
   const url = `${baseUrl(port)}${path}`
@@ -433,7 +446,7 @@ const runTool = async ({ action, ...args }) => {
       ...(page && board ? [`board=${encodeURIComponent(board)}`] : []),
       ...(session ? [`session=${encodeURIComponent(session)}`] : []),
     ].join('&')
-    const url = `${publicUrl(port)}${page ? `/p/${encodeURIComponent(page)}` : '/'}${query ? `?${query}` : ''}`
+    const url = `${await publicUrl(port)}${page ? `/p/${encodeURIComponent(page)}` : '/'}${query ? `?${query}` : ''}`
     openBrowser(url)
     return `Canvas open at ${url}${session ? ', listening for comments.' : '.'}`
   }
@@ -1092,7 +1105,7 @@ export const runBridge = async (args) => {
       await leave(port, session)
       return
     case 'url':
-      console.log(publicUrl(port))
+      console.log(await publicUrl(port))
       return
     case 'help':
     case '--help':
