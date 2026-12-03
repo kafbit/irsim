@@ -12,8 +12,8 @@ let dir = ''
 let slot = 0
 
 const html = (title: string, preview: unknown = { width: 800, height: 600 }, extra = '') =>
-  `<html lang="en" dir="ltr"><head><title>${title}</title></head><body><x-dc>${extra}</x-dc>` +
-  `<script type="text/x-dc" data-props='${JSON.stringify(preview === null ? {} : { $preview: preview })}'></script></body></html>`
+  `<html lang="en" dir="ltr"><head><title>${title}</title></head><body><board>${extra}</board>` +
+  `<script type="text/x-board" data-props='${JSON.stringify(preview === null ? {} : { $preview: preview })}'></script></body></html>`
 
 const board = (name: string, source = html(name)) => writeFileSync(join(dir, `${name}.html`), source)
 const EMPTY = { overrides: { colors: {}, radius: {}, type: {} }, bindings: {} }
@@ -281,8 +281,55 @@ describe('lintDesign board files', () => {
     expect(found[0]?.message).toContain('Ghost')
   })
 
+  it('reports a missing import written as <import name="Ghost">', () => {
+    board('A', html('A', { width: 800, height: 600 }, '<import name="Ghost"></import>'))
+    canvas({ version: 1, pages: [page([entry('A')])] })
+    const found = lintDesign(dir).problems.filter((p) => p.rule === 'board-import-missing')
+    expect(found).toHaveLength(1)
+    expect(found[0]?.message).toContain('Ghost')
+    expect(found[0]?.fix).toBe('create Ghost.html or remove the import')
+  })
+
+  it('warns for the legacy format and passes the current format', () => {
+    writeFileSync(
+      join(dir, 'Old.html'),
+      '<html lang="en" dir="ltr"><head><title>Old</title></head><body><x-dc></x-dc>' +
+        '<script type="text/x-dc" data-dc-script data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>',
+    )
+    board('Modern')
+    canvas({ version: 1, pages: [page([entry('Old'), entry('Modern')])] })
+    const found = lintDesign(dir).problems.filter((p) => p.rule === 'board-legacy-format')
+    expect(found.map((p) => p.file)).toEqual(['Old.html'])
+    expect(found[0]).toMatchObject({
+      severity: 'warning',
+      message: 'Old.html uses the legacy board format (dc-import, x-dc, text/x-dc, data-dc-script or DCLogic)',
+      fix: 'irsim lint --fix rewrites it',
+    })
+  })
+
+  it('reports reserved prop names but allows width and $-prefixed names', () => {
+    const source = (props: object) =>
+      `<html lang="en" dir="ltr"><head><title>A</title></head><body><board></board>` +
+      `<script type="text/x-board" data-props='${JSON.stringify(props)}'></script></body></html>`
+    board(
+      'A',
+      source({ $preview: { width: 800, height: 600 }, style: 'x', title: 'y', width: 1, $other: 2 }),
+    )
+    canvas({ version: 1, pages: [page([entry('A')])] })
+    const found = lintDesign(dir).problems.filter((p) => p.rule === 'board-prop-reserved')
+    expect(found.every((p) => p.severity === 'error')).toBe(true)
+    expect(found.map((p) => p.message)).toEqual([
+      'prop "style" of A.html is an HTML attribute name and collides with the attribute on <import>',
+      'prop "title" of A.html is an HTML attribute name and collides with the attribute on <import>',
+    ])
+    expect(found.map((p) => p.fix)).toEqual([
+      'rename the prop, for example to styleValue',
+      'rename the prop, for example to titleValue',
+    ])
+  })
+
   it('checks the root language only when boardLanguage is en', () => {
-    board('A', '<html><head><title>A</title></head><body><x-dc></x-dc><script type="text/x-dc" data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>')
+    board('A', '<html><head><title>A</title></head><body><board></board><script type="text/x-board" data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>')
     canvas({ version: 1, pages: [page([entry('A')])] })
     expect(rules()).toEqual([])
     writeFileSync(join(base, '.irsim.json'), JSON.stringify({ boardLanguage: 'en' }))
@@ -327,16 +374,28 @@ describe('lintDesign canvas shape and board templates', () => {
     expect(lintDesign(dir).problems.filter((p) => p.rule === 'board-script')).toHaveLength(1)
   })
 
-  it('reports a board file without an x-dc element', () => {
-    board('A', '<html><head><title>A</title></head><body><script type="text/x-dc" data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>')
+  it('reports a board file without a board element', () => {
+    board('A', '<html><head><title>A</title></head><body><script type="text/x-board" data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>')
     canvas({ version: 1, pages: [page([entry('A')])] })
     expect(rules()).toEqual(['board-template'])
+  })
+
+  it('accepts a <board> root', () => {
+    board('A', '<html lang="en" dir="ltr"><head><title>A</title></head><body><board></board><script type="text/x-board" data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>')
+    canvas({ version: 1, pages: [page([entry('A')])] })
+    expect(lintDesign(dir).problems.filter((p) => p.rule === 'board-template')).toEqual([])
+  })
+
+  it('reads $preview from a text/x-board script', () => {
+    board('A', '<html><head><title>A</title></head><body><board></board><script type="text/x-board" data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>')
+    canvas({ version: 1, pages: [page([entry('A')])] })
+    expect(rules()).toEqual([])
   })
 
   it('reads boardLanguage from the nearest .irsim.json above the design folder', () => {
     const nested = join(base, 'a', 'b', 'design')
     mkdirSync(nested, { recursive: true })
-    writeFileSync(join(nested, 'A.html'), '<html><head><title>A</title></head><body><x-dc></x-dc></body></html>')
+    writeFileSync(join(nested, 'A.html'), '<html><head><title>A</title></head><body><board></board></body></html>')
     writeFileSync(join(nested, 'canvas.json'), JSON.stringify({ version: 1, pages: [page([entry('A')])], ...EMPTY }))
     writeFileSync(join(base, '.irsim.json'), JSON.stringify({ boardLanguage: 'en' }))
     expect(rules(lintDesign(nested))).toEqual(['board-root-lang'])
@@ -371,7 +430,7 @@ describe('lintDesign plain html and entities', () => {
   })
 
   it('decodes numeric entities in data-props', () => {
-    board('A', '<html lang="en" dir="ltr"><head><title>A</title></head><body><x-dc></x-dc><script type="text/x-dc" data-props="{&#34;$preview&#34;:{&#x22;width&#x22;:800,&#34;height&#34;:600}}"></script></body></html>')
+    board('A', '<html lang="en" dir="ltr"><head><title>A</title></head><body><board></board><script type="text/x-board" data-props="{&#34;$preview&#34;:{&#x22;width&#x22;:800,&#34;height&#34;:600}}"></script></body></html>')
     canvas({ version: 1, pages: [page([entry('A')])] })
     expect(lintDesign(dir)).toEqual({ ok: true, problems: [] })
   })

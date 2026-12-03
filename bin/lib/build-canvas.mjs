@@ -37,7 +37,7 @@ const decode = (text) =>
 
 export const readBoard = (source) => {
   const title = decode(/<title>([^<]*)<\/title>/.exec(source)?.[1] ?? '').trim()
-  const attribute = /<script[^>]*type="text\/x-dc"[^>]*data-props=(?:'([^']*)'|"([^"]*)")/.exec(source)
+  const attribute = /<script[^>]*type="text\/x-(?:board|dc)"[^>]*data-props=(?:'([^']*)'|"([^"]*)")/.exec(source)
   const raw = attribute?.[1] ?? attribute?.[2]
   const props = raw ? JSON.parse(decode(raw)) : {}
   return {

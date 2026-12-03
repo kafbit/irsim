@@ -30,7 +30,7 @@ Every URL is relative, so the folder works at any mount path and behind any pref
 - Keeps boards that `canvas.json` does not list in an extra `Unsorted` page instead of dropping
   them, without writing `canvas.json`.
 - Writes one frame per board, shaped like `GET /b/<board>`: the board's head with `./support.js`
-  pointed at `../runtime/support.js`, an empty `<x-dc>`, the canvas env, the root source in
+  pointed at `../runtime/support.js`, an empty `<board>`, the canvas env, the root source in
   `<template id="dc-root">` (escaped) and every imported board in `#dc-bundle`. The frame makes no
   request per import, like the canvas.
 - Reports a missing import as `irsim: <Board> imports missing <Name>` and still writes the frame.

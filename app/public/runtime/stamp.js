@@ -1,5 +1,15 @@
 // @ts-check
-const UNSTAMPED = new Set(['x-dc', 'helmet', 'sc-for', 'sc-if', 'dc-import', 'script', 'style'])
+const UNSTAMPED = new Set([
+  'board',
+  'x-dc',
+  'helmet',
+  'sc-for',
+  'sc-if',
+  'dc-import',
+  'import',
+  'script',
+  'style',
+])
 const OPAQUE = new Set(['script', 'style', 'helmet'])
 const TAG_NAME = /<([A-Za-z][^\s/>]*)/y
 
@@ -21,18 +31,22 @@ const tagEnd = (source, from) => {
 }
 
 /**
- * Mark every opening tag inside `<x-dc>` with the board and line it came from, so a click in
- * comment mode can name `design/<Board>.html:<line>`. Control tags, `<helmet>`, `<script>` and
- * `<style>` (and what they hold) are left alone. Lines are counted in the untouched source.
+ * Mark every opening tag inside `<board>` (or the legacy `<x-dc>`) with the board and line it
+ * came from, so a click in comment mode can name `design/<Board>.html:<line>`. The root, import,
+ * control tags, `<helmet>`, `<script>` and `<style>` (and what they hold) are left alone. Lines
+ * are counted in the untouched source.
  *
  * @param {string} source
  * @param {string} board
  * @returns {string}
  */
 export const stampLines = (source, board) => {
-  const open = source.search(/<x-dc[\s>]/)
-  const close = source.lastIndexOf('</x-dc>')
-  if (open < 0 || close < open) return source
+  const open = source.search(/<board[\s>]|<x-dc[\s>]/)
+  if (open < 0) return source
+  const close = source.startsWith('<board', open)
+    ? source.lastIndexOf('</board>')
+    : source.lastIndexOf('</x-dc>')
+  if (close < open) return source
   let out = ''
   let copied = 0
   let line = 1

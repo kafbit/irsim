@@ -45,8 +45,8 @@ const SVG = 'http://www.w3.org/2000/svg'
 const EVENTS = { doubleclick: 'dblclick' }
 
 /**
- * `on-change` on a `dc-import` is the child's `onChange` prop. HTML lowercases attribute names,
- * so the mapping has to happen here rather than in the template.
+ * `on-change` on an `import` (legacy `dc-import`) is the child's `onChange` prop. HTML lowercases
+ * attribute names, so the mapping has to happen here rather than in the template.
  *
  * @param {string} name
  * @returns {string}
@@ -236,7 +236,7 @@ export const createContext = (doc, boards, options = {}) => {
 }
 
 /**
- * Render the root board into `target`, the empty `<x-dc>` element.
+ * Render the root board into `target`, the empty `<board>` (legacy `<x-dc>`) element.
  *
  * @param {Element} target
  * @param {string} name

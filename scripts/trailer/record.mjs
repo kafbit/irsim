@@ -114,7 +114,7 @@ const claimNext = async (what, timeoutMs = 20_000) => {
 }
 
 const editBoard = async (name, edit) => {
-  const file = join(DESIGN, `${name}.dc.html`)
+  const file = join(DESIGN, `${name}.html`)
   const before = await readFile(file, 'utf8')
   const after = edit(before)
   if (after === before) throw new Error(`the agent edit changed nothing in ${name}`)

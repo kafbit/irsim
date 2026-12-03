@@ -3,8 +3,9 @@
  * A board file (`.html`, or the legacy `.dc.html`), turned into the tree the renderer walks.
  *
  * The browser has already parsed the file by the time this runs, so the input is a Document and
- * not a string: `<x-dc>` survives as an unknown element, the template inside it as ordinary
- * nodes, and `type="text/x-dc"` keeps the component script inert. See docs/plans/.../01-runtime.md.
+ * not a string: `<board>` (or the legacy `<x-dc>`) survives as an unknown element, the template
+ * inside it as ordinary nodes, and `type="text/x-board"` (or legacy `type="text/x-dc"`) keeps the
+ * component script inert. See docs/plans/.../01-runtime.md.
  */
 
 import { stampLines } from './stamp.js'
@@ -155,19 +156,21 @@ const convertTagged = (element, tag) => {
 /**
  * Boards put `sc-for` and `sc-if` straight inside `<tr>` and `<thead>`. The HTML parser moves
  * unknown elements out of a table, which drops the cells. `<template>` is legal there, so the
- * three control tags are rewritten to it before parsing and read back through `data-sc`.
+ * control tags and both import forms are rewritten to it before parsing and read back through
+ * `data-sc`. `dc-import` and `import` share the one internal import tag.
  *
  * @param {string} source
- * @param {string} [board] when given, every opening tag inside `<x-dc>` is stamped first
+ * @param {string} [board] when given, every opening tag inside `<board>` or `<x-dc>` is stamped first
  * @returns {string}
  */
 export const prepareSource = (source, board) =>
   (board ? stampLines(source, board) : source)
     .replace(
-      /<(sc-for|sc-if|dc-import)(?=[\s>])/g,
-      (_, tag) => `<template data-sc="${tag === 'dc-import' ? 'import' : tag.slice(3)}"`,
+      /<(sc-for|sc-if|dc-import|import)(?=[\s>])/g,
+      (_, tag) =>
+        `<template data-sc="${tag === 'dc-import' || tag === 'import' ? 'import' : tag.slice(3)}"`,
     )
-    .replace(/<\/(sc-for|sc-if|dc-import)>/g, '</template>')
+    .replace(/<\/(sc-for|sc-if|dc-import|import)>/g, '</template>')
 
 /**
  * Read a board out of the document that loaded it.
@@ -177,13 +180,13 @@ export const prepareSource = (source, board) =>
  */
 export const parseBoard = (doc) => {
   nextImportId = 1
-  const xdc = doc.querySelector('x-dc')
-  if (!xdc) throw new Error('board has no <x-dc> template')
+  const root = doc.querySelector('board, x-dc')
+  if (!root) throw new Error('board has no <board> template')
   /** @type {globalThis.Node[]} */
   const head = []
   /** @type {Node[]} */
   const template = []
-  for (const child of Array.from(xdc.childNodes)) {
+  for (const child of Array.from(root.childNodes)) {
     if (
       child.nodeType === 1 &&
       /** @type {Element} */ (child).localName.toLowerCase() === 'helmet'
@@ -194,7 +197,7 @@ export const parseBoard = (doc) => {
     const converted = convert(child)
     if (converted) template.push(converted)
   }
-  const scriptTag = doc.querySelector('script[type="text/x-dc"]')
+  const scriptTag = doc.querySelector('script[type="text/x-board"], script[type="text/x-dc"]')
   const rawProps = scriptTag?.getAttribute('data-props') ?? '{}'
   /** @type {Record<string, unknown>} */
   let props = {}
@@ -231,7 +234,8 @@ export const defaultsOf = (props) => {
 }
 
 /**
- * The declared type of a prop, used to coerce a string attribute from a `dc-import`.
+ * The declared type of a prop, used to coerce a string attribute from an `import` (legacy
+ * `dc-import`).
  *
  * @param {Record<string, unknown>} props
  * @param {string} name

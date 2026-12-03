@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
-import { boardFileName } from './board-file.mjs'
+import { boardFileName, legacyFormOf } from './board-file.mjs'
 import { designDir } from './design-dir'
 import { readShared, type Shared } from './shared-folder'
 
@@ -21,11 +21,11 @@ export type Closure = {
 
 type Entry = { closure: Closure; stamps: Map<string, string>; shared: string }
 
-const IMPORT = /<dc-import\s+name=(?:"([^"]*)"|'([^']*)')/g
+const IMPORT = /<(?:dc-import|import)\s+name=(?:"([^"]*)"|'([^']*)')/g
 
 const cache = new Map<string, Entry>()
 
-/** The `name` of every `<dc-import>` in a board source, unique, in order of first use. */
+/** The `name` of every `<import>` or `<dc-import>` in a board source, unique, in order of first use. */
 export const importsOf = (source: string): string[] => {
   const names = new Set<string>()
   for (const match of source.matchAll(IMPORT)) {
@@ -83,11 +83,13 @@ const build = async (dir: string, board: string, shared: Shared): Promise<Entry>
     )
     .digest('hex')
     .slice(0, 12)
+  // Hashing the legacy form keeps approvals, baselines and thumbnails recorded before the format change valid.
+  const legacySource = (name: string) => legacyFormOf(boards[name] ?? '')
   const content = createHash('sha1')
     .update(
       Object.keys(boards)
         .sort()
-        .map((name) => `${name}\n${boards[name]}`)
+        .map((name) => `${name}\n${legacySource(name)}`)
         .concat(`shared\n${shared.content}`)
         .join('\n\0'),
     )
@@ -96,11 +98,11 @@ const build = async (dir: string, board: string, shared: Shared): Promise<Entry>
   const render = createHash('sha1')
     .update(
       [
-        boards[board] ?? '',
+        legacySource(board),
         ...Object.keys(boards)
           .filter((name) => name !== board)
           .sort()
-          .map((name) => `${name}\n${boards[name]}`),
+          .map((name) => `${name}\n${legacySource(name)}`),
         `shared\n${shared.content}`,
       ].join('\n\0'),
     )

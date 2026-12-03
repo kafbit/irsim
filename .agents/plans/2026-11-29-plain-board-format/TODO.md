@@ -1,0 +1,12 @@
+- [x] `board-file.mjs` (both copies): `currentFormOf`, `legacyFormOf`, `MARKER` accepts `<board>` and `text/x-board`; tests in `board-file.test.ts` (both directions, line count kept)
+- [x] Runtime: `parse.js`, `support.js`, `stamp.js`, `component.js` read both forms; tests in `stamp.test.ts`, `component.test.ts` (`<import>` in a `<tr>`, `<board>` root stamped, `extends BoardLogic` and `extends DCLogic`)
+- [x] Server and CLI readers: `closure.ts` (import regex, hash on `legacyFormOf`), `page-fill.ts`, `app/b/[board]/route.ts` and `export-site.mjs` (accept both, emit `<board>`); tests in `closure.test.ts`, `frame-route.test.ts`, `export-site.test.ts`
+- [x] Lint (both copies): `board-legacy-format`, `board-prop-reserved`, `board-template` and `board-import-missing` accept both forms; tests in `lint-design.test.ts`
+- [x] `bin/irsim` `lint --fix` rewrites with `currentFormOf` after the rename; test in `lint-cli.test.ts`
+- [x] Docs, `plugin/skills/*` then `scripts/sync-skills.sh`, `templates/agents-block.md`, `AGENTS.md`, `.github/copilot-instructions.md`, `README.md`, `scripts/trailer/*` teach and emit the current form
+- [x] Rename `CanvasFocusBar` prop `title` to `heading` and its use in `CanvasApp`
+- [x] Screenshot a sample of boards from `/b/<board>` before the migration (light and dark)
+- [x] `irsim lint --fix` on `design/`; `.gitattributes` to `design/*.html`
+- [x] Screenshot the same boards after the migration and compare; check board statuses are unchanged on the canvas
+- [x] Run the touched test files through `ajq`, typecheck, `irsim lint` with no `board-legacy-*` or `board-prop-reserved` problems
+- [x] `build-canvas.mjs` `readBoard` and `runtime/pick.js` read `text/x-board` and `<board>` (missed by the reader pass; `lint --fix` rebuilt every frame at 1440x900); test in `build-canvas.test.ts`

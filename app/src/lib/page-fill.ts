@@ -4,13 +4,13 @@ export const PAGE_MIN_WIDTH = 1024
 const FIXED_WIDTH = /(?:^|;)\s*width\s*:\s*\d+(?:\.\d+)?px/i
 
 /**
- * The inline `style` of the board's root element: the first element inside `<x-dc>` after the
- * `<helmet>`. `null` when the board has no root element.
+ * The inline `style` of the board's root element: the first element inside `<board>` or `<x-dc>`
+ * after the `<helmet>`. `null` when the board has no root element.
  */
 export const rootStyleOf = (source: string): string | null => {
-  const open = source.search(/<x-dc[\s>]/)
+  const open = source.search(/<(?:x-dc|board)[\s>]/)
   if (open < 0) return null
-  const body = source.slice(open).replace(/^<x-dc[^>]*>/, '')
+  const body = source.slice(open).replace(/^<(?:x-dc|board)[^>]*>/, '')
   const rest = body.replace(/<!--[\s\S]*?-->/g, '').replace(/<helmet[\s\S]*?<\/helmet>/, '')
   const tag = /<[a-z][\w-]*(\s[^>]*)?>/i.exec(rest)
   if (!tag) return null

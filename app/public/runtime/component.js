@@ -6,7 +6,7 @@
  */
 
 /**
- * @typedef {DCLogic & {
+ * @typedef {BoardLogic & {
  *   renderVals?: () => Record<string, unknown>,
  *   componentDidUpdate?: () => void,
  *   componentWillUnmount?: () => void,
@@ -14,7 +14,7 @@
  */
 /** @typedef {new (props: Record<string, unknown>) => ComponentInstance} ComponentClass */
 
-export class DCLogic {
+export class BoardLogic {
   /** @param {Record<string, unknown>} props */
   constructor(props) {
     this.props = props
@@ -36,18 +36,20 @@ export class DCLogic {
   }
 }
 
+export const DCLogic = BoardLogic
+
 /**
- * Evaluate a board's `text/x-dc` script and hand back its Component class.
+ * Evaluate a board's `text/x-board` script (legacy `text/x-dc`) and hand back its Component class.
  *
  * @param {string} source
  * @param {Record<string, unknown>} [shared] the modules of `design/shared/`, by camelCased path
  * @returns {ComponentClass}
  */
 export const instantiate = (source, shared = {}) => {
-  if (source.trim() === '') return class extends DCLogic {}
+  if (source.trim() === '') return class extends BoardLogic {}
   // eslint-disable-next-line no-new-func -- the board's own code, and only in this local tool
-  const factory = new Function('DCLogic', 'shared', `${source}\nreturn Component;`)
-  const Component = factory(DCLogic, shared)
+  const factory = new Function('BoardLogic', 'DCLogic', 'shared', `${source}\nreturn Component;`)
+  const Component = factory(BoardLogic, BoardLogic, shared)
   if (typeof Component !== 'function') throw new Error('board script does not declare Component')
   return Component
 }

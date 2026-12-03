@@ -5,13 +5,41 @@ export const BOARD_SUFFIX = '.html'
 export const LEGACY_SUFFIX = '.dc.html'
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/
-const MARKER = /<x-dc[\s>]|type=["']text\/x-dc["']/
+const MARKER = /<x-dc[\s>]|<board[\s>]|type=["']text\/x-dc["']|type=["']text\/x-board["']/
+const SCRIPT_OPEN = /<script\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/g
 
 /** `Leads.html`, `Leads.dc.html` and `Leads` all name the board `Leads`. */
 export const boardNameOf = (value) => value.replace(/\.dc\.html$/, '').replace(/\.html$/, '')
 
-/** True for the source of a board: it holds the `<x-dc>` root or the `text/x-dc` script. */
+/** True for the source of a board: it holds a `<board>` or `<x-dc>` root or a `text/x-board` or `text/x-dc` script. */
 export const isBoardSource = (source) => MARKER.test(source)
+
+export const currentFormOf = (source) =>
+  source
+    .replace(/<dc-import(?=[\s>])/g, '<import')
+    .replace(/<\/dc-import>/g, '</import>')
+    .replace(/<x-dc(?=[\s>])/g, '<board')
+    .replace(/<\/x-dc>/g, '</board>')
+    .replace(SCRIPT_OPEN, (tag) =>
+      tag
+        .replace(/(\s)type=(?:"text\/x-dc"|'text\/x-dc')/, (_, space) => `${space}type="text/x-board"`)
+        .replace(/ data-dc-script/g, ''),
+    )
+    .replace(/\bextends DCLogic\b/g, 'extends BoardLogic')
+
+export const legacyFormOf = (source) =>
+  source
+    .replace(/<import(?=[\s>])/g, '<dc-import')
+    .replace(/<\/import>/g, '</dc-import>')
+    .replace(/<board(?=[\s>])/g, '<x-dc')
+    .replace(/<\/board>/g, '</x-dc>')
+    .replace(/(\s)type="text\/x-board"/, (_, space) => `${space}type="text/x-dc" data-dc-script`)
+    .replace(/\bextends BoardLogic\b/g, 'extends DCLogic')
+
+export const hasLegacyForm = (source) =>
+  ['<dc-import', '<x-dc', 'text/x-dc', 'data-dc-script', 'extends DCLogic'].some((token) =>
+    source.includes(token),
+  )
 
 const readable = (path) => {
   try {
