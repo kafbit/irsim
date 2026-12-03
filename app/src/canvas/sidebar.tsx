@@ -3,9 +3,9 @@
 import type { SectionColor } from "../lib/canvas-layout";
 import type { ApprovalState } from "./approvals/use-approvals";
 import { formatNumber } from "../lib/format-number";
-import { Input, cn } from "../ui";
-import { ChevronDown, Play } from "../ui/icons";
 import Link from "next/link";
+import { Input, cn } from "../ui";
+import { ChevronDown, LayoutGrid, LocateFixed } from "../ui/icons";
 import {
   Fragment,
   type ReactNode,
@@ -17,8 +17,6 @@ import {
 import { CHROME_FORMAT } from "./chrome-format";
 import { PageMenu } from "./page-menu";
 import { GroupMenu, GroupTitle } from "./page-group-controls";
-import { AgentComposer } from "./composer";
-import type { ComposerScope } from "./composer-model";
 import { verticalListSortingStrategy } from "@dnd-kit/sortable";
 import type { PageGroup } from "./page-groups";
 import {
@@ -40,7 +38,6 @@ import {
 import type { CanvasSection, ManifestBoard, PageSummary } from "./types";
 import { UpdateNotice } from "./update-notice";
 import { usePageGroups } from "./use-page-groups";
-import { playHref } from "./use-play-links";
 import { readCollapsedSections, writeCollapsedSections } from "./view-storage";
 
 type Point = { x: number; y: number };
@@ -50,7 +47,6 @@ const row =
 
 function BoardRow({
   board,
-  pageId,
   selected,
   status,
   indent = 0,
@@ -58,7 +54,6 @@ function BoardRow({
   onMenu,
 }: {
   board: ManifestBoard;
-  pageId: string;
   /** Levels of sections the board sits in; each indents it by 12 px. */
   indent?: number;
   selected: boolean;
@@ -82,7 +77,7 @@ function BoardRow({
         event.preventDefault();
         onMenu(board.name, { x: event.clientX, y: event.clientY });
       }}
-      className={`flex items-center gap-1 rounded-lg hover:bg-accent ${selected ? "bg-secondary" : ""}`}
+      className={`group flex items-center gap-1 rounded-lg hover:bg-accent ${selected ? "bg-secondary" : ""}`}
     >
       <button
         type="button"
@@ -106,14 +101,15 @@ function BoardRow({
           ) : null}
         </span>
       </button>
-      <Link
-        href={playHref(pageId, board.name, "full")}
-        aria-label={`Play ${board.title || board.name}`}
-        className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+      <button
+        type="button"
+        aria-label={`Focus ${board.title || board.name}`}
+        title={`Focus ${board.title || board.name}`}
+        onClick={() => onFocusBoard(board.name)}
+        className="me-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring group-hover:opacity-100"
       >
-        <Play className="size-3 fill-current" />
-        Play
-      </Link>
+        <LocateFixed aria-hidden="true" className="size-3.5" />
+      </button>
     </li>
   );
 }
@@ -126,6 +122,8 @@ function SectionHeader({
   collapsed,
   onToggle,
   onSelect,
+  onFocus,
+  onArrange,
   onMenu,
 }: {
   title: string;
@@ -135,6 +133,8 @@ function SectionHeader({
   collapsed: boolean;
   onToggle: () => void;
   onSelect: () => void;
+  onFocus: () => void;
+  onArrange: () => void;
   onMenu: (point: Point) => void;
 }) {
   return (
@@ -143,7 +143,7 @@ function SectionHeader({
         event.preventDefault();
         onMenu({ x: event.clientX, y: event.clientY });
       }}
-      className="mt-2 flex items-center gap-1 rounded-lg py-1.5 ps-1 pe-2 hover:bg-accent"
+      className="group mt-2 flex items-center gap-1 rounded-lg py-1.5 ps-1 pe-2 hover:bg-accent"
       style={{ marginInlineStart: depth * 12 }}
     >
       <button
@@ -179,6 +179,24 @@ function SectionHeader({
         <span className="text-xs text-muted-foreground tabular-nums">
           {count}
         </span>
+      </button>
+      <button
+        type="button"
+        aria-label={`Focus ${title}`}
+        title={`Focus ${title}`}
+        onClick={onFocus}
+        className="inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring group-hover:opacity-100"
+      >
+        <LocateFixed aria-hidden="true" className="size-3.5" />
+      </button>
+      <button
+        type="button"
+        aria-label={`Arrange ${title}`}
+        title={`Arrange ${title}`}
+        onClick={onArrange}
+        className="me-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring group-hover:opacity-100"
+      >
+        <LayoutGrid aria-hidden="true" className="size-3.5" />
       </button>
     </li>
   );
@@ -407,34 +425,30 @@ function PageNav({ pages, pageId }: { pages: PageSummary[]; pageId: string }) {
 export function Sidebar({
   pages,
   pageId,
-  pageTitle,
   boards,
   sections,
   selected,
-  selectedSection,
-  askFocus,
-  variantsOpen,
   searchRef,
   statusOf,
   onFocusBoard,
   onSelectBoards,
+  onFocusSection,
+  onArrangeSection,
   onFrameMenu,
   onSectionMenu,
 }: {
   pages: PageSummary[];
   pageId: string;
-  pageTitle: string;
   boards: ManifestBoard[];
   sections: CanvasSection[];
   selected: string[];
-  selectedSection: string | null;
-  askFocus: number;
-  variantsOpen: number;
   searchRef: Ref<HTMLInputElement>;
   /** The approval state of a board, which the review filter and each row read. */
   statusOf: (name: string) => ApprovalState | undefined;
   onFocusBoard: (name: string) => void;
   onSelectBoards: (names: string[]) => void;
+  onFocusSection: (id: string) => void;
+  onArrangeSection: (id: string) => void;
   onFrameMenu: (name: string, point: Point) => void;
   onSectionMenu: (id: string, point: Point) => void;
 }) {
@@ -466,7 +480,6 @@ export function Sidebar({
     <BoardRow
       key={board.name}
       board={board}
-      pageId={pageId}
       selected={selected.includes(board.name)}
       status={reviewStatus(statusOf(board.name))}
       indent={indent}
@@ -498,6 +511,8 @@ export function Sidebar({
           collapsed={closed}
           onToggle={() => toggleSection(section.id)}
           onSelect={() => onSelectBoards(subtree)}
+          onFocus={() => onFocusSection(section.id)}
+          onArrange={() => onArrangeSection(section.id)}
           onMenu={(point) => onSectionMenu(section.id, point)}
         />
         {closed ? null : own.map((board) => renderBoard(board, depth + 1))}
@@ -517,17 +532,6 @@ export function Sidebar({
     .filter((section) => !section.parent || !known.has(section.parent))
     .sort(bySectionTitle);
 
-  const section = sections.find((item) => item.id === selectedSection);
-  const only = selected.length === 1 ? boards.find((board) => board.name === selected[0]) : undefined;
-  const scope: ComposerScope =
-    section && selected.length > 0
-      ? { kind: "section", id: section.id, title: section.title }
-      : only
-        ? { kind: "board", name: only.name, title: only.title }
-        : selected.length > 0
-          ? { kind: "boards", names: selected }
-          : { kind: "page", title: pageTitle };
-
   return (
     <aside className="flex w-72 shrink-0 flex-col gap-3 border-e border-border bg-card p-3">
       <PageNav pages={pages} pageId={pageId} />
@@ -546,20 +550,21 @@ export function Sidebar({
           {countLabel(shown.length, boards.length, filter)}
         </p>
         <div
-          role="group"
+          role="tablist"
           aria-label="Show boards"
           className="inline-flex items-center gap-0.5 rounded-[10px] border border-border p-0.5"
         >
           {(
             [
-              ["all", "All"],
-              ["changed", "Changed"],
+              ["all", "All", boards.length],
+              ["changed", "Changed", reviewCount],
             ] as const
-          ).map(([value, text]) => (
+          ).map(([value, text, count]) => (
             <button
               key={value}
               type="button"
-              aria-pressed={filter === value}
+              role="tab"
+              aria-selected={filter === value}
               onClick={() => setFilter(value)}
               className={`inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[6px] border-0 px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-ring ${
                 filter === value
@@ -568,9 +573,7 @@ export function Sidebar({
               }`}
             >
               {text}
-              {value === "changed" ? (
-                <span className="font-normal text-muted-foreground">{reviewCount}</span>
-              ) : null}
+              <span className="font-normal text-muted-foreground tabular-nums">{count}</span>
             </button>
           ))}
         </div>
@@ -585,9 +588,6 @@ export function Sidebar({
         ) : null}
       </ul>
       <UpdateNotice />
-      <div className="-mx-3 -mb-3 shrink-0 border-t border-border p-3">
-        <AgentComposer page={pageId} scope={scope} narrow focusSignal={askFocus} optionsSignal={variantsOpen} />
-      </div>
     </aside>
   );
 }

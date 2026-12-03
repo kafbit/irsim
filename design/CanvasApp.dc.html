@@ -104,8 +104,8 @@ body{margin:0}
 </div>
 </div>
 <sc-if value="{{showInspector}}" hint-placeholder-val="{{false}}">
-<div style="display: flex; flex-shrink: 0; align-self: stretch; box-sizing: border-box; width: 288px; overflow: hidden; border-left: 1px solid var(--border);">
-<dc-import name="CanvasInspector" theme="{{theme}}" approval="none" imports="3" mode="{{inspectorMode}}" hint-size="288px,820px"></dc-import>
+<div style="display: flex; flex-shrink: 0; align-self: stretch; box-sizing: border-box; width: {{inspectorWidth}}px; overflow: hidden; border-left: 1px solid var(--border);">
+<dc-import name="CanvasInspector" theme="{{theme}}" approval="none" imports="3" mode="{{inspectorMode}}" collapsed="{{inspectorCollapsed}}" hint-size="288px,820px"></dc-import>
 </div>
 </sc-if>
 <sc-if value="{{showThread}}" hint-placeholder-val="{{false}}">
@@ -128,7 +128,7 @@ body{margin:0}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"state":{"editor":"enum","default":"overview","options":["overview","selected","zoomedOut","thumbnailsLoading","playing","commenting","toast","emptyPage","marquee","snapping","snappingSection","multi","undoToast","search","sections","settings","canvasMenu"]},"update":{"editor":"enum","default":"none","options":["none","available"]},"sidebar":{"editor":"enum","default":"shown","options":["shown","hidden"]},"submenu":{"editor":"enum","default":"none","options":["none","page","view"]},"$preview":{"width":1440,"height":948}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"state":{"editor":"enum","default":"overview","options":["overview","selected","zoomedOut","thumbnailsLoading","playing","commenting","toast","emptyPage","marquee","snapping","snappingSection","multi","undoToast","search","sections","settings","canvasMenu","inspectorEmpty","inspectorCollapsed"]},"update":{"editor":"enum","default":"none","options":["none","available"]},"sidebar":{"editor":"enum","default":"shown","options":["shown","hidden"]},"submenu":{"editor":"enum","default":"none","options":["none","page","view"]},"$preview":{"width":1440,"height":948}}'>
 class Component extends DCLogic {
   renderVals() {
     const { theme, state, update, sidebar } = this.props
@@ -232,7 +232,9 @@ class Component extends DCLogic {
       snappingSection: state === 'snappingSection',
       multi: state === 'multi',
       sidebarSections: state === 'sections' || state === 'snappingSection' ? 'yes' : 'no',
-      inspectorMode: state === 'multi' ? 'multi' : 'single',
+      inspectorMode: state === 'multi' ? 'multi' : state === 'inspectorEmpty' ? 'none' : 'single',
+      inspectorCollapsed: state === 'inspectorCollapsed' ? 'yes' : 'no',
+      inspectorWidth: state === 'inspectorCollapsed' ? 44 : 288,
       showSearch: state === 'search',
       showSettings: state === 'settings',
       toastMessage: state === 'undoToast' ? 'Undid move of 3 boards' : 'No board named Checkout.',
@@ -244,7 +246,11 @@ class Component extends DCLogic {
       zoomH: minimap ? 174 : 46,
       playing: state === 'playing',
       toast: state === 'toast' || state === 'undoToast',
-      showInspector: state === 'selected' || state === 'multi',
+      showInspector:
+        state === 'selected' ||
+        state === 'multi' ||
+        state === 'inspectorEmpty' ||
+        state === 'inspectorCollapsed',
       showThread: state === 'commenting',
     }
   }

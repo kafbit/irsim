@@ -1,4 +1,4 @@
-# Sidebar review filter and section snapping
+# Sidebar review tabs, right sidebar, section snapping and the comment form
 
 - [x] `CanvasSidebar` All and Changed chips, row status, count and empty text; the docked composer stays
 - [x] `CanvasSidebarChanged` and `CanvasSidebarChangedNone`, placed in `sidebar-and-pages-sidebar`
@@ -20,12 +20,20 @@
 - [x] `settings-dialog.tsx` copy matches the board
 - [x] `snap.test.ts` covers a section box against a frame and a section, on both axes, and the minimum width
 
+## Shipped in the app on this branch
+- [x] Sidebar: All and Changed tabs, row status, empty line, the hover focus button, the section focus and Arrange buttons, no docked composer
+- [x] Right sidebar: the composer docked at the bottom in every mode, the nothing selected state, the Hide inspector button and the 44 px rail
+- [x] Inspector: Arrange out, Device and Size above the Details accordion
+- [x] Comment form: flexible card, wrapping footer, short labels with the tooltip
+- [x] Section snapping: `tuneMove`/`tuneResize` with the guides through `onGuides`
+
 ## Checks
-- [x] `bunx vitest run tests/snap.test.ts tests/sections.test.ts tests/selection-keymap.test.ts tests/tidy-section.test.ts tests/sidebar-filter.test.ts`
+- [x] `bunx vitest run tests/sidebar-filter.test.ts tests/snap.test.ts tests/sections.test.ts tests/tidy-section.test.ts tests/selection-keymap.test.ts tests/canvas-page-edit.test.ts`: 84 passed
+- [x] `bun test tests/arrange-request.test.ts`: 3 passed
 - [x] `design_canvas check` on `CanvasAppSnappingSection`, `CanvasSettings` and `CanvasApp`: all ok
 - [x] `bun run typecheck` and `bun run lint`
 - [x] `irsim lint`: 0 errors, no `board-overlap`, no `layout:`
-- [x] Page `canvas-app`: 141 boards, 0 failed
+- [x] Page `canvas-app`: 147 boards, 0 failed
 - [x] Page `canvas-system`: 14 ok, 0 failed
 - [x] Pull request description: `PR.md`
 - [x] CI on the pull request: `build` pass, `check` pass twice

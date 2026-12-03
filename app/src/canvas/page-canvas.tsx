@@ -24,7 +24,9 @@ import { GlobalSearch } from './global-search'
 import { editsOf, type Move } from './frame-edit'
 import { boardsInRect, buildPageLayout, type Rect } from './geometry'
 import { ArrangeDialog } from './arrange-dialog'
-import { Inspector, InspectorMulti } from './inspector'
+import { AgentComposer } from './composer'
+import type { ComposerScope } from './composer-model'
+import { Inspector, InspectorColumn, InspectorEmpty, InspectorMulti } from './inspector'
 import { Marquee } from './marquee'
 import { noticeFor } from './history'
 import { isVisible } from './mount-policy'
@@ -88,25 +90,6 @@ const GRID_LAYER_STYLE = {
   backgroundPosition: 'var(--grid-x, 0) var(--grid-y, 0)',
 } as const
 
-type InspectorProps = Parameters<typeof Inspector>[0]
-
-type MultiProps = Parameters<typeof InspectorMulti>[0]
-
-/** Where the inspector is mounted: one board gets the full inspector, two or more get the multi-selection one. */
-function InspectorHost({
-  selectedNames,
-  board,
-  multi,
-  ...rest
-}: Omit<InspectorProps, 'board'> & {
-  selectedNames: string[]
-  board: InspectorProps['board'] | undefined
-  multi: Omit<MultiProps, 'names'>
-}) {
-  if (selectedNames.length > 1) return <InspectorMulti names={selectedNames} {...multi} />
-  if (selectedNames.length !== 1 || !board) return null
-  return <Inspector board={board} {...rest} />
-}
 
 const boardOf = (target: EventTarget) =>
   (target as HTMLElement).closest('[data-board]')?.getAttribute('data-board') ?? null
@@ -145,6 +128,7 @@ export function PageCanvas({
   const [hovered, setHovered] = useState<string | null>(null)
   const [pick, setPick] = useState<PickedElement | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(false)
   const [activeComment, setActiveComment] = useState<string | null>(null)
   const [minimap, setMinimap] = useState(readMinimap)
   const [sidebarShown, setSidebarShown] = useState(readSidebar)
@@ -557,6 +541,21 @@ export function PageCanvas({
     const section = sectionOf[selectedBoard.name]
     return { ...rest, ...(section === undefined ? {} : { section }), ...selectedRect }
   }, [sectionOf, selectedBoard, selectedRect])
+  /** What the composer at the bottom of the right sidebar sends about. */
+  /** A section row in the sidebar moves the camera to the box the canvas draws. */
+  const focusSection = useCallback(
+    (id: string) => {
+      const placed = placedSectionList.find((entry) => entry.section.id === id)
+      if (placed) cameraActions.focusRect(placed.bounds)
+    },
+    [cameraActions, placedSectionList],
+  )
+  const composerScope: ComposerScope =
+    selection.names.length > 1
+      ? { kind: 'boards', names: selection.names }
+      : inspectorBoard
+        ? { kind: 'board', name: inspectorBoard.name, title: inspectorBoard.title }
+        : { kind: 'page', title: manifest.title }
   const sidebarBoards = useMemo(
     () => withMembership(manifest.boards, sectionOf),
     [manifest.boards, sectionOf],
@@ -931,17 +930,15 @@ export function PageCanvas({
         <Sidebar
           pages={pages}
           pageId={manifest.id}
-          pageTitle={manifest.title}
           boards={sidebarBoards}
           sections={sections}
           selected={selection.names}
-          selectedSection={sectionSelected}
-          askFocus={askFocus}
-          variantsOpen={variantsOpen}
           searchRef={searchRef}
           statusOf={approvals.stateOf}
           onFocusBoard={focusBoard}
           onSelectBoards={selectBoards}
+          onFocusSection={focusSection}
+          onArrangeSection={(id) => setArrangeFor(id)}
           onFrameMenu={(name, point) => openFrameMenu(name, point, true)}
           onSectionMenu={(id, point) => openSectionMenu(id, point, true)}
         />
@@ -1104,37 +1101,70 @@ export function PageCanvas({
           onRetarget={comments.retarget}
           onApproveAndBuild={approveAndBuild}
         />
-      ) : selection.names.length > 0 ? (
-        <InspectorHost
-          selectedNames={selection.names}
-          board={inspectorBoard}
-          pageId={manifest.id}
-          pages={pages}
-          placed={onPage}
-          multi={{
-            boards,
-            sections,
-            onSection: assignSection,
-            onCreateSection: createSection,
-            onDeleteSection: deleteSection,
-            onColor: colorSection,
-            onArrange: tidySection,
-          }}
-          onFocusBoard={focusBoard}
-          onDevice={setBoardDevice}
-        >
-          {selectedBoard && approvals.stateOf(selectedBoard.name) !== undefined &&
-          approvals.stateOf(selectedBoard.name) !== 'approved' ? (
-            <ApproveBox
-              key={selectedBoard.name}
-              board={selectedBoard.name}
-              state={approvals.stateOf(selectedBoard.name)}
-              approval={approvals.approvals.get(selectedBoard.name)}
-              onApprove={approvals.approve}
+      ) : (
+        <InspectorColumn
+          collapsed={inspectorCollapsed}
+          onToggle={() => setInspectorCollapsed((value) => !value)}
+          title={
+            selection.names.length > 1
+              ? `${selection.names.length} boards selected`
+              : inspectorBoard
+                ? inspectorBoard.name
+                : 'Nothing selected'
+          }
+          subtitle={
+            selection.names.length > 1
+              ? selection.names.join(', ')
+              : inspectorBoard
+                ? inspectorBoard.title
+                : 'Pick a board on the canvas to see it, or ask the agent about the page.'
+          }
+          composer={
+            <AgentComposer
+              key={`composer:${composerScope.kind}:${selection.names.join(',')}`}
+              page={manifest.id}
+              scope={composerScope}
+              narrow
+              focusSignal={askFocus}
+              optionsSignal={variantsOpen}
             />
-          ) : null}
-        </InspectorHost>
-      ) : null}
+          }
+        >
+          {selection.names.length > 1 ? (
+            <InspectorMulti
+              names={selection.names}
+              boards={boards}
+              sections={sections}
+              onSection={assignSection}
+              onCreateSection={createSection}
+              onDeleteSection={deleteSection}
+              onColor={colorSection}
+            />
+          ) : inspectorBoard ? (
+            <Inspector
+              board={inspectorBoard}
+              pageId={manifest.id}
+              pages={pages}
+              placed={onPage}
+              onFocusBoard={focusBoard}
+              onDevice={setBoardDevice}
+            >
+              {selectedBoard && approvals.stateOf(selectedBoard.name) !== undefined &&
+              approvals.stateOf(selectedBoard.name) !== 'approved' ? (
+                <ApproveBox
+                  key={selectedBoard.name}
+                  board={selectedBoard.name}
+                  state={approvals.stateOf(selectedBoard.name)}
+                  approval={approvals.approvals.get(selectedBoard.name)}
+                  onApprove={approvals.approve}
+                />
+              ) : null}
+            </Inspector>
+          ) : (
+            <InspectorEmpty />
+          )}
+        </InspectorColumn>
+      )}
       </div>
       <GlobalSearch
         open={searchOpen}
