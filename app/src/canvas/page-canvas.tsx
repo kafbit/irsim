@@ -999,6 +999,7 @@ export function PageCanvas({
             onSelectSection={setSelectedSection}
             onMoveSection={moveSection}
             onResizeSection={resizeSection}
+            onGuides={showGuides}
           />
           {shown.map((board) => {
             const entry = mounts.state.entries[board.name]

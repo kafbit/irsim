@@ -1420,6 +1420,15 @@
           "width": 288,
           "height": 820,
           "section": "sidebar-and-pages-sidebar"
+        },
+        {
+          "name": "CanvasAppSnappingSection",
+          "title": "Canvas app: section snapping to a frame and a section",
+          "x": 1648,
+          "y": 4560,
+          "width": 1440,
+          "height": 948,
+          "section": "app-screens-interaction"
         }
       ]
     },

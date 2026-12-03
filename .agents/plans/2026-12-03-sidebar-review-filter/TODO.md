@@ -1,4 +1,4 @@
-# Sidebar review filter
+# Sidebar review filter and section snapping
 
 - [x] `CanvasSidebar` All and Changed chips, row status, count and empty text; the docked composer stays
 - [x] `CanvasSidebarChanged` and `CanvasSidebarChangedNone`, placed in `sidebar-and-pages-sidebar`
@@ -10,8 +10,19 @@
 - [x] Compared the board and the app at 288 px through the checkout's dev server, by rendered DOM and computed styles. One difference found and fixed: the chip radius was 8 px against the board's 6 px. Screenshots are in `screenshots/`.
 - [ ] A person looks at the screenshots and the canvas
 
+## Section snapping
+- [x] `CanvasAppSnappingSection` board and the `snappingSection` state on `CanvasApp`
+- [x] `CanvasSettings` copy names frames and sections
+- [x] `AGENTS.md` snapping row
+- [x] Cherry-picked the parked board commit and resolved `canvas.json` by hand, so the existing boards keep their placement
+- [x] `section-layer.tsx` tunes a label move with `tuneMove` and a handle resize with `tuneResize` against the frames it does not carry and the sections outside its subtree, and reports the guides
+- [x] `page-canvas.tsx` passes `onGuides={showGuides}`
+- [x] `settings-dialog.tsx` copy matches the board
+- [x] `snap.test.ts` covers a section box against a frame and a section, on both axes, and the minimum width
+
 ## Checks
-- [x] `bunx vitest run tests/sidebar-filter.test.ts`
+- [x] `bunx vitest run tests/snap.test.ts tests/sections.test.ts tests/selection-keymap.test.ts tests/tidy-section.test.ts tests/sidebar-filter.test.ts`
+- [ ] `design_canvas check` on `CanvasAppSnappingSection`, `CanvasSettings` and `CanvasApp`
 - [x] `bun run typecheck` and `bun run lint`
 - [x] `irsim lint`: 0 errors, no `board-overlap`, no `layout:`
 - [x] Page `canvas-app`: 140 boards, 0 failed
@@ -19,7 +30,6 @@
 - [x] Pull request description: `PR.md`
 
 ## Parked, not in this branch
-- `feat/section-snapping` 3bc74db
 - `feat/composer-context-tags` b84ff93
 - `chore/connector-double-load` 5981ac1
 - The legacy `.dc.html` rename

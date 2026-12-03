@@ -78,3 +78,52 @@ describe('tuneResize', () => {
     expect(result.rect.height).toBe(203)
   })
 })
+
+// A section box is tuned with the same helpers as a frame: the section layer passes every frame it
+// does not carry and every section outside its subtree as `others`.
+describe('a section among frames and sections', () => {
+  const frame = { x: 1000, y: 0, width: 400, height: 300 }
+  const section = { x: 1000, y: 400, width: 480, height: 248 }
+
+  it('moves up to the bottom edge of the frame above it', () => {
+    const moved = { x: 100, y: 303, width: 400, height: 200 }
+    const result = tuneMove([moved], [frame], options)
+    expect({ dx: result.dx, dy: result.dy }).toEqual({ dx: 0, dy: -3 })
+    expect(result.guides).toEqual([{ axis: 'y', at: 300, from: 100, to: 1400 }])
+  })
+
+  it('moves right to the left edge of the section beside it', () => {
+    const moved = { x: 997, y: 500, width: 400, height: 200 }
+    const result = tuneMove([moved], [section], options)
+    expect({ dx: result.dx, dy: result.dy }).toEqual({ dx: 3, dy: 0 })
+    expect(result.guides).toEqual([{ axis: 'x', at: 1000, from: 400, to: 700 }])
+  })
+
+  it('keeps the boards it carries out of the targets, so it never snaps to itself', () => {
+    const result = tuneMove([{ x: 997, y: 500, width: 400, height: 200 }], [], options)
+    expect(result).toEqual({ dx: 0, dy: 0, guides: [] })
+  })
+
+  it('resizes its east edge onto the left edge of a frame', () => {
+    const resized = { x: 400, y: 0, width: 597, height: 300 }
+    const result = tuneResize(resized, 'e', [frame], options)
+    expect(result.rect).toEqual({ x: 400, y: 0, width: 600, height: 300 })
+    expect(result.guides).toEqual([{ axis: 'x', at: 1000, from: 0, to: 300 }])
+  })
+
+  it('resizes its top edge onto the bottom edge of a section', () => {
+    const above = { x: 900, y: 0, width: 400, height: 300 }
+    const resized = { x: 100, y: 303, width: 500, height: 200 }
+    const result = tuneResize(resized, 'n', [above], options)
+    expect(result.rect).toEqual({ x: 100, y: 300, width: 500, height: 203 })
+    expect(result.guides).toEqual([{ axis: 'y', at: 300, from: 100, to: 1300 }])
+  })
+
+  it('never shrinks below the minimum width when a section edge would cross the other one', () => {
+    const near = { x: MIN_W - 102, y: 0, width: 100, height: 100 }
+    const resized = { x: 0, y: 0, width: MIN_W + 3, height: 200 }
+    const result = tuneResize(resized, 'e', [near], options)
+    expect(result.rect.width).toBe(MIN_W)
+    expect(result.guides).toEqual([])
+  })
+})
