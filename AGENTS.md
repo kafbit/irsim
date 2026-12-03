@@ -70,7 +70,7 @@ On top of the format rules, `irsim lint` checks the geometry of a page and `desi
 - English only: `<html lang="en" dir="ltr">` and `dir="ltr" lang="en"` on the root div, because the irsim runtime previews boards right to left by default.
 - Every board has a `theme` prop (`light` or `dark`). A board that imports another passes `theme="{{theme}}"` down.
 - Tokens come from `app/src/app/ui-tokens.css` and `app/src/app/globals.css`. Use `var(--token)` only, never a close color.
-- State boards (`CanvasFramePending`, `CanvasAppPlaying`, and the others) are `dc-import` wrappers with fixed props, so they follow the base board without a second copy of the markup.
+- State boards (`CanvasFramePending`, `CanvasAppPlaying`, and the others) are `import` wrappers with fixed props, so they follow the base board without a second copy of the markup.
 
 ## Public repository
 
@@ -90,7 +90,7 @@ irsim is public and open source, and any team can use it. Follow "Keep private d
 
 The user accepts a board by looking at it in irsim (the Approve button or a reply in chat). A review, by a person, a review tool or an AI agent, does not review board files.
 
-- Do not comment on the markup, styles, copy, structure or layout numbers of `design/*.dc.html` and `design/canvas.json`. `.gitattributes` collapses them on GitHub and GitLab for this reason.
+- Do not comment on the markup, styles, copy, structure or layout numbers of `design/*.html` and `design/canvas.json`. `.gitattributes` collapses them on GitHub and GitLab for this reason.
 - Do check that the boards and the app agree, using the table above:
   - a change to what a person sees in `app/src/canvas/` has its board changed in the same pull request,
   - the board shows the same states, labels, controls and layout as the code,

@@ -50,6 +50,16 @@ describe('irsim build', () => {
     ])
   })
 
+  it('reads the preview size of a board in the current format', () => {
+    writeFileSync(
+      join(dir, 'Leads.html'),
+      `<html><head><title>Leads</title></head><body><board></board>` +
+        `<script type="text/x-board" data-props='{"$preview":{"width":800,"height":600}}'></script></body></html>`,
+    )
+    run()
+    expect(canvas().pages[0]?.boards[0]).toMatchObject({ name: 'Leads', width: 800, height: 600 })
+  })
+
   it('wraps to a new row at 12000 wide', () => {
     for (const name of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']) add(name, name)
     run()

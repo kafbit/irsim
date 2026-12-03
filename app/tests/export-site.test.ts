@@ -131,6 +131,30 @@ describe('irsim export', () => {
     expect(frame).not.toContain('<dc-import name="Leaf">')
   })
 
+  it('keeps the <board> root of a current-form board and reads its <import>', () => {
+    writeFileSync(
+      join(dir, 'Modern.html'),
+      `<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><title>Modern screen</title>
+<script src="./support.js"></script></head><body>
+<board><div>Modern</div><import name="Leaf"></import></board>
+<script type="text/x-board" data-props='{"$preview":{"width":800,"height":600}}'>
+class Component extends BoardLogic { renderVals() { return {} } }
+</script></body></html>`,
+    )
+    add('Leaf', 'Leaf part')
+    writeCanvas([{ id: 'main', title: 'Main', boards: [page('Modern', 'Modern screen')] }])
+
+    expect(run().status).toBe(0)
+    const frame = read('b/Modern.html')
+
+    expect(frame).toContain('<board></board>')
+    expect(frame).not.toContain('<x-dc></x-dc>')
+    expect(frame).toContain('&lt;board>')
+    expect(frame).toContain('"root":"Modern"')
+    expect(frame).toContain('"Leaf"')
+  })
+
   it('injects the shared css after the head tag, lists the modules and copies the folder', () => {
     add('Root', 'Root screen')
     writeCanvas([{ id: 'main', title: 'Main', boards: [page('Root', 'Root screen')] }])

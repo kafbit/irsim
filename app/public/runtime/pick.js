@@ -65,7 +65,7 @@ const pathOf = (element) => {
     node = node.parentElement
   ) {
     const tag = node.localName
-    if (tag === 'body' || tag === 'html' || tag === 'x-dc') break
+    if (tag === 'body' || tag === 'html' || tag === 'board' || tag === 'x-dc') break
     const first = node.classList[0]
     steps.unshift(first ? `${tag}.${first}` : tag)
   }

@@ -1,15 +1,15 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DCLogic, instantiate } from '../public/runtime/component.js'
+import { BoardLogic, DCLogic, instantiate } from '../public/runtime/component.js'
 
 const make = (state: Record<string, unknown>) => {
-  const board = new DCLogic({}) as DCLogic & { __update?: () => void }
+  const board = new BoardLogic({}) as BoardLogic & { __update?: () => void }
   board.state = state
   const update = vi.fn()
   board.__update = update
   return { board, update }
 }
 
-describe('DCLogic.setState', () => {
+describe('BoardLogic.setState', () => {
   it('re-renders once and merges when a value changed', () => {
     const { board, update } = make({ hot: true, other: 1 })
     board.setState({ hot: false })
@@ -44,5 +44,19 @@ describe('instantiate', () => {
   it('runs without shared modules', () => {
     const Component = instantiate('class Component extends DCLogic { renderVals() { return {} } }')
     expect(new Component({}).renderVals()).toEqual({})
+  })
+
+  it('instantiates a script that extends BoardLogic', () => {
+    const Component = instantiate(
+      'class Component extends BoardLogic { renderVals() { return { base: true } } }',
+    )
+    expect(new Component({}).renderVals()).toEqual({ base: true })
+  })
+
+  it('instantiates a script that extends the legacy DCLogic', () => {
+    const Component = instantiate(
+      'class Component extends DCLogic { renderVals() { return { legacy: true } } }',
+    )
+    expect(new Component({}).renderVals()).toEqual({ legacy: true })
   })
 })

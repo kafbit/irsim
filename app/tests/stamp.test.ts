@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { prepareSource } from '../public/runtime/parse.js'
+import { parseBoard, prepareSource } from '../public/runtime/parse.js'
 import { stampLines } from '../public/runtime/stamp.js'
 
 const board = [
@@ -32,6 +32,26 @@ const stamps = (source: string): [string, string][] =>
     m[1] ?? '',
     m[2] ?? '',
   ])
+
+const importDoc = (source: string): Document => {
+  const name = source.match(/<template data-sc="import" name="([^"]+)"/)?.[1] ?? ''
+  const attrs = [
+    { name: 'data-sc', value: 'import' },
+    { name: 'name', value: name },
+  ]
+  const template = {
+    nodeType: 1,
+    localName: 'template',
+    namespaceURI: 'http://www.w3.org/1999/xhtml',
+    content: { childNodes: [] },
+    attributes: attrs,
+    getAttribute: (attr: string) => attrs.find((item) => item.name === attr)?.value ?? null,
+  }
+  const root = { nodeType: 1, localName: 'board', childNodes: [template] }
+  return {
+    querySelector: (selector: string) => (selector === 'board, x-dc' ? root : null),
+  } as unknown as Document
+}
 
 describe('stampLines', () => {
   const out = stampLines(board, 'Leads')
@@ -72,7 +92,30 @@ describe('stampLines', () => {
     expect(out).toContain('<br data-dc-at="Leads:14"/>')
   })
 
-  it('returns a source without x-dc untouched', () => {
+  it('stamps inside a board root and leaves the board and import tags unstamped', () => {
+    const source = [
+      '<!doctype html>',
+      '<html><body>',
+      '<board>',
+      '<div class="page">',
+      '  <import name="Table"></import>',
+      '  <span title="a > b">{{row.name}}</span>',
+      '</div>',
+      '</board>',
+      '</body></html>',
+    ].join('\n')
+    const out = stampLines(source, 'Leads')
+    expect(stamps(out)).toEqual([
+      ['div', 'Leads:4'],
+      ['span', 'Leads:6'],
+    ])
+    expect(out).toContain('<board>')
+    expect(out).toContain('<import name="Table">')
+    expect(out).not.toContain('<board data-dc-at')
+    expect(out).not.toContain('<import data-dc-at')
+  })
+
+  it('returns a source without a board root untouched', () => {
     expect(stampLines('<div>plain</div>', 'Leads')).toBe('<div>plain</div>')
   })
 
@@ -89,6 +132,23 @@ describe('prepareSource', () => {
     expect(out).toContain('<template data-sc="import" name="Table">')
     expect(out).toContain('<span data-dc-at="Leads:11"')
     expect(out.split('\n')).toHaveLength(board.split('\n').length)
+  })
+
+  it('turns an import into the same template marker as dc-import', () => {
+    const out = prepareSource('<board><import name="A" x="1"></import></board>')
+    expect(out).toContain('<template data-sc="import" name="A" x="1">')
+    expect(out).toContain('</template>')
+    expect(out).not.toContain('<import')
+    expect(prepareSource('<important>keep</important>')).toBe('<important>keep</important>')
+  })
+
+  it('keeps an import in a table row as a template and parses it as an import node', () => {
+    const source = '<board><table><tr><import name="Cell"></import></tr></table></board>'
+    const out = prepareSource(source)
+    expect(out).toContain(
+      '<table><tr><template data-sc="import" name="Cell"></template></tr></table>',
+    )
+    expect(parseBoard(importDoc(out)).template[0]).toMatchObject({ type: 'import', name: 'Cell' })
   })
 
   it('does not stamp without a board name', () => {
