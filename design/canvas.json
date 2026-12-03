@@ -361,10 +361,10 @@
         },
         {
           "name": "CanvasFrameNew",
-          "title": "Frame: New badge",
+          "title": "Frame: new",
           "x": 3488,
           "y": 7256,
-          "width": 640,
+          "width": 400,
           "height": 308,
           "section": "frames-frame-status"
         },
@@ -400,8 +400,8 @@
           "title": "Frame: zoomed out further, one dot and no Play",
           "x": 5448,
           "y": 7256,
-          "width": 200,
-          "height": 178,
+          "width": 160,
+          "height": 138,
           "section": "frames-frame-status"
         },
         {
@@ -505,7 +505,7 @@
         },
         {
           "name": "CanvasContextMenu",
-          "title": "Context menu",
+          "title": "Canvas context menu",
           "x": 2068,
           "y": 9284,
           "width": 240,
@@ -662,7 +662,7 @@
           "x": 128,
           "y": 14652,
           "width": 960,
-          "height": 560,
+          "height": 760,
           "section": "sidebar-and-pages-page-index"
         },
         {
@@ -784,7 +784,7 @@
         },
         {
           "name": "CanvasThreadResolveMenu",
-          "title": "Thread: Approve and build menu with Resolve",
+          "title": "Comments panel: resolve menu",
           "x": 1728,
           "y": 18268,
           "width": 320,
@@ -793,7 +793,7 @@
         },
         {
           "name": "CanvasThreadReplyImages",
-          "title": "Thread: reply with pasted images, and a sent reply with an image",
+          "title": "Comments panel: reply with images",
           "x": 2128,
           "y": 18268,
           "width": 320,
@@ -806,7 +806,7 @@
           "x": 2696,
           "y": 18268,
           "width": 288,
-          "height": 200,
+          "height": 260,
           "section": "comments-agent-session"
         },
         {
@@ -856,7 +856,7 @@
         },
         {
           "name": "CanvasThreadNoSession",
-          "title": "Thread: no session, Send disabled",
+          "title": "Comments panel: no session",
           "x": 4568,
           "y": 18268,
           "width": 320,
@@ -865,7 +865,7 @@
         },
         {
           "name": "CanvasThreadNoTarget",
-          "title": "Thread: sent comment without a session, Approve and build disabled",
+          "title": "Comments panel: comment without a session",
           "x": 4968,
           "y": 18268,
           "width": 320,
@@ -878,7 +878,7 @@
           "x": 128,
           "y": 19464,
           "width": 368,
-          "height": 360,
+          "height": 400,
           "section": "comments-comment-form"
         },
         {
@@ -910,7 +910,7 @@
         },
         {
           "name": "CanvasTopBar",
-          "title": "Top bar",
+          "title": "Canvas top bar",
           "x": 128,
           "y": 20428,
           "width": 1440,
@@ -1171,7 +1171,7 @@
         },
         {
           "name": "CanvasPagesRenaming",
-          "title": "Canvas pages: renaming a page",
+          "title": "Canvas pages: renaming",
           "x": 5328,
           "y": 14652,
           "width": 960,
@@ -1342,16 +1342,16 @@
         },
         {
           "name": "CanvasFrameMenuCopy",
-          "title": "Frame: copy submenu",
+          "title": "Frame: context menu, copy submenu",
           "x": 3156,
           "y": 9284,
           "width": 640,
-          "height": 344,
+          "height": 424,
           "section": "frames-right-click-menu"
         },
         {
           "name": "CanvasAppCanvasMenuView",
-          "title": "Canvas app: canvas menu, view submenu",
+          "title": "Canvas app: canvas menu",
           "x": 128,
           "y": 4560,
           "width": 1440,
@@ -1360,7 +1360,7 @@
         },
         {
           "name": "CanvasInspectorMultiMenu",
-          "title": "Inspector: several boards, section menu",
+          "title": "Canvas inspector: several boards in one section, Section menu open",
           "x": 1968,
           "y": 16804,
           "width": 288,
@@ -1369,7 +1369,7 @@
         },
         {
           "name": "CanvasArrange",
-          "title": "Arrange boards: row",
+          "title": "Canvas arrange dialog",
           "x": 2336,
           "y": 16804,
           "width": 640,
@@ -1378,7 +1378,7 @@
         },
         {
           "name": "CanvasArrangeGrid",
-          "title": "Arrange boards: grid",
+          "title": "Canvas arrange dialog: grid",
           "x": 3056,
           "y": 16804,
           "width": 640,
@@ -1387,7 +1387,7 @@
         },
         {
           "name": "CanvasArrangeWrap",
-          "title": "Arrange boards: wrap",
+          "title": "Canvas arrange dialog: wrap",
           "x": 3776,
           "y": 16804,
           "width": 640,
@@ -1396,7 +1396,7 @@
         },
         {
           "name": "CanvasCompareGenerating",
-          "title": "Canvas compare: variants generating",
+          "title": "Canvas compare: generating",
           "x": 128,
           "y": 26388,
           "width": 1440,
@@ -1446,7 +1446,7 @@
         },
         {
           "name": "UpdateNoticeUpdating",
-          "title": "Update notice: updating, download progress",
+          "title": "Update notice: updating",
           "x": 1600,
           "y": 80,
           "width": 720,
@@ -1455,7 +1455,7 @@
         },
         {
           "name": "UpdateNoticeInstalling",
-          "title": "Update notice: installing after the download",
+          "title": "Update notice: installing",
           "x": 2400,
           "y": 80,
           "width": 720,

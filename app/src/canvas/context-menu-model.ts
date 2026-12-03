@@ -5,6 +5,8 @@ export type MenuItemId =
   | 'ask-agent'
   | 'copy'
   | 'copy-name'
+  | 'copy-png'
+  | 'copy-html'
   | 'play'
   | 'comment'
   | 'variants'
@@ -149,10 +151,15 @@ export function menuGroups(input: {
     target === 'section' ? 'Copy section name' : single ? 'Copy frame name' : `Copy ${names.length} frame names`
   const arrange: MenuItem[] =
     target === 'section' ? [{ id: 'arrange', label: 'Arrange…', disabled: !direct }] : []
+  // A picture and a source file are one frame's, so a section or a selection of frames gets the name only.
+  const copyChildren: MenuItem[] = [{ id: 'copy-name', label: copyLabel }]
+  if (single) {
+    copyChildren.push({ id: 'copy-png', label: 'Copy as PNG' }, { id: 'copy-html', label: 'Copy as HTML' })
+  }
   const foot: MenuItem[] = [
     ...arrange,
     { id: 'section', label: 'Section', children: sectionChildren },
-    { id: 'copy', label: 'Copy', children: [{ id: 'copy-name', label: copyLabel }] },
+    { id: 'copy', label: 'Copy', children: copyChildren },
   ]
 
   return [locate, agentItems, frameItems, foot].filter((group) => group.length > 0)
