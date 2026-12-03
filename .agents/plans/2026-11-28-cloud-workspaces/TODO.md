@@ -1,0 +1,20 @@
+- [x] Confirm agy can write boards headless with a scoped `--settings` allow list (design/ writes, rg, read); otherwise use a Sonnet awesome-worker
+- [x] Add page `cloud` and section `cloud-workspace` to `design/canvas.json`
+- [x] Board `CloudSidebar` (props collapsed, storage, active, theme, width)
+- [x] Board `CloudWorkspaceSwitcher`
+- [x] Board `CloudWorkspaceCreate` (idle, name-taken)
+- [x] Board `CloudWorkspaceHome` (empty, banner)
+- [x] Board `CloudSettings` tab General with Delete confirmation
+- [x] Board `CloudSettings` tab Members (empty, invite-sent, remove-confirm)
+- [x] Board `CloudSettings` tab AI (none, saved, testing, failed)
+- [x] Board `CloudSettingsAddKey` (provider, api, test; prop `style` renamed to `api`)
+- [x] Board `CloudSettings` tab Storage (full)
+- [x] Board `CloudSettings` tab Audit log (empty, diff)
+- [x] State boards as `dc-import` wrappers, placed in `design/canvas.json`
+- [x] Rebase `cloud-app` on `origin/main` (9abe345, v0.11.0)
+- [ ] After `chore/plain-board-format` merges: run `irsim lint --fix` on the Cloud boards (`.html` suffix, `<import>`, `<board>`, `text/x-board`, `BoardLogic`)
+- [x] `design_canvas check` on page `cloud`: 34 of 34 boards render, no errors, no `layout:` cut-off warning
+- [x] `irsim lint` on the new boards: no `board-rect` error and no `board-overlap`; `CloudSidebarCollapsed` keeps the width 56 warning as a deliberate narrow part, and all new boards carry the repo-wide `board-legacy-name` warning until `chore/plain-board-format` merges
+- [ ] Dark theme and the phone boards, looked at in the canvas by a person: the check renders each board with its default props, so dark is not covered by it
+- [ ] Report the boards with links and stop for the user's approval
+- [ ] Milestone 2 to 7: plan each in detail after milestone 1 is approved

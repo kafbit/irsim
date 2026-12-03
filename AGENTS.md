@@ -7,6 +7,8 @@ The page `canvas-app` (`/p/canvas-app`) holds the app screens and their parts.
 The page `canvas-system` (`/p/canvas-system`) holds the `UpdateNotice*` and `CanvasSettings*` state boards, except `CanvasAppSettings`, which stays on `canvas-app`.
 The boards and the app in `app/src/canvas/` must show the same thing.
 A change to one updates the other in the same pull request.
+The page `cloud` (`/p/cloud`) holds the `Cloud*` boards, the design of the hosted cloud workspace.
+That product has no app code in this repository yet, so those boards have no row in the table below and no app file to match.
 
 | App source | Board |
 |---|---|
