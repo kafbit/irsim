@@ -19,6 +19,7 @@ import { homedir, tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { resolvePublicHost } from './lib/public-host.mjs'
 
 const REPO = 'kafbit/irsim'
 const CONFIG_FILE = '.irsim.json'
@@ -360,7 +361,10 @@ const serve = async (args) => {
   } else {
     ;({ port, serving } = await canvasPort(root))
   }
-  const shown = `http://${process.env.IRSIM_PUBLIC_HOST?.trim() || 'localhost'}:${port}`
+  const dev = !existsSync(SERVER)
+  const bindHost = process.env.IRSIM_HOST?.trim() || (dev ? '0.0.0.0' : '127.0.0.1')
+  const publicHost = resolvePublicHost(process.env, bindHost)
+  const shown = `http://${publicHost}:${port}`
   if (serving) {
     const stamp = buildStamp()
     if (stamp !== null && (await restartRunning(port, shown, stamp))) return
@@ -374,12 +378,12 @@ const serve = async (args) => {
     IRSIM_ROOT: root,
     PORT: String(port),
     HOSTNAME: process.env.IRSIM_HOST?.trim() || '127.0.0.1',
+    IRSIM_PUBLIC_HOST: publicHost,
     IRSIM_VERSION: installedVersion(),
     IRSIM_BUILD: buildStamp() ?? '',
     IRSIM_LAUNCHER: join(ROOT, 'bin', 'irsim'),
     IRSIM_PREFIX: prefix ?? '',
   }
-  const dev = !existsSync(SERVER)
   if (dev && !existsSync(join(APP, 'package.json'))) fail(`no server found in ${ROOT}`)
   const devCheckout = dev ? await import(pathToFileURL(join(ROOT, 'bin', 'lib', 'dev-checkout.mjs')).href) : null
   const prepareDev = (fresh) => {

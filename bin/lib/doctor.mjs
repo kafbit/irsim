@@ -4,6 +4,7 @@ import { homedir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { boardFileName, listBoards } from './board-file.mjs'
+import { resolvePublicHost } from './public-host.mjs'
 
 const CONFIG_FILE = '.irsim.json'
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -166,15 +167,15 @@ const portOf = (root) => {
 }
 
 const probeCanvas = async (port) => {
-  if (port === null) return false
+  if (port === null) return null
   try {
     const response = await fetch(`http://localhost:${port}/api/health`, {
       signal: AbortSignal.timeout(PORT_TIMEOUT_MS),
     })
     const body = await response.json()
-    return body?.ok === true
+    return body?.ok === true ? body : null
   } catch {
-    return false
+    return null
   }
 }
 
@@ -401,10 +402,16 @@ const gitChecks = (root) => {
 const runtimeChecks = async (root, env) => {
   const checks = []
   const port = portOf(root)
-  const running = await probeCanvas(port)
+  const canvas = await probeCanvas(port)
   checks.push(
-    running
-      ? check('canvas', 'runtime', 'canvas', 'ok', `http://${env.IRSIM_PUBLIC_HOST?.trim() || 'localhost'}:${port}`)
+    canvas
+      ? check(
+          'canvas',
+          'runtime',
+          'canvas',
+          'ok',
+          `http://${canvas.publicHost?.trim() || resolvePublicHost(env, env.IRSIM_HOST)}:${port}`,
+        )
       : check(
           'canvas',
           'runtime',
