@@ -22,12 +22,14 @@
 
 ## Checks
 - [x] `bunx vitest run tests/snap.test.ts tests/sections.test.ts tests/selection-keymap.test.ts tests/tidy-section.test.ts tests/sidebar-filter.test.ts`
-- [ ] `design_canvas check` on `CanvasAppSnappingSection`, `CanvasSettings` and `CanvasApp`
+- [x] `design_canvas check` on `CanvasAppSnappingSection`, `CanvasSettings` and `CanvasApp`: all ok
 - [x] `bun run typecheck` and `bun run lint`
 - [x] `irsim lint`: 0 errors, no `board-overlap`, no `layout:`
-- [x] Page `canvas-app`: 140 boards, 0 failed
+- [x] Page `canvas-app`: 141 boards, 0 failed
 - [x] Page `canvas-system`: 14 ok, 0 failed
 - [x] Pull request description: `PR.md`
+- [x] CI on the pull request: `build` pass, `check` pass twice
+- [x] Pull request #40 updated with this change, not merged
 
 ## Parked, not in this branch
 - `feat/composer-context-tags` b84ff93
