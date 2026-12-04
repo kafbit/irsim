@@ -11,7 +11,10 @@ export const downloadBlob = (blob: Blob, fileName: string): void => {
   const link = document.createElement('a')
   link.href = url
   link.download = fileName
+  // An anchor in the document downloads in every browser, Safari included.
+  document.body.appendChild(link)
   link.click()
+  link.remove()
   // The download reads the URL after the click returns, so it is revoked a task later.
   setTimeout(() => URL.revokeObjectURL(url), 0)
 }

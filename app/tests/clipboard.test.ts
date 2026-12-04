@@ -14,6 +14,7 @@ const fakeDom = (write?: ReturnType<typeof vi.fn>) => {
     revokeObjectURL: () => {},
   })
   vi.stubGlobal('document', {
+    body: { appendChild: () => {} },
     createElement: () => {
       const link: Link = { href: '', download: '', clicked: 0 }
       links.push(link)
@@ -27,6 +28,7 @@ const fakeDom = (write?: ReturnType<typeof vi.fn>) => {
         click: () => {
           link.clicked += 1
         },
+        remove: () => {},
       }
     },
   })
