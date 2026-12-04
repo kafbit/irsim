@@ -45,7 +45,7 @@ Six images belong in this description as GitHub user content, never as files in 
 
 ## Checks
 
-- [x] Affected tests pass: `board-image-route`, `board-source-route`, `clipboard`, `context-menu-model`, and the full suite at 1103 tests, 0 failures.
+- [x] Affected tests pass: `board-image-route`, `board-source-route`, `clipboard`, `context-menu-model`, and the full suite at 1105 tests, 0 failures.
 - [x] New tests that only catch a regression or prevent a bug, no testing for constants or how the UI should look like, this is a visual test and review not a code test. The new tests cover: the menu gives the two extra items to one frame and not to a selection or a section; the source route answers the file for both name suffixes and 404s a file that is not a board; the image route answers the PNG at the placed size and 502s a board that renders no picture; the helper downloads the PNG when the browser cannot copy an image and when the write is refused.
 - [x] Lint and typecheck pass: `tsc --noEmit` clean, `oxlint` 0 warnings and 0 errors, `irsim lint` 0 errors.
 - [x] `design_canvas check` on the changed boards: ok, and `CanvasFrameMenu` and `CanvasFrameMenuMany` still ok.

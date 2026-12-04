@@ -1,6 +1,6 @@
 /**
  * The clipboard of this browser can hold an image: it needs `ClipboardItem` and the async clipboard
- * write. A browser without them (Firefox by default, an insecure context) gets the file instead.
+ * write. A browser without them, or an insecure context, gets the file instead.
  */
 export const canCopyImage = (): boolean =>
   typeof ClipboardItem !== 'undefined' && typeof navigator.clipboard?.write === 'function'
