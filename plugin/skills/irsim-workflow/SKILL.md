@@ -34,6 +34,20 @@ It does not apply to a change that alters nothing a person sees (a refactor, a s
 - Place boards 80 units apart so frame titles and section labels have room.
 - A new board without x and y is placed under all existing boards of its page, and the canvas pushes apart the boards that your write to `canvas.json` crowds, so do not place boards by hand. A drag on the canvas moves only the frames in it.
 
+## Variants
+
+When asked to generate variants of a board from the agent session, generate them in a comparable way, not as separate frames:
+
+- A variant is an alternative version of a base board to compare side by side. Do not draw it as a state board (`dc-import` wrapper) or an isolated separate frame.
+- Copy the base board file to `<Base>Variant<Label>.html` (for example `LeadsVariantSimpler.html` or `LeadsVariantOption1.html`). `<Label>` in the file name follows the board name rule: letters and digits only, starts with a letter, no spaces. `variantLabel` itself can be any text, such as `Option 1`. Edit each copy in its requested direction, keeping the board preview size and board conventions.
+- Place the base board and its variants in a dedicated variants section on the page in `design/canvas.json`:
+  - Section entry: `{ "id": "<base>-variants", "title": "<Base> variants", "variantOf": "<Base>" }`. Write `<base>` in lowercase because the app lowercases the section id (`Leads` gives `leads-variants`). If the base board was already in a section, include `"baseSection": "<previous-section>"` with that section's id.
+  - Base board entry: `"section": "<base>-variants"` (the same lowercase id).
+  - Each variant board entry: `"section": "<base>-variants"` (the same lowercase id), `"variantOf": "<Base>"`, `"variantLabel": "<Label>"`.
+- Run `irsim build` (or `irsim lint --fix`) to place the boards and fill `canvas.json`.
+- Run `design_canvas {action: "check", board: "<VariantBoard>"}` on each variant board.
+- Report the compare route `/p/<page>/compare/<Base>` so the user can open Compare, view the base and variants side by side, and choose one or discard them.
+
 ## Rules
 
 - A board that shrinks by more than 30% in `git diff --stat` needs the user's yes in chat before you keep it.
