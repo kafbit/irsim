@@ -10,7 +10,7 @@ import {
   IconButton,
 } from '../ui'
 import { ChevronDown, LoaderCircle, MapIcon } from '../ui/icons'
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import type { Camera } from './camera'
 import type { Layout, Rect } from './geometry'
 import { Minimap } from './minimap'
@@ -64,15 +64,20 @@ export function ViewControls({
   queued: number
 }) {
   const { theme, toggle: toggleTheme } = useTheme()
+  // A screen reader hears the start and the end of the rendering, not each change of the count.
+  const [rendered, setRendered] = useState(false)
+  if (queued > 0 && !rendered) setRendered(true)
   return (
     <div
       className="absolute end-4 bottom-4 flex flex-col items-end gap-2"
       onPointerDown={(event) => event.stopPropagation()}
     >
       {minimap ? <Minimap camera={camera} layout={layout} sections={sections} selected={selected} /> : null}
+      <span role="status" className="sr-only">
+        {queued > 0 ? 'Rendering thumbnails' : rendered ? 'Thumbnails rendered' : ''}
+      </span>
       {queued > 0 ? (
         <div
-          role="status"
           className="flex h-8 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums shadow-[0_14px_36px_rgba(20,22,26,0.14)]"
         >
           <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />

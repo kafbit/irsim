@@ -1,5 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { readThumbError } from '../src/canvas/thumb-model'
@@ -87,6 +87,11 @@ describe('GET /api/thumbs/[board]', () => {
       status: 'failed',
       reason: 'board error: rows is not defined',
     })
+  })
+
+  it('sends no directory of this machine in the reason', async () => {
+    failure.mockReturnValue(`no ${thumbsPath}/a.webp under ${homedir()}/chrome`)
+    expect(await (await request('Tiny')).text()).toBe('no ~/a.webp under ~/chrome')
   })
 
   it('400 for an invalid name and 404 for an unknown board', async () => {

@@ -1,10 +1,19 @@
 'use client'
 
-import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type ReactNode, type SyntheticEvent, useEffect, useRef, useState } from 'react'
 import { Button } from '../ui'
 import { CopyIcon, LoaderCircle, TriangleAlert } from '../ui/icons'
 import type { PlacedBoard } from './geometry'
-import { readThumbError, type Seen, thumbFix, thumbUrl, thumbView } from './thumb-model'
+import {
+  checkingSeen,
+  readThumbError,
+  type Retry,
+  retryOnOpen,
+  type Seen,
+  thumbFix,
+  thumbUrl,
+  thumbView,
+} from './thumb-model'
 
 function ScreenSized({ children }: { children: ReactNode }) {
   return (
@@ -59,6 +68,7 @@ function Failed({ name, reason, onCopy }: { name: string; reason: string; onCopy
       <Button
         variant="secondary"
         size="sm"
+        aria-label={`Copy for agent: ${name}`}
         icon={<CopyIcon className="size-3.5" />}
         className="pointer-events-auto mt-0.5 h-7 shrink-0 text-xs text-foreground in-data-blocked:pointer-events-none in-data-hand:pointer-events-none [@container_(width<160px)]:hidden [@container_(height<100px)]:hidden"
         onPointerDown={(event) => event.button === 0 && event.stopPropagation()}
@@ -73,7 +83,7 @@ function Failed({ name, reason, onCopy }: { name: string; reason: string; onCopy
 export function Thumbnail({
   board,
   rev,
-  reconnects,
+  opens,
   live,
   onStale,
   onQueued,
@@ -81,7 +91,7 @@ export function Thumbnail({
 }: {
   board: PlacedBoard
   rev: number
-  reconnects: number
+  opens: number
   live: boolean
   onStale: (rev: number, stale: boolean) => void
   onQueued: (name: string, waiting: boolean) => void
@@ -90,9 +100,12 @@ export function Thumbnail({
   const [seen, setSeen] = useState<Seen | null>(null)
   const [attempt, setAttempt] = useState(0)
   const retried = useRef<string | null>(null)
+  const [retry, setRetry] = useState<Retry>({ opens, generation: 0 })
+  const next = retryOnOpen(retry, opens, seen)
+  if (next !== retry) setRetry(next)
   const latest = useRef('')
   const src = `/api/thumbs/${encodeURIComponent(board.name)}?h=${board.hash}-${board.width}x${board.height}`
-  const url = thumbUrl(src, rev, reconnects, attempt)
+  const url = thumbUrl(src, rev, next.generation, attempt)
   const { requested, picture, reason, waiting } = thumbView(seen, url)
   const name = board.name
 
@@ -109,7 +122,10 @@ export function Thumbnail({
   const answered = (next: Seen) => {
     if (latest.current === next.url) setSeen(next)
   }
-  const onLoad = () => {
+  // An event of the image's earlier URL may arrive after `url` changed.
+  const current = (image: HTMLImageElement) => image.currentSrc.endsWith(url)
+  const onLoad = (event: SyntheticEvent<HTMLImageElement>) => {
+    if (!current(event.currentTarget)) return
     retried.current = null
     setSeen({ url, status: 'loaded' })
     void fetch(url)
@@ -120,18 +136,15 @@ export function Thumbnail({
       })
       .catch(() => onStale(rev, false))
   }
-  const onError = () => {
-    setSeen((prev) => ({
-      url,
-      status: 'checking',
-      reason: prev?.status === 'failed' ? prev.reason : undefined,
-    }))
+  const onError = (event: SyntheticEvent<HTMLImageElement>) => {
+    if (!current(event.currentTarget)) return
+    setSeen((prev) => checkingSeen(prev, url))
     void fetch(url, { cache: 'no-store' })
       .then(readThumbError)
       .then((answer) => {
         if (answer.status !== 'ready') return answered({ url, ...answer })
         // The render ended between the image request and this one, so the image is asked for once more.
-        const version = `${src} ${rev} ${reconnects}`
+        const version = `${src} ${rev} ${next.generation}`
         if (retried.current === version) {
           answered({ url, status: 'failed', reason: 'the thumbnail did not load' })
         } else {

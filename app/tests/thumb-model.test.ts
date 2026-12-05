@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  checkingSeen,
   readThumbError,
+  retryOnOpen,
   type Seen,
   thumbFix,
   thumbPrompt,
@@ -31,6 +33,36 @@ describe('thumbView', () => {
     expect(thumbView({ url, status: 'stale' }, url).waiting).toBe(true)
     expect(thumbView({ url, status: 'checking' }, url).waiting).toBe(false)
     expect(thumbView(failed, url).waiting).toBe(false)
+  })
+})
+
+describe('retryOnOpen', () => {
+  const url = '/api/thumbs/Tiny?h=a'
+  const unsettled: Seen[] = [
+    { url, status: 'pending' },
+    { url, status: 'checking' },
+    { url, status: 'failed', reason: 'x' },
+    { url, status: 'stale' },
+  ]
+
+  it('asks again for what has not loaded, from the first opening on', () => {
+    for (const seen of unsettled) {
+      expect(retryOnOpen({ opens: 0, generation: 0 }, 1, seen).generation).toBe(1)
+      expect(retryOnOpen({ opens: 1, generation: 1 }, 2, seen).generation).toBe(2)
+    }
+  })
+
+  it('does not download a loaded or unanswered image again, so its URL is stable', () => {
+    expect(retryOnOpen({ opens: 1, generation: 0 }, 2, { url, status: 'loaded' }).generation).toBe(0)
+    expect(retryOnOpen({ opens: 0, generation: 0 }, 1, null).generation).toBe(0)
+  })
+})
+
+describe('checkingSeen', () => {
+  it('keeps the earlier reason over two load errors, so a failed frame stays failed', () => {
+    const failed: Seen = { url: 'a', status: 'failed', reason: 'board error: x' }
+    const twice = checkingSeen(checkingSeen(failed, 'b'), 'c')
+    expect(twice).toEqual({ url: 'c', status: 'checking', reason: 'board error: x' })
   })
 })
 

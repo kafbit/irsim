@@ -50,7 +50,7 @@ export const Frame = memo(function Frame({
   reload,
   approval,
   thumbRev,
-  thumbReconnects,
+  thumbOpens,
   onThumbQueued,
   onCopyThumbError,
   onSelect,
@@ -68,7 +68,7 @@ export const Frame = memo(function Frame({
   reload: number
   approval?: ApprovalState | undefined
   thumbRev: number
-  thumbReconnects: number
+  thumbOpens: number
   onThumbQueued: (name: string, waiting: boolean) => void
   onCopyThumbError: (name: string, reason: string) => void
   onSelect: (name: string, additive: boolean) => void
@@ -122,7 +122,7 @@ export const Frame = memo(function Frame({
       <Thumbnail
         board={board}
         rev={thumbRev}
-        reconnects={thumbReconnects}
+        opens={thumbOpens}
         live={mounted && ready && !hidden}
         onStale={onStale}
         onQueued={onThumbQueued}

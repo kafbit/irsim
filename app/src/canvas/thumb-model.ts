@@ -5,8 +5,24 @@ export type Seen = { url: string } & (
   | { status: 'failed'; reason: string }
 )
 
-export const thumbUrl = (src: string, rev: number, reconnects: number, attempt: number): string =>
-  rev || reconnects || attempt ? `${src}&r=${rev}.${reconnects}.${attempt}` : src
+export const thumbUrl = (src: string, rev: number, generation: number, attempt: number): string =>
+  rev || generation || attempt ? `${src}&r=${rev}.${generation}.${attempt}` : src
+
+/** `opens` counts the openings of the event stream that the frame has seen. */
+export type Retry = { opens: number; generation: number }
+
+// A `thumb` event may be lost before the stream opens. A loaded picture is not downloaded again.
+export const retryOnOpen = (retry: Retry, opens: number, seen: Seen | null): Retry => {
+  if (opens === retry.opens) return retry
+  const unsettled = seen !== null && seen.status !== 'loaded'
+  return { opens, generation: unsettled ? retry.generation + 1 : retry.generation }
+}
+
+export const checkingSeen = (prev: Seen | null, url: string): Seen => ({
+  url,
+  status: 'checking',
+  reason: prev?.status === 'failed' || prev?.status === 'checking' ? prev.reason : undefined,
+})
 
 /** What the frame draws: the answer for `url`, and until it arrives the answer for the URL before it. */
 export const thumbView = (

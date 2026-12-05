@@ -1030,7 +1030,7 @@ export function PageCanvas({
                 reload={reloads.counters[board.name] ?? 0}
                 approval={approvals.stateOf(board.name)}
                 thumbRev={thumbs.revs[board.name] ?? 0}
-                thumbReconnects={thumbs.reconnects}
+                thumbOpens={thumbs.opens}
                 onThumbQueued={thumbs.onQueued}
                 onCopyThumbError={copyThumbError}
                 onSelect={clickFrame}

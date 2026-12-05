@@ -1,4 +1,5 @@
 import { readFile, stat, utimes } from 'node:fs/promises'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { BOARD_NAME } from '../../../../lib/board-name'
 import { selfBase } from '../../../../lib/check-route'
@@ -13,9 +14,15 @@ export const runtime = 'nodejs'
 const NO_STORE = { 'Cache-Control': 'no-store' }
 const TOUCH_AFTER_MS = 24 * 60 * 60 * 1000
 
+// The reason is shown on the canvas and copied into prompts, so it names no directory of this machine.
+const withoutLocalPaths = (reason: string): string =>
+  [thumbsDir(), homedir()]
+    .filter((path) => path.length > 1)
+    .reduce((text, path) => text.replaceAll(path, '~'), reason)
+
 // The canvas reads the body as the reason only when the response says it is plain text.
 const failed = (reason: string): Response =>
-  new Response(reason, {
+  new Response(withoutLocalPaths(reason), {
     status: 404,
     headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' },
   })

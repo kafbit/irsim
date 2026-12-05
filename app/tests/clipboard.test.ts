@@ -76,7 +76,14 @@ describe('copyPlainText', () => {
   afterEach(() => vi.unstubAllGlobals())
 
   const insecure = (copies: boolean) => {
-    const field = { value: '', style: {}, setAttribute: () => {}, select: () => {}, remove: vi.fn() }
+    const field = {
+      value: '',
+      style: {},
+      setAttribute: () => {},
+      select: () => {},
+      setSelectionRange: vi.fn(),
+      remove: vi.fn(),
+    }
     vi.stubGlobal('navigator', { clipboard: undefined })
     vi.stubGlobal('document', {
       activeElement: null,
@@ -94,8 +101,24 @@ describe('copyPlainText', () => {
     expect(field.remove).toHaveBeenCalled()
   })
 
-  it('fails when the browser refuses the copy command', async () => {
-    insecure(false)
+  it('uses the hidden field when the async clipboard refuses the write', async () => {
+    const field = insecure(true)
+    const writeText = vi.fn().mockRejectedValue(new Error('NotAllowedError'))
+    vi.stubGlobal('navigator', { clipboard: { writeText } })
+    await copyPlainText('prompt')
+    expect(writeText).toHaveBeenCalled()
+    expect(field.value).toBe('prompt')
+  })
+
+  it('selects the whole text by range, which iOS Safari needs for a read-only field', async () => {
+    const field = insecure(true)
+    await copyPlainText('prompt')
+    expect(field.setSelectionRange).toHaveBeenCalledWith(0, 6)
+  })
+
+  it('removes the field and fails when the browser refuses the copy command', async () => {
+    const field = insecure(false)
     await expect(copyPlainText('prompt')).rejects.toThrow('did not copy')
+    expect(field.remove).toHaveBeenCalled()
   })
 })
