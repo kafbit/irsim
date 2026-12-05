@@ -85,6 +85,8 @@ irsim is public and open source, and any team can use it. Follow "Keep private d
 - Check every checkbox. An unchecked box means the work is not done.
 - A box that does not apply is also checked, with the text struck through and a note that says why: `- [x] ~~Text of the item.~~ Not applicable: reason.`
 - Never delete an item and never leave it unchecked without a reason.
+- A screenshot never goes into the repository, `.agents/plans/` included. GitHub hosts it as user content: an image dropped into the description or a comment becomes a `https://github.com/user-attachments/assets/<id>` URL. Embed that URL with `gh pr edit --body-file` or `gh api`; a relative `./name.png` renders as a broken image, and `gh` does not upload the files a body names.
+- The agent cannot create a user content URL by itself. The REST and GraphQL APIs have no upload for it, and the web upload rejects a token: `POST https://api.github.com/user-attachments/assets` is 404, `POST https://github.com/upload/policies/assets` answers 422 to a token, and `POST https://uploads.github.com/user-attachments` answers `Error reading content`. When the description needs screenshots, list the states that need one and ask the person to drop the PNGs into the description, then read the URLs back with `gh pr view --json body` and keep them in the body and in the plan's `PR.md`.
 
 ## Reviewing a pull request
 

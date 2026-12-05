@@ -285,7 +285,8 @@ export function Inspector({
       </header>
       {children}
       <AgentComposer
-        key={board.name}
+        // The approval box passed above is keyed by the board name, so this key is namespaced.
+        key={`composer:${board.name}`}
         page={pageId}
         scope={{ kind: 'board', name: board.name, title: board.title }}
         narrow
