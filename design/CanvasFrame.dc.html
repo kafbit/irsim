@@ -12,6 +12,9 @@
 body{margin:0}
 .cf-root{--pick:#14161a;--device:#14161a;--device-edge:#d6d7d2;--background:#ffffff;--foreground:#14161a;--card:#ffffff;--secondary:#f4f4f2;--muted-foreground:#5a606b;--accent:#f4f4f2;--border:#e4e4e0;--border-strong:#d6d7d2;--primary:#14161a;--primary-foreground:#ffffff;--destructive:#9a2a1a;--destructive-tint:#fbe9e6;--success:#e3f1e8;--success-foreground:#1b6b3a;--warning:#fdf0e2;--warning-foreground:#8a4a0b;--info:#e8f0fb;--info-foreground:#1e4e8c;--highlight:#f2a33a;--shell:#efefed;--surface:#fafaf8;--input:#8a8f98;--ring:#14161a;--play:#2563eb;--play-hover:#1d4ed8;--mock-bg:#f6f6f3;--mock-ink:#14161a;--mock-on-ink:#ecece8;--mock-card:#ffffff;--mock-line:#e4e4e0;--mock-bar:#d6d7d2;--mock-accent:#2563eb}
 .cf-root.dark{--pick:#14161a;--device:#14161a;--device-edge:#3b3c42;--background:#111214;--foreground:#ecece8;--card:#1a1b1e;--secondary:#26272b;--muted-foreground:#a3a7ae;--accent:#26272b;--border:#2d2e33;--border-strong:#3b3c42;--primary:#ecece8;--primary-foreground:#14161a;--destructive:#ff8f80;--destructive-tint:#3b1814;--success:#15301f;--success-foreground:#86d6a6;--warning:#3b2a14;--warning-foreground:#f3b66f;--info:#14263e;--info-foreground:#93bcf0;--highlight:#f2a33a;--shell:#0b0c0d;--surface:#121315;--input:#666b74;--ring:#ecece8;--play:#60a5fa;--play-hover:#93c5fd}
+.cf-spin{animation:cf-spin 1s linear infinite}
+@keyframes cf-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.cf-pulse,.cf-spin{animation:none}}
 .cf-pulse{animation:cf-pulse 2s cubic-bezier(0.4,0,0.6,1) infinite}
 @keyframes cf-pulse{50%{opacity:0.5}}
 @property --aura-angle{syntax:"<angle>";initial-value:0deg;inherits:false}
@@ -64,7 +67,7 @@ body{margin:0}
 <sc-if value="{{showTabletCameraLeft}}" hint-placeholder-val="{{false}}">
 <div aria-hidden="true" style="position: absolute; left: 6px; top: 50%; width: 6px; height: 6px; border-radius: 50%; background: var(--border-strong); transform: translateY(-50%); pointer-events: none;"></div>
 </sc-if>
-<div style="position: relative; width: 100%; height: 100%; box-sizing: border-box; overflow: hidden; border-radius: {{screenRadius}}; background: #ffffff; outline: {{outline}};">
+<div style="position: relative; width: 100%; height: 100%; box-sizing: border-box; overflow: hidden; border-radius: {{screenRadius}}; background: {{screenBg}}; outline: {{outline}};">
 <sc-if value="{{showMock}}" hint-placeholder-val="{{true}}">
 <div style="position: absolute; inset: {{mockInset}}; overflow: hidden; background: var(--mock-bg); filter: {{mockFilter}};">
 <div style="position: absolute; left: 0; right: 0; top: 0; height: 16%; background: var(--mock-ink);">
@@ -87,10 +90,25 @@ body{margin:0}
 <div style="position: absolute; left: 5%; top: 76%; width: 24%; height: 12%; border-radius: 6px; background: var(--mock-accent);"></div>
 </div>
 </sc-if>
-<sc-if value="{{showPlaceholder}}" hint-placeholder-val="{{false}}">
-<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 30px; line-height: 36px; color: var(--muted-foreground);">
-<div class="{{fillClass}}" style="position: absolute; inset: 0; background: var(--secondary);"></div>
-<span style="position: relative;">Dialog</span>
+<sc-if value="{{showPending}}" hint-placeholder-val="{{false}}">
+<div role="status" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 8px; box-sizing: border-box; font-size: 13px; line-height: 18px; text-align: center; color: var(--muted-foreground);">
+<span style="position: relative; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500;">Dialog</span>
+<span class="cf-pulse" style="position: relative; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap;"><svg class="cf-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Rendering thumbnail"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><sc-if value="{{pendingWords}}" hint-placeholder-val="{{true}}">Rendering thumbnail</sc-if></span>
+</div>
+</sc-if>
+<sc-if value="{{showFailure}}" hint-placeholder-val="{{false}}">
+<div title="{{failureReason}}" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: {{failGap}}; padding: {{failPadding}}; box-sizing: border-box; overflow: hidden; background: var(--secondary); font-size: 12px; line-height: 16px; text-align: center; color: var(--muted-foreground);">
+<sc-if value="{{failName}}" hint-placeholder-val="{{true}}">
+<span style="max-width: 100%; flex-shrink: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 500;">Dialog</span>
+</sc-if>
+<span style="display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; color: var(--destructive);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" role="img" aria-label="Thumbnail failed"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg><sc-if value="{{failHeading}}" hint-placeholder-val="{{true}}"><span>Thumbnail failed</span></sc-if></span>
+<sc-if value="{{failDetail}}" hint-placeholder-val="{{true}}">
+<span dir="auto" style="max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: {{reasonLines}}; flex-shrink: 0; overflow: hidden; overflow-wrap: anywhere; color: var(--foreground);">{{failureReason}}</span>
+<span style="max-width: 100%; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; flex-shrink: 0; overflow: hidden;">{{failureFix}}</span>
+</sc-if>
+<sc-if value="{{failButton}}" hint-placeholder-val="{{true}}">
+<button type="button" style="display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; gap: 6px; height: 28px; box-sizing: border-box; margin: 2px 0 0 0; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 12px; font-weight: 500; white-space: nowrap; cursor: pointer;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>Copy for agent</button>
+</sc-if>
 </div>
 </sc-if>
 </div>
@@ -124,10 +142,18 @@ body{margin:0}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"state":{"editor":"enum","default":"live","options":["live","selected","thumbnail","selectedMany","stale","generating","pending","failed","playing","commenting"]},"prototype":{"editor":"enum","default":"no","options":["no","yes"]},"hover":{"editor":"enum","default":"none","options":["none","title"]},"whole":{"editor":"enum","default":"none","options":["none","pin","composing"]},"approval":{"editor":"enum","default":"none","options":["none","approved","changed","new"]},"menu":{"editor":"enum","default":"closed","options":["closed","open"]},"session":{"editor":"enum","default":"one","options":["one","none"]},"submenu":{"editor":"enum","default":"none","options":["none","section","copy"]},"device":{"editor":"enum","default":"none","options":["none","phone","tablet"]},"width":{"editor":"number","default":360},"height":{"editor":"number","default":240},"$preview":{"width":400,"height":308}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"state":{"editor":"enum","default":"live","options":["live","selected","thumbnail","selectedMany","stale","generating","pending","failed","playing","commenting"]},"prototype":{"editor":"enum","default":"no","options":["no","yes"]},"hover":{"editor":"enum","default":"none","options":["none","title"]},"whole":{"editor":"enum","default":"none","options":["none","pin","composing"]},"approval":{"editor":"enum","default":"none","options":["none","approved","changed","new"]},"menu":{"editor":"enum","default":"closed","options":["closed","open"]},"session":{"editor":"enum","default":"one","options":["one","none"]},"submenu":{"editor":"enum","default":"none","options":["none","section","copy"]},"device":{"editor":"enum","default":"none","options":["none","phone","tablet"]},"failure":{"editor":"enum","default":"board","options":["board","timeout","chromium","browserPath","other"]},"width":{"editor":"number","default":360},"height":{"editor":"number","default":240},"$preview":{"width":400,"height":308}}'>
 class Component extends DCLogic {
   renderVals() {
-    const { state, prototype, approval, theme, hover, whole, menu, session, submenu, device } = this.props
+    const { state, prototype, approval, theme, hover, whole, menu, session, submenu, device, failure } = this.props
+    const failures = {
+      board: ['board error: rows is not defined', 'Open the board and run the check. A saved fix renders again.'],
+      timeout: ['the board was not ready after 15 s (does it load ./support.js?)', 'Open the board and run the check. A saved fix renders again.'],
+      chromium: ['No Chromium-based browser found: install Chrome, Chromium, Brave or Edge, or set IRSIM_BROWSER to its executable', 'Then restart irsim serve.'],
+      browserPath: ['IRSIM_BROWSER is not an executable file: /opt/chrome/chrome', 'Point IRSIM_BROWSER at a browser or unset it, then restart irsim serve.'],
+      other: ['page.screenshot: Timeout 30000ms exceeded.', 'Run irsim thumbs --board Dialog --force to try again.'],
+    }
+    const [failureReason, failureFix] = failures[failure] || failures.board
     const width = Number(this.props.width)
     const height = Number(this.props.height)
     const dev = device === 'phone' || device === 'tablet' ? device : 'none'
@@ -150,6 +176,9 @@ class Component extends DCLogic {
       ? `position: absolute; left: -${bezelSide + 1}px; top: -${bezelTop + 1}px; width: ${width}px; height: ${height}px; padding: ${bezelTop}px ${bezelSide}px ${bezelBottom}px ${bezelSide}px; border: 1px solid var(--device-edge); border-radius: ${outerRadius}; background: var(--device); outline: ${playing ? '2px solid #2563eb' : 'none'}; box-sizing: content-box;`
       : 'position: relative; width: 100%; height: 100%;'
     const placeholder = state === 'pending' || state === 'failed'
+    const fullFailure = width >= 200 && height >= 140
+    const roomyFailure = width >= 280 && height >= 220
+    const mediumFailure = width >= 160 && height >= 100
     const statuses = [
       state === 'stale' ? { label: 'Outdated', color: 'var(--warning-foreground)' } : null,
       state === 'generating' ? { label: 'Not changed yet', color: 'var(--muted-foreground)' } : null,
@@ -201,12 +230,23 @@ class Component extends DCLogic {
       showTabletCameraTop: isTablet && !compact && width <= height,
       showTabletCameraLeft: isTablet && !compact && width > height,
       showMock: !placeholder,
-      showPlaceholder: placeholder,
+      showPending: state === 'pending',
+      screenBg: placeholder ? 'var(--secondary)' : '#ffffff',
+      pendingWords: width >= 160 && height >= 80,
+      showFailure: state === 'failed',
+      failureReason,
+      failureFix,
+      failDetail: fullFailure,
+      failButton: mediumFailure,
+      failHeading: width >= 140 && height >= 60,
+      failName: width >= 80 && height >= 50 && !(fullFailure && height < 170),
+      failGap: roomyFailure ? '8px' : '4px',
+      reasonLines: roomyFailure ? '3' : '2',
+      failPadding: roomyFailure ? '16px' : '6px',
       mockFilter: state === 'thumbnail' || state === 'stale' ? 'saturate(0.9)' : 'none',
       stale: state === 'stale',
       mockInset: state === 'stale' ? '0 17%' : '0',
       generating: state === 'generating',
-      fillClass: state === 'pending' ? 'cf-pulse' : '',
       selected: state === 'selected' || state === 'selectedMany',
       handlesShown: state === 'selected',
       commenting: state === 'commenting',

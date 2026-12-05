@@ -39,3 +39,20 @@ export const copyImage = async (blob: Blob, fileName: string): Promise<ImageCopy
     return 'downloaded'
   }
 }
+
+// A page served over plain HTTP from another host has no `navigator.clipboard`.
+export const copyPlainText = async (text: string): Promise<void> => {
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text)
+  const field = document.createElement('textarea')
+  field.value = text
+  field.setAttribute('readonly', '')
+  field.style.position = 'fixed'
+  field.style.opacity = '0'
+  const focused = document.activeElement as HTMLElement | null
+  document.body.appendChild(field)
+  field.select()
+  const copied = document.execCommand('copy')
+  field.remove()
+  focused?.focus()
+  if (!copied) throw new Error('the browser did not copy the text')
+}

@@ -6,78 +6,8 @@ import type { ApprovalState } from './approvals/use-approvals'
 import { FramePlay } from './frame-play'
 import { labelMaxInline, type PlacedBoard } from './geometry'
 import type { Report } from './mount-policy'
+import { Thumbnail } from './thumb'
 import type { PlayMode } from './use-play-links'
-
-type Thumb = { rev: number; ok: boolean }
-
-function Placeholder({
-  board,
-  thumb,
-  live,
-  onStale,
-}: {
-  board: PlacedBoard
-  thumb: Thumb | undefined
-  live: boolean
-  onStale: (rev: number, stale: boolean) => void
-}) {
-  const rev = thumb?.rev ?? 0
-  const [seen, setSeen] = useState<{ rev: number; state: 'loaded' | 'pending' | 'failed' } | null>(
-    null,
-  )
-  const [staleSrc, setStaleSrc] = useState<string | null>(null)
-  const current = seen?.rev === rev ? seen : null
-  const failed = thumb?.ok === false || current?.state === 'failed'
-  const pending = !failed && current?.state === 'pending'
-  const src = `/api/thumbs/${encodeURIComponent(board.name)}?h=${board.hash}-${board.width}x${board.height}`
-  const imageSrc = thumb ? `${src}&r=${thumb.rev}` : src
-  const old = staleSrc === imageSrc && !failed && !pending
-  const onLoad = () => {
-    setSeen({ rev, state: 'loaded' })
-    void fetch(imageSrc)
-      .then((response) => {
-        const isOld = response.headers.get('X-Thumb-Stale') === '1'
-        setStaleSrc(isOld ? imageSrc : null)
-        onStale(rev, isOld)
-      })
-      .catch(() => {
-        setStaleSrc(null)
-        onStale(rev, false)
-      })
-  }
-  const onError = () => {
-    setSeen({ rev, state: 'pending' })
-    void fetch(src, { cache: 'no-store' })
-      .then((response) => {
-        if (!response.ok) setSeen({ rev, state: 'failed' })
-      })
-      .catch(() => setSeen({ rev, state: 'failed' }))
-  }
-  return (
-    <div className="absolute inset-0 flex items-center justify-center text-3xl text-muted-foreground">
-      {old ? null : (
-        <>
-          <div className={`absolute inset-0 bg-secondary ${pending ? 'animate-pulse' : ''}`} />
-          <span className="relative">{board.name}</span>
-        </>
-      )}
-      {(!live || seen !== null) && !failed && !pending ? (
-        // oxlint-disable-next-line next/no-img-element -- dev canvas thumbnails are served by /api/thumbs, no optimiser
-        <img
-          key={rev}
-          src={imageSrc}
-          alt=""
-          draggable={false}
-          loading="lazy"
-          decoding="async"
-          onLoad={onLoad}
-          onError={onError}
-          className={`absolute inset-0 size-full object-top ${old ? 'bg-transparent object-contain' : 'bg-white object-cover'}`}
-        />
-      ) : null}
-    </div>
-  )
-}
 
 function Status({
   label,
@@ -119,7 +49,10 @@ export const Frame = memo(function Frame({
   selected,
   reload,
   approval,
-  thumb,
+  thumbRev,
+  thumbReconnects,
+  onThumbQueued,
+  onCopyThumbError,
   onSelect,
   onComment,
   onPlay,
@@ -134,7 +67,10 @@ export const Frame = memo(function Frame({
   selected: boolean
   reload: number
   approval?: ApprovalState | undefined
-  thumb?: Thumb | undefined
+  thumbRev: number
+  thumbReconnects: number
+  onThumbQueued: (name: string, waiting: boolean) => void
+  onCopyThumbError: (name: string, reason: string) => void
   onSelect: (name: string, additive: boolean) => void
   onComment: (name: string) => void
   onPlay: (name: string, mode: PlayMode) => void
@@ -150,7 +86,7 @@ export const Frame = memo(function Frame({
     (rev: number, stale: boolean) => setStaleRev(stale ? rev : null),
     [],
   )
-  const outdated = staleRev !== null && staleRev === (thumb?.rev ?? 0) && !ready
+  const outdated = staleRev !== null && staleRev === thumbRev && !ready
   const notChanged = board.unchanged === true
   const topStatus =
     approval === 'changed'
@@ -174,7 +110,7 @@ export const Frame = memo(function Frame({
   const bezel = device === 'none' ? null : BEZEL[device]
   const screen = (
     <div
-      className={`relative size-full overflow-clip bg-white ${
+      className={`relative size-full overflow-clip ${
         bezel
           ? ''
           : playing
@@ -183,11 +119,14 @@ export const Frame = memo(function Frame({
       }`}
       style={bezel ? { borderRadius: bezel.screen } : undefined}
     >
-      <Placeholder
+      <Thumbnail
         board={board}
-        thumb={thumb}
+        rev={thumbRev}
+        reconnects={thumbReconnects}
         live={mounted && ready && !hidden}
         onStale={onStale}
+        onQueued={onThumbQueued}
+        onCopyError={onCopyThumbError}
       />
       {mounted ? (
         <iframe

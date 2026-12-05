@@ -13,6 +13,13 @@ export const runtime = 'nodejs'
 const NO_STORE = { 'Cache-Control': 'no-store' }
 const TOUCH_AFTER_MS = 24 * 60 * 60 * 1000
 
+// The canvas reads the body as the reason only when the response says it is plain text.
+const failed = (reason: string): Response =>
+  new Response(reason, {
+    status: 404,
+    headers: { ...NO_STORE, 'Content-Type': 'text/plain; charset=utf-8' },
+  })
+
 const touchWhenOld = (path: string): void => {
   void stat(path)
     .then((info) => {
@@ -48,7 +55,7 @@ export async function GET(
   const bytes = await readFile(current).catch(() => null)
   if (bytes === null) {
     const failure = thumbFailure(board, key)
-    if (failure) return new Response(failure, { status: 404, headers: NO_STORE })
+    if (failure) return failed(failure)
     const queued = await enqueueThumb(board, selfBase(request))
     const older = await newestOlderThumb(board, key)
     if (older !== undefined) {
@@ -62,10 +69,7 @@ export async function GET(
       }
     }
     if (queued === 'failed') {
-      return new Response(thumbFailure(board, key) ?? 'thumbnail render failed', {
-        status: 404,
-        headers: NO_STORE,
-      })
+      return failed(thumbFailure(board, key) ?? 'thumbnail render failed')
     }
     return new Response('pending', { status: 202, headers: NO_STORE })
   }

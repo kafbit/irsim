@@ -31,6 +31,12 @@
           "parent": "frames"
         },
         {
+          "id": "frames-thumbnail-failures",
+          "title": "Thumbnail failures",
+          "parent": "frames",
+          "color": "red"
+        },
+        {
           "id": "frames-device-frames",
           "title": "Device frames",
           "parent": "frames"
@@ -334,7 +340,7 @@
         },
         {
           "name": "CanvasFrameFailed",
-          "title": "Frame: thumbnail failed",
+          "title": "Frame: thumbnail failed, board error",
           "x": 2048,
           "y": 7256,
           "width": 400,
@@ -1402,6 +1408,78 @@
           "width": 1440,
           "height": 900,
           "section": "full-screen-views-compare-view"
+        },
+        {
+          "name": "CanvasFrameFailedTimeout",
+          "title": "Frame: thumbnail failed, board not ready",
+          "x": 5800,
+          "y": 7256,
+          "width": 400,
+          "height": 308,
+          "section": "frames-thumbnail-failures"
+        },
+        {
+          "name": "CanvasFrameFailedNoChromium",
+          "title": "Frame: thumbnail failed, no browser",
+          "x": 6280,
+          "y": 7256,
+          "width": 400,
+          "height": 308,
+          "section": "frames-thumbnail-failures"
+        },
+        {
+          "name": "CanvasFrameFailedBrowserPath",
+          "title": "Frame: thumbnail failed, bad IRSIM_BROWSER",
+          "x": 6760,
+          "y": 7256,
+          "width": 400,
+          "height": 308,
+          "section": "frames-thumbnail-failures"
+        },
+        {
+          "name": "CanvasFrameFailedOther",
+          "title": "Frame: thumbnail failed, other error",
+          "x": 7240,
+          "y": 7256,
+          "width": 400,
+          "height": 308,
+          "section": "frames-thumbnail-failures"
+        },
+        {
+          "name": "CanvasFrameFailedCompact",
+          "title": "Frame: thumbnail failed, small on screen",
+          "x": 7720,
+          "y": 7256,
+          "width": 240,
+          "height": 198,
+          "section": "frames-thumbnail-failures"
+        },
+        {
+          "name": "CanvasFrameFailedTiny",
+          "title": "Frame: thumbnail failed, tiny on screen",
+          "x": 8040,
+          "y": 7256,
+          "width": 160,
+          "height": 148,
+          "section": "frames-thumbnail-failures"
+        },
+        {
+          "name": "CanvasZoomBarQueued",
+          "title": "Zoom bar: thumbnails rendering",
+          "x": 128,
+          "y": 21304,
+          "width": 260,
+          "height": 200,
+          "section": "bars-search-and-controls-zoom-bar"
+        },
+        {
+          "name": "CanvasFrameFailedZoomedOut",
+          "title": "Frame: thumbnail failed, desktop board zoomed out",
+          "x": 8280,
+          "y": 7256,
+          "width": 294,
+          "height": 226,
+          "section": "frames-thumbnail-failures"
         }
       ]
     },

@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, statSync, utimesSync, writeFileSync } f
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { readThumbError } from '../src/canvas/thumb-model'
 import { readCanvasPages } from '../src/lib/canvas-pages'
 import { targetOf } from '../src/lib/check-route'
 import { closureOf } from '../src/lib/closure'
@@ -69,6 +70,23 @@ describe('GET /api/thumbs/[board]', () => {
     expect(response.headers.get('cache-control')).toBe('no-store')
     expect(await response.text()).toBe('the board was not ready')
     expect(enqueue).not.toHaveBeenCalled()
+  })
+
+  it('sends the reason as plain text, also when an older thumbnail exists', async () => {
+    const { key } = await thumbKeyOf('Tiny')
+    writeFileSync(join(thumbsPath, thumbFile(key)), 'old-bytes')
+    await recordThumb('Tiny', key)
+    const file = join(designPath, 'Tiny.dc.html')
+    writeFileSync(file, '<x-dc>tiny, broken</x-dc>')
+    utimesSync(file, new Date(), new Date(Date.now() + 5000))
+    failure.mockReturnValue('board error: rows is not defined')
+    const response = await request('Tiny')
+    expect(response.status).toBe(404)
+    expect(response.headers.get('content-type')).toStartWith('text/plain')
+    expect(await readThumbError(response)).toEqual({
+      status: 'failed',
+      reason: 'board error: rows is not defined',
+    })
   })
 
   it('400 for an invalid name and 404 for an unknown board', async () => {

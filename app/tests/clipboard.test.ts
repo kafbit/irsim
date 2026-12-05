@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { canCopyImage, copyImage } from '../src/canvas/clipboard'
+import { canCopyImage, copyImage, copyPlainText } from '../src/canvas/clipboard'
 
 const blob = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/png' })
 
@@ -69,5 +69,33 @@ describe('copyImage', () => {
     })
     expect(await copyImage(blob, 'Leads.png')).toBe('downloaded')
     expect(links[0]?.download).toBe('Leads.png')
+  })
+})
+
+describe('copyPlainText', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  const insecure = (copies: boolean) => {
+    const field = { value: '', style: {}, setAttribute: () => {}, select: () => {}, remove: vi.fn() }
+    vi.stubGlobal('navigator', { clipboard: undefined })
+    vi.stubGlobal('document', {
+      activeElement: null,
+      body: { appendChild: () => {} },
+      createElement: () => field,
+      execCommand: () => copies,
+    })
+    return field
+  }
+
+  it('copies through a hidden field where there is no async clipboard', async () => {
+    const field = insecure(true)
+    await copyPlainText('prompt')
+    expect(field.value).toBe('prompt')
+    expect(field.remove).toHaveBeenCalled()
+  })
+
+  it('fails when the browser refuses the copy command', async () => {
+    insecure(false)
+    await expect(copyPlainText('prompt')).rejects.toThrow('did not copy')
   })
 })

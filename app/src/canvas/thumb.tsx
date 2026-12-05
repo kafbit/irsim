@@ -1,0 +1,170 @@
+'use client'
+
+import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { Button } from '../ui'
+import { CopyIcon, LoaderCircle, TriangleAlert } from '../ui/icons'
+import type { PlacedBoard } from './geometry'
+import { readThumbError, type Seen, thumbFix, thumbUrl, thumbView } from './thumb-model'
+
+function ScreenSized({ children }: { children: ReactNode }) {
+  return (
+    <div
+      className="absolute start-0 top-0 origin-top-left [container-type:size]"
+      style={{
+        width: 'calc(var(--k, 1) * 100%)',
+        height: 'calc(var(--k, 1) * 100%)',
+        transform: 'scale(var(--inv, 1))',
+      }}
+    >
+      {children}
+    </div>
+  )
+}
+
+function Pending({ name }: { name: string }) {
+  return (
+    <div className="flex size-full flex-col items-center justify-center gap-1.5 p-2 text-center text-[13px] leading-[18px] text-muted-foreground">
+      <span className="max-w-full truncate font-medium">{name}</span>
+      <span className="flex animate-pulse items-center gap-1.5 text-xs whitespace-nowrap motion-reduce:animate-none">
+        <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
+        <span className="[@container_(width<160px)]:sr-only [@container_(height<80px)]:sr-only">
+          Rendering thumbnail
+        </span>
+      </span>
+    </div>
+  )
+}
+
+const DETAIL = '[@container_(width<200px)]:hidden [@container_(height<140px)]:hidden'
+
+function Failed({ name, reason, onCopy }: { name: string; reason: string; onCopy: () => void }) {
+  return (
+    <div
+      title={reason}
+      className="flex size-full flex-col items-center justify-center gap-1 overflow-hidden p-1.5 text-center text-xs text-muted-foreground [@container_(width>=280px)_and_(height>=220px)]:gap-2 [@container_(width>=280px)_and_(height>=220px)]:p-4"
+    >
+      <span className="max-w-full shrink-0 truncate text-[13px] font-medium [@container_(width<80px)]:hidden [@container_(height<50px)]:hidden [@container_(width>=200px)_and_(height>=140px)_and_(height<170px)]:hidden">
+        {name}
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5 font-semibold whitespace-nowrap text-destructive">
+        <TriangleAlert aria-hidden="true" className="size-3.5" />
+        <span className="[@container_(width<140px)]:sr-only [@container_(height<60px)]:sr-only">
+          Thumbnail failed
+        </span>
+      </span>
+      <span dir="auto" className={`line-clamp-2 max-w-full shrink-0 text-foreground wrap-anywhere [@container_(width>=280px)_and_(height>=220px)]:line-clamp-3 ${DETAIL}`}>
+        {reason}
+      </span>
+      <span className={`line-clamp-2 max-w-full shrink-0 ${DETAIL}`}>{thumbFix(reason, name)}</span>
+      <Button
+        variant="secondary"
+        size="sm"
+        icon={<CopyIcon className="size-3.5" />}
+        className="pointer-events-auto mt-0.5 h-7 shrink-0 text-xs text-foreground in-data-blocked:pointer-events-none in-data-hand:pointer-events-none [@container_(width<160px)]:hidden [@container_(height<100px)]:hidden"
+        onPointerDown={(event) => event.button === 0 && event.stopPropagation()}
+        onClick={onCopy}
+      >
+        Copy for agent
+      </Button>
+    </div>
+  )
+}
+
+export function Thumbnail({
+  board,
+  rev,
+  reconnects,
+  live,
+  onStale,
+  onQueued,
+  onCopyError,
+}: {
+  board: PlacedBoard
+  rev: number
+  reconnects: number
+  live: boolean
+  onStale: (rev: number, stale: boolean) => void
+  onQueued: (name: string, waiting: boolean) => void
+  onCopyError: (name: string, reason: string) => void
+}) {
+  const [seen, setSeen] = useState<Seen | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const retried = useRef<string | null>(null)
+  const latest = useRef('')
+  const src = `/api/thumbs/${encodeURIComponent(board.name)}?h=${board.hash}-${board.width}x${board.height}`
+  const url = thumbUrl(src, rev, reconnects, attempt)
+  const { requested, picture, reason, waiting } = thumbView(seen, url)
+  const name = board.name
+
+  useEffect(() => {
+    latest.current = url
+  }, [url])
+
+  useEffect(() => {
+    if (!waiting) return
+    onQueued(name, true)
+    return () => onQueued(name, false)
+  }, [waiting, name, onQueued])
+
+  const answered = (next: Seen) => {
+    if (latest.current === next.url) setSeen(next)
+  }
+  const onLoad = () => {
+    retried.current = null
+    setSeen({ url, status: 'loaded' })
+    void fetch(url)
+      .then((response) => {
+        const stale = response.headers.get('X-Thumb-Stale') === '1'
+        if (stale) answered({ url, status: 'stale' })
+        onStale(rev, stale)
+      })
+      .catch(() => onStale(rev, false))
+  }
+  const onError = () => {
+    setSeen((prev) => ({
+      url,
+      status: 'checking',
+      reason: prev?.status === 'failed' ? prev.reason : undefined,
+    }))
+    void fetch(url, { cache: 'no-store' })
+      .then(readThumbError)
+      .then((answer) => {
+        if (answer.status !== 'ready') return answered({ url, ...answer })
+        // The render ended between the image request and this one, so the image is asked for once more.
+        const version = `${src} ${rev} ${reconnects}`
+        if (retried.current === version) {
+          answered({ url, status: 'failed', reason: 'the thumbnail did not load' })
+        } else {
+          retried.current = version
+          setAttempt((value) => value + 1)
+        }
+      })
+      .catch(() => answered({ url, status: 'failed', reason: 'the thumbnail request failed' }))
+  }
+  return (
+    <div className={`absolute inset-0 ${picture ? 'bg-white' : 'bg-secondary'}`}>
+      {picture || live ? null : (
+        <ScreenSized>
+          {reason ? (
+            <Failed name={name} reason={reason} onCopy={() => onCopyError(name, reason)} />
+          ) : (
+            <Pending name={name} />
+          )}
+        </ScreenSized>
+      )}
+      {(!live || seen !== null) && requested ? (
+        // oxlint-disable-next-line next/no-img-element -- dev canvas thumbnails are served by /api/thumbs, no optimiser
+        <img
+          src={url}
+          alt=""
+          draggable={false}
+          loading="lazy"
+          decoding="async"
+          onLoad={onLoad}
+          onError={onError}
+          className={`absolute inset-0 size-full object-top ${picture === 'stale' ? 'object-contain' : 'object-cover'} ${picture === 'loaded' ? 'bg-white' : ''} ${picture ? '' : 'opacity-0'}`}
+        />
+      ) : null}
+    </div>
+  )
+}
