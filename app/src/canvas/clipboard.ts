@@ -58,7 +58,7 @@ export const copyPlainText = async (text: string): Promise<void> => {
   field.style.left = '0'
   field.style.opacity = '0'
   const focused = document.activeElement as HTMLElement | null
-  // An open menu or dialog takes the focus back from a field outside it, and nothing gets copied.
+  // A modal menu or dialog traps the focus and a non-modal menu closes on focus outside, so the field goes inside.
   const host = focused?.closest('[role="menu"], [role="dialog"]') ?? document.body
   host.appendChild(field)
   try {

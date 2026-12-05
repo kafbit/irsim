@@ -1356,6 +1356,15 @@
           "section": "frames-right-click-menu"
         },
         {
+          "name": "CanvasContextMenuCopyLoading",
+          "title": "Context menu: Copy as HTML loading",
+          "x": 3876,
+          "y": 9284,
+          "width": 500,
+          "height": 360,
+          "section": "frames-right-click-menu"
+        },
+        {
           "name": "CanvasAppCanvasMenuView",
           "title": "Canvas app: canvas menu",
           "x": 128,
@@ -1571,6 +1580,15 @@
           "name": "UpdateNoticeRebuild",
           "title": "Update notice: new build of the same version",
           "x": 800,
+          "y": 720,
+          "width": 720,
+          "height": 560,
+          "section": "update-and-settings-update-notice"
+        },
+        {
+          "name": "UpdateNoticeCopyFailed",
+          "title": "Update notice: the command did not copy",
+          "x": 1600,
           "y": 720,
           "width": 720,
           "height": 560,

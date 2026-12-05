@@ -132,6 +132,19 @@ describe('copyPlainText', () => {
     expect(inBody).not.toHaveBeenCalled()
   })
 
+  it('puts the field in the body outside a menu, and gives the focus back without scrolling', async () => {
+    insecure(true)
+    const inBody = vi.fn()
+    const focus = vi.fn()
+    Object.assign(document, {
+      activeElement: { closest: () => null, focus },
+      body: { appendChild: inBody },
+    })
+    await copyPlainText('Home')
+    expect(inBody).toHaveBeenCalled()
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+  })
+
   it('removes the field and fails when the browser refuses the copy command', async () => {
     const field = insecure(false)
     await expect(copyPlainText('prompt')).rejects.toThrow('did not copy')
@@ -140,11 +153,15 @@ describe('copyPlainText', () => {
 })
 
 describe('copy actions', () => {
-  it('go through copyPlainText, since navigator.clipboard is absent over plain HTTP', () => {
+  it('write to the clipboard only in canvas/clipboard.ts, which handles plain HTTP', () => {
     const src = join(import.meta.dirname, '../src')
     const direct = readdirSync(src, { recursive: true, encoding: 'utf8' })
       .filter((file) => /\.tsx?$/.test(file) && !file.endsWith('canvas/clipboard.ts'))
-      .filter((file) => /clipboard\??\s*\.\s*writeText/.test(readFileSync(join(src, file), 'utf8')))
+      .filter((file) =>
+        /clipboard\??\s*\.\s*write(Text)?\b|execCommand\(\s*['"]copy['"]/.test(
+          readFileSync(join(src, file), 'utf8'),
+        ),
+      )
     expect(direct).toEqual([])
   })
 })

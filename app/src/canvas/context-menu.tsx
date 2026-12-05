@@ -34,6 +34,7 @@ import {
   SquareSquare,
 } from '../ui/icons'
 import { SplitIcon } from '../ui/icons-custom'
+import { Spinner } from '../ui/spinner'
 import { useSession } from './comments/use-session'
 import type { MenuItem, MenuItemId } from './context-menu-model'
 import { itemClass, stop, surfaceClass } from './page-menu'
@@ -127,6 +128,7 @@ export function ContextMenu({
                         >
                           {ICONS[child.id]}
                           <span className="flex-1">{child.label}</span>
+                          {child.busy ? <Spinner className="ms-auto size-3.5" /> : null}
                           {child.shortcut ? (
                             <span className="ms-auto text-xs text-muted-foreground">{child.shortcut}</span>
                           ) : null}

@@ -250,6 +250,7 @@ export function Inspector({
   placed,
   onFocusBoard,
   onDevice,
+  onError,
   children,
 }: {
   board: ManifestBoard
@@ -258,6 +259,7 @@ export function Inspector({
   placed: ReadonlySet<string>
   onFocusBoard: (name: string) => void
   onDevice: (name: string, device: Device | null) => void
+  onError: (message: string) => void
   /** The Approval box, shown above the composer. */
   children?: React.ReactNode
 }) {
@@ -273,7 +275,7 @@ export function Inspector({
         setCopied(true)
         window.setTimeout(() => setCopied(false), 1500)
       })
-      .catch(() => {})
+      .catch((failure: unknown) => onError(String((failure as Error)?.message ?? failure)))
   }
 
   return (

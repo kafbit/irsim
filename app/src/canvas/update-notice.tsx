@@ -18,7 +18,7 @@ export const busyLabelOf = (phase: string, installing: boolean, version: string)
 
 export function UpdateNotice({ className }: { className?: string }) {
   const { notice, phase, progress, error, restartFailed, running, dismiss, start } = useUpdate()
-  const [copied, setCopied] = useState(false)
+  const [copyLabel, setCopyLabel] = useState<'Copy' | 'Copied' | 'Copy failed'>('Copy')
   const [installing, setInstalling] = useState(false)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useMountEffect(() => () => clearTimeout(timer.current))
@@ -30,14 +30,13 @@ export function UpdateNotice({ className }: { className?: string }) {
   if (notice === null) return null
 
   const copy = async () => {
-    try {
-      await copyPlainText(COMMAND)
-    } catch {
-      return
-    }
-    setCopied(true)
+    const result = await copyPlainText(COMMAND).then(
+      () => 'Copied' as const,
+      () => 'Copy failed' as const,
+    )
+    setCopyLabel(result)
     clearTimeout(timer.current)
-    timer.current = setTimeout(() => setCopied(false), 2000)
+    timer.current = setTimeout(() => setCopyLabel('Copy'), 2000)
   }
 
   const { kind, version, releaseUrl } = notice
@@ -155,7 +154,7 @@ export function UpdateNotice({ className }: { className?: string }) {
               {COMMAND}
             </code>
             <Button variant="secondary" size="sm" onClick={copy} className="h-7.5 px-2.5 text-xs">
-              {copied ? 'Copied' : 'Copy'}
+              {copyLabel}
             </Button>
           </div>
         </>
