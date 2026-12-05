@@ -15,7 +15,7 @@ body{margin:0}
 </style>
 </helmet>
 <div dir="ltr" lang="en" class="cv-root {{themeClass}}" style="display: flex; flex-direction: {{rootDirection}}; box-sizing: border-box; width: 100%; height: {{rootH}}; background: var(--surface); font-family: system-ui, sans-serif; color: var(--foreground); font-size: 14px;">
-<sc-if value="{{isDesktop}}" hint-placeholder-val="{{true}}"><dc-import name="CloudSidebar" active="pages" storage="{{sidebarStorage}}" theme="{{theme}}" hint-size="264px,800px"></dc-import></sc-if>
+<sc-if value="{{isDesktop}}" hint-placeholder-val="{{true}}"><div style="width:264px;flex-shrink:0;"><dc-import name="CloudSidebar" active="pages" storage="{{sidebarStorage}}" theme="{{theme}}" hint-size="264px,800px"></dc-import></div></sc-if>
 <sc-if value="{{isPhone}}" hint-placeholder-val="{{false}}">
 <header style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; box-sizing: border-box; height: 56px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--card);">
 <button type="button" aria-label="Open menu" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted-foreground); cursor: pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h16"></path></svg></button>

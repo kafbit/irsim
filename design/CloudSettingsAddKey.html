@@ -68,7 +68,7 @@ body{margin:0}
 <sc-if value="{{showStyle}}" hint-placeholder-val="{{false}}">
 <div style="display: flex; flex-direction: column; gap: 4px;">
 <span style="font-size: 12px; font-weight: 500; color: var(--foreground);">API style</span>
-<div role="radiogroup" aria-label="API style" style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px;">
+<div role="radiogroup" aria-label="API style" style="display: grid; grid-template-columns: 2fr 3fr; gap: 6px;">
 <sc-for list="{{styleOptions}}" as="opt">
 <button type="button" role="radio" aria-checked="{{opt.on}}" aria-disabled="{{opt.disabled}}" style="display: flex; align-items: center; justify-content: center; height: 32px; padding: 0 10px; border: 1px solid {{opt.border}}; border-radius: 8px; background: {{opt.bg}}; color: {{opt.color}}; opacity: {{opt.opacity}}; font: inherit; font-size: 12px; font-weight: {{opt.weight}}; cursor: {{opt.cursor}}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{opt.label}}</button>
 </sc-for>

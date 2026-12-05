@@ -184,7 +184,7 @@ body{margin:0}
 </div>
 <div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;">
 <div style="display:flex;align-items:baseline;gap:8px;"><span class="cw-muted" style="width:76px;flex-shrink:0;">API key</span><code class="cw-mono" style="color:var(--foreground);">sk-ant-…a1b2</code></div>
-<div style="display:flex;align-items:baseline;gap:8px;"><span class="cw-muted" style="width:76px;flex-shrink:0;">Added by</span><span class="cw-muted">Muhammad Assawalhy on 02 Apr 2026</span></div>
+<div style="display:flex;align-items:baseline;gap:8px;"><span class="cw-muted" style="width:76px;flex-shrink:0;">Added by</span><span class="cw-muted">Alex Morgan on 02 Apr 2026</span></div>
 <label class="cw-field"><span>Default model</span><button type="button" role="combobox" aria-expanded="false" style="height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--input);border-radius:8px;background:var(--card);color:var(--foreground);font:inherit;font-size:13px;cursor:pointer;"><span style="flex:1;text-align:left;" class="cw-mono">claude-sonnet-4-5</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted-foreground);"><path d="m6 9 6 6 6-6"></path></svg></button></label>
 </div>
 <div style="display:flex;align-items:center;gap:8px;margin-top:16px;"><button type="button" class="cw-btn-primary"><sc-if value="{{testing}}" hint-placeholder-val="{{false}}"><span class="cs-spin" style="border-top-color:var(--primary-foreground);"></span></sc-if><span>{{testButtonLabel}}</span></button><button type="button" class="cw-btn-secondary">Replace key</button><button type="button" class="cw-btn-secondary">Remove</button></div>
@@ -303,7 +303,7 @@ body{margin:0}
 <aside class="cw-drawer" role="dialog" aria-modal="true" aria-label="Change details">
 <div style="display:flex;align-items:center;gap:8px;padding:16px;border-bottom:1px solid var(--border);"><h2 style="flex:1;margin:0;font-size:15px;font-weight:600;">Change details</h2><button type="button" aria-label="Close" style="width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted-foreground);cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
 <div style="display:flex;flex-direction:column;gap:16px;padding:20px;overflow:auto;">
-<div style="display:flex;flex-direction:column;gap:4px;"><span style="font-size:15px;font-weight:600;">Changed token --accent</span><span class="cw-muted">ui-tokens.css</span><span class="cw-muted">Yesterday, 16:20 · Muhammad Assawalhy</span></div>
+<div style="display:flex;flex-direction:column;gap:4px;"><span style="font-size:15px;font-weight:600;">Changed token --accent</span><span class="cw-muted">ui-tokens.css</span><span class="cw-muted">Yesterday, 16:20 · Alex Morgan</span></div>
 <div class="cw-diff-grid">
 <div style="display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);"><span class="cw-muted">Before</span><span style="height:28px;border-radius:8px;background:var(--border);"></span><code class="cw-mono">#e4e4e0</code></div>
 <div style="display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);"><span class="cw-muted">After</span><span style="height:28px;border-radius:8px;background:var(--border-strong);"></span><code class="cw-mono">#d6d7d2</code></div>
@@ -351,7 +351,7 @@ class Component extends DCLogic {
       color: tab === key ? 'var(--foreground)' : 'var(--muted-foreground)',
     }))
     const memberRows = [
-      { name: 'Muhammad Assawalhy (you)', initials: 'MA', email: 'muhammad@acme.design', joined: '12 Mar 2026', action: 'Leave', avatarBg: 'var(--info)', avatarFg: 'var(--info-foreground)' },
+      { name: 'Alex Morgan (you)', initials: 'AM', email: 'alex@acme.design', joined: '12 Mar 2026', action: 'Leave', avatarBg: 'var(--info)', avatarFg: 'var(--info-foreground)' },
       { name: 'Sara Khaled', initials: 'SK', email: 'sara@acme.design', joined: '18 Mar 2026', action: 'Remove', avatarBg: 'var(--success)', avatarFg: 'var(--success-foreground)' },
       { name: 'Omar Nabil', initials: 'ON', email: 'omar@acme.design', joined: '02 Apr 2026', action: 'Remove', avatarBg: 'var(--warning)', avatarFg: 'var(--warning-foreground)' },
       { name: 'Lina Haddad', initials: 'LH', email: 'lina@acme.design', joined: '21 Apr 2026', action: 'Remove', avatarBg: 'var(--rented)', avatarFg: 'var(--rented-foreground)' },
@@ -387,13 +387,13 @@ class Component extends DCLogic {
     const files = [
       { name: 'hero.png', type: 'Image', size: '6.8 MB', by: 'Sara Khaled' },
       { name: 'team-photo.jpg', type: 'Image', size: '4.2 MB', by: 'Omar Nabil' },
-      { name: 'landing.dc.html', type: 'Board', size: '3.1 MB', by: 'Muhammad Assawalhy' },
+      { name: 'landing.dc.html', type: 'Board', size: '3.1 MB', by: 'Alex Morgan' },
       { name: 'context.md', type: 'Context', size: '1.6 MB', by: 'Lina Haddad' },
     ]
     const activity = [
-      { when: 'Today, 09:42', member: 'Muhammad Assawalhy', action: 'Replaced the AI key', target: 'Workspace settings' },
+      { when: 'Today, 09:42', member: 'Alex Morgan', action: 'Replaced the AI key', target: 'Workspace settings' },
       { when: 'Today, 08:15', member: 'Sara Khaled', action: 'Invited jana@example.com', target: 'Members' },
-      { when: 'Yesterday, 16:20', member: 'Muhammad Assawalhy', action: 'Changed token --accent', target: 'ui-tokens.css' },
+      { when: 'Yesterday, 16:20', member: 'Alex Morgan', action: 'Changed token --accent', target: 'ui-tokens.css' },
       { when: '26 May, 11:05', member: 'Omar Nabil', action: 'Deleted image hero.png', target: 'Files' },
       { when: '25 May, 14:32', member: 'Lina Haddad', action: 'Renamed page', target: 'Checkout' },
     ]
