@@ -106,8 +106,19 @@ export async function baseUrl($: Engine): Promise<string> {
 }
 
 export async function publicBaseUrl($: Engine): Promise<string> {
-  const host = ((await $.env.get('IRSIM_PUBLIC_HOST')) ?? '').trim() || 'localhost'
-  return `http://${host}:${(await worktreeOf($)).port}`
+  const { port } = await worktreeOf($)
+  return `http://${await publicHostOf($)}:${port}`
+}
+
+async function publicHostOf($: Engine): Promise<string> {
+  const configured = ((await $.env.get('IRSIM_PUBLIC_HOST')) ?? '').trim()
+  if (configured && configured.toLowerCase() !== 'auto') return configured
+  try {
+    const health = await api<{ publicHost?: unknown }>($, '/api/health')
+    const served = typeof health?.publicHost === 'string' ? health.publicHost.trim() : ''
+    if (served && served.toLowerCase() !== 'auto') return served
+  } catch {}
+  return 'localhost'
 }
 
 export async function api<T>(

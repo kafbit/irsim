@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ApproveBox } from './approvals/approve-box'
 import { useApprovals } from './approvals/use-approvals'
+import { copyImage } from './clipboard'
 import { CommentLayer } from './comments/comment-layer'
 import { Composer } from './comments/composer'
 import { ContextMenu } from './context-menu'
@@ -796,6 +797,27 @@ export function PageCanvas({
         .writeText(text)
         .then(() => setNotice(done, 'info'))
         .catch(fail)
+    const fetchBoard = (name: string, kind: 'image' | 'source') =>
+      fetch(`/api/boards/${encodeURIComponent(name)}/${kind}`).then((response) => {
+        if (response.ok) return response
+        return response.text().then((reason) => {
+          throw new Error(reason || `the ${kind} of ${name} failed`)
+        })
+      })
+    // A browser that cannot copy an image gets the PNG as a download, so the frame is not lost.
+    const copyAsPng = (name: string) =>
+      fetchBoard(name, 'image')
+        .then((response) => response.blob())
+        .then((blob) => copyImage(blob, `${name}.png`))
+        .then((result) =>
+          setNotice(result === 'copied' ? `Copied ${name} as a PNG` : `Saved ${name}.png`, 'info'),
+        )
+        .catch(fail)
+    const copyAsHtml = (name: string) =>
+      fetchBoard(name, 'source')
+        .then((response) => response.text())
+        .then((source) => copyText(source, `Copied ${name} as HTML`))
+        .catch(fail)
     if (id === 'copy-page-name') copyText(manifest.title, 'Copied the page name')
     else if (id === 'copy-page-link') {
       copyText(`${window.location.origin}/p/${encodeURIComponent(manifest.id)}`, 'Copied the page link')
@@ -844,7 +866,9 @@ export function PageCanvas({
           setNotice(names.length === 1 ? `Copied ${first}` : `Copied ${names.length} frame names`, 'info'),
         )
         .catch(fail)
-    } else if (id === 'play' && first) playBoard(first, 'canvas')
+    } else if (id === 'copy-png' && first) copyAsPng(first)
+    else if (id === 'copy-html' && first) copyAsHtml(first)
+    else if (id === 'play' && first) playBoard(first, 'canvas')
     else if (id === 'comment' && first) {
       changeTool('comment')
       commentOnBoard(first)

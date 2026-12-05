@@ -111,7 +111,7 @@ A selected board has an Approve button (in the inspector). It sends the chosen C
 `irsim serve` prints `irsim: http://localhost:<port>`. The port is stable per project, in 3200 to 3299. `irsim port` prints it without starting the server.
 
 - `IRSIM_HOST`: the address the canvas server binds. An installed release binds `127.0.0.1` by default. A source checkout runs `next dev`, which binds all interfaces unless `IRSIM_HOST` is set. Internal calls (health checks, the plugin and the bridge talking to the canvas) use `http://localhost:<port>`, so the value must include loopback: `0.0.0.0`, `::` or `127.0.0.1`.
-- `IRSIM_PUBLIC_HOST`: the host in every URL `irsim serve`, `irsim bridge url`, the plugin and `irsim doctor` show, as `http://<IRSIM_PUBLIC_HOST>:<port>`. Default `localhost`. An empty value counts as unset.
+- `IRSIM_PUBLIC_HOST`: the host in every URL `irsim serve`, `irsim bridge url`, the plugin and `irsim doctor` show, as `http://<IRSIM_PUBLIC_HOST>:<port>`. Default `localhost`. An empty value counts as unset. The value `auto` detects the host instead, and falls back to `localhost`: first the server address in `SSH_CONNECTION`, then the Tailscale name from `tailscale status --json`. Detection runs only when the canvas binds a non-loopback address, so a loopback bind stays on `localhost`.
 
 To open the canvas from other devices on a private network such as a tailnet, run `IRSIM_HOST=0.0.0.0 IRSIM_PUBLIC_HOST=my-box irsim serve` on the remote box. Update and restart from the canvas stay allowed only from localhost.
 

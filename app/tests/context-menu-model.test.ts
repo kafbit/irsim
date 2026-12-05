@@ -25,7 +25,11 @@ describe('menuGroups', () => {
   it('lists the items of one frame', () => {
     const groups = run({})
     expect(ids(groups)).toEqual([['ask-agent', 'variants'], ['play', 'comment'], ['section', 'copy']])
-    expect(groups[2]?.[1]?.children?.[0]?.label).toBe('Copy frame name')
+    expect(groups[2]?.[1]?.children?.map((item) => item.label)).toEqual([
+      'Copy frame name',
+      'Copy as PNG',
+      'Copy as HTML',
+    ])
     expect(groups[2]?.[0]?.children?.map((item) => item.id)).toEqual(['create-section'])
   })
 
@@ -52,7 +56,7 @@ describe('menuGroups', () => {
   it('lists several frames with no section', () => {
     const groups = run({ names: ['A', 'B'] })
     expect(ids(groups)).toEqual([['ask-agent'], ['section', 'copy']])
-    expect(groups[1]?.[1]?.children?.[0]?.label).toBe('Copy 2 frame names')
+    expect(groups[1]?.[1]?.children?.map((item) => item.label)).toEqual(['Copy 2 frame names'])
     expect(groups[1]?.[0]?.children?.[0]?.shortcut).toBe('Shift+S')
   })
 
@@ -62,7 +66,7 @@ describe('menuGroups', () => {
     const children = groups[1]?.[1]?.children
     expect(children?.map((item) => item.id)).toEqual(['create-sub-section', 'rename-section', 'delete-section'])
     expect(children?.[2]?.danger).toBe(true)
-    expect(groups[1]?.[2]?.children?.[0]?.label).toBe('Copy section name')
+    expect(groups[1]?.[2]?.children?.map((item) => item.label)).toEqual(['Copy section name'])
   })
 
   it('disables Arrange for a section holding only sub-sections', () => {
