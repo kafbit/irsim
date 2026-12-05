@@ -1553,6 +1553,340 @@
           "section": "update-and-settings-settings-dialog"
         }
       ]
+    },
+    {
+      "id": "cloud",
+      "title": "Cloud workspace",
+      "icon": "cloud",
+      "sections": [
+        {
+          "id": "cloud-workspace",
+          "title": "Cloud workspace"
+        },
+        {
+          "id": "cloud-workspace-shell",
+          "title": "Workspace shell",
+          "parent": "cloud-workspace"
+        },
+        {
+          "id": "cloud-workspace-settings",
+          "title": "Workspace settings",
+          "parent": "cloud-workspace"
+        },
+        {
+          "id": "cloud-workspace-add-key",
+          "title": "Add AI key",
+          "parent": "cloud-workspace"
+        }
+      ],
+      "boards": [
+        {
+          "name": "CloudSidebar",
+          "title": "Cloud sidebar",
+          "x": 0,
+          "y": 80,
+          "width": 264,
+          "height": 800,
+          "section": "cloud-workspace-shell"
+        },
+        {
+          "name": "CloudSidebarCollapsed",
+          "title": "Cloud sidebar: collapsed",
+          "x": 344,
+          "y": 80,
+          "width": 56,
+          "height": 800,
+          "section": "cloud-workspace-shell"
+        },
+        {
+          "name": "CloudSidebarStorageFull",
+          "title": "Cloud sidebar: storage full",
+          "x": 480,
+          "y": 80,
+          "width": 264,
+          "height": 800,
+          "section": "cloud-workspace-shell"
+        },
+        {
+          "name": "CloudWorkspaceSwitcher",
+          "title": "Cloud workspace switcher",
+          "x": 824,
+          "y": 80,
+          "width": 320,
+          "height": 420,
+          "section": "cloud-workspace-shell"
+        },
+        {
+          "name": "CloudWorkspaceCreate",
+          "title": "Create workspace",
+          "x": 1224,
+          "y": 80,
+          "width": 480,
+          "height": 360,
+          "section": "cloud-workspace-shell"
+        },
+        {
+          "name": "CloudWorkspaceCreateTaken",
+          "title": "Create workspace: name taken",
+          "x": 1784,
+          "y": 80,
+          "width": 480,
+          "height": 360,
+          "section": "cloud-workspace-shell"
+        },
+        {
+          "name": "CloudWorkspaceHome",
+          "title": "Cloud workspace home",
+          "x": 0,
+          "y": 960,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-shell"
+        },
+        {
+          "name": "CloudWorkspaceHomeEmpty",
+          "title": "Cloud workspace home: empty",
+          "x": 1360,
+          "y": 960,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-shell"
+        },
+        {
+          "name": "CloudWorkspaceHomeNoKey",
+          "title": "Cloud workspace home: no key",
+          "x": 2720,
+          "y": 960,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-shell"
+        },
+        {
+          "name": "CloudWorkspaceHomeStorageFull",
+          "title": "Cloud workspace home: storage full",
+          "x": 4080,
+          "y": 960,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-shell"
+        },
+        {
+          "name": "CloudWorkspaceHomePhone",
+          "title": "Cloud workspace home: phone",
+          "x": 5440,
+          "y": 960,
+          "width": 390,
+          "height": 844,
+          "section": "cloud-workspace-shell"
+        },
+        {
+          "name": "CloudSettings",
+          "title": "Workspace settings",
+          "x": 0,
+          "y": 2044,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsGeneral",
+          "title": "Workspace settings: general",
+          "x": 1360,
+          "y": 2044,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsDelete",
+          "title": "Workspace settings: delete confirm",
+          "x": 2720,
+          "y": 2044,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsMembers",
+          "title": "Workspace settings: members",
+          "x": 4080,
+          "y": 2044,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsMembersEmpty",
+          "title": "Workspace settings: members empty",
+          "x": 5440,
+          "y": 2044,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsMembersInvited",
+          "title": "Workspace settings: invitation sent",
+          "x": 6800,
+          "y": 2044,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsMembersRemove",
+          "title": "Workspace settings: remove member",
+          "x": 0,
+          "y": 2924,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsAI",
+          "title": "Workspace settings: AI",
+          "x": 1360,
+          "y": 2924,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsAINone",
+          "title": "Workspace settings: AI none",
+          "x": 2720,
+          "y": 2924,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsAITesting",
+          "title": "Workspace settings: AI testing",
+          "x": 4080,
+          "y": 2924,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsAIFailed",
+          "title": "Workspace settings: AI failed",
+          "x": 5440,
+          "y": 2924,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsStorage",
+          "title": "Workspace settings: storage",
+          "x": 6800,
+          "y": 2924,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsStorageFull",
+          "title": "Workspace settings: storage full",
+          "x": 0,
+          "y": 3804,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsAudit",
+          "title": "Workspace settings: audit log",
+          "x": 1360,
+          "y": 3804,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsAuditEmpty",
+          "title": "Workspace settings: audit log empty",
+          "x": 2720,
+          "y": 3804,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsAuditDiff",
+          "title": "Workspace settings: audit log change",
+          "x": 4080,
+          "y": 3804,
+          "width": 1280,
+          "height": 800,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsPhone",
+          "title": "Workspace settings: phone",
+          "x": 5440,
+          "y": 3804,
+          "width": 390,
+          "height": 844,
+          "section": "cloud-workspace-settings"
+        },
+        {
+          "name": "CloudSettingsAddKey",
+          "title": "Add AI key",
+          "x": 0,
+          "y": 4888,
+          "width": 560,
+          "height": 720,
+          "section": "cloud-workspace-add-key"
+        },
+        {
+          "name": "CloudSettingsAddKeyOpenAI",
+          "title": "Add AI key: OpenAI",
+          "x": 640,
+          "y": 4888,
+          "width": 560,
+          "height": 720,
+          "section": "cloud-workspace-add-key"
+        },
+        {
+          "name": "CloudSettingsAddKeyCompatible",
+          "title": "Add AI key: OpenAI-compatible",
+          "x": 1280,
+          "y": 4888,
+          "width": 560,
+          "height": 720,
+          "section": "cloud-workspace-add-key"
+        },
+        {
+          "name": "CloudSettingsAddKeyTesting",
+          "title": "Add AI key: testing",
+          "x": 1920,
+          "y": 4888,
+          "width": 560,
+          "height": 720,
+          "section": "cloud-workspace-add-key"
+        },
+        {
+          "name": "CloudSettingsAddKeyOk",
+          "title": "Add AI key: ok",
+          "x": 2560,
+          "y": 4888,
+          "width": 560,
+          "height": 720,
+          "section": "cloud-workspace-add-key"
+        },
+        {
+          "name": "CloudSettingsAddKeyFailed",
+          "title": "Add AI key: failed",
+          "x": 3200,
+          "y": 4888,
+          "width": 560,
+          "height": 720,
+          "section": "cloud-workspace-add-key"
+        }
+      ]
     }
   ],
   "overrides": {
