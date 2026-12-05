@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { setTurnRunning, stopPolling, syncPoll } from '../../plugin/hooks/poll'
 import type { Engine } from '../../plugin/hooks/api'
 
