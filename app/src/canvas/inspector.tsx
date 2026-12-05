@@ -22,6 +22,7 @@ import type { TidyRequest } from './tidy-section'
 import type { CanvasSection, ManifestBoard, PageSummary } from './types'
 import { playHref } from './use-play-links'
 import { VariantsBox } from './variants/variants-box'
+import { copyPlainText } from './clipboard'
 
 type SectionColor = NonNullable<CanvasSection['color']>
 
@@ -267,9 +268,12 @@ export function Inspector({
   const ownerOf = (name: string) => pages.find((page) => page.boards.includes(name))?.id
 
   const copy = () => {
-    void navigator.clipboard?.writeText(path)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
+    void copyPlainText(path)
+      .then(() => {
+        setCopied(true)
+        window.setTimeout(() => setCopied(false), 1500)
+      })
+      .catch(() => {})
   }
 
   return (

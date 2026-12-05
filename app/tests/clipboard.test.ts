@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { canCopyImage, copyImage, copyPlainText } from '../src/canvas/clipboard'
 
@@ -116,9 +118,33 @@ describe('copyPlainText', () => {
     expect(field.setSelectionRange).toHaveBeenCalledWith(0, 6)
   })
 
+  it('puts the field inside the open menu, which would take the focus back from outside', async () => {
+    insecure(true)
+    const inMenu = vi.fn()
+    const inBody = vi.fn()
+    const menu = { appendChild: inMenu }
+    Object.assign(document, {
+      activeElement: { closest: () => menu, focus: () => {} },
+      body: { appendChild: inBody },
+    })
+    await copyPlainText('Home')
+    expect(inMenu).toHaveBeenCalled()
+    expect(inBody).not.toHaveBeenCalled()
+  })
+
   it('removes the field and fails when the browser refuses the copy command', async () => {
     const field = insecure(false)
     await expect(copyPlainText('prompt')).rejects.toThrow('did not copy')
     expect(field.remove).toHaveBeenCalled()
+  })
+})
+
+describe('copy actions', () => {
+  it('go through copyPlainText, since navigator.clipboard is absent over plain HTTP', () => {
+    const src = join(import.meta.dirname, '../src')
+    const direct = readdirSync(src, { recursive: true, encoding: 'utf8' })
+      .filter((file) => /\.tsx?$/.test(file) && !file.endsWith('canvas/clipboard.ts'))
+      .filter((file) => /clipboard\??\s*\.\s*writeText/.test(readFileSync(join(src, file), 'utf8')))
+    expect(direct).toEqual([])
   })
 })

@@ -58,7 +58,9 @@ export const copyPlainText = async (text: string): Promise<void> => {
   field.style.left = '0'
   field.style.opacity = '0'
   const focused = document.activeElement as HTMLElement | null
-  document.body.appendChild(field)
+  // An open menu or dialog takes the focus back from a field outside it, and nothing gets copied.
+  const host = focused?.closest('[role="menu"], [role="dialog"]') ?? document.body
+  host.appendChild(field)
   try {
     field.select()
     // iOS Safari selects nothing in a read-only field with `select()` alone.

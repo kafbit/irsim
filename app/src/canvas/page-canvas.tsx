@@ -809,8 +809,7 @@ export function PageCanvas({
     setMenu(null)
     const fail = (failure: unknown) => setNotice(String((failure as Error)?.message ?? failure), 'error')
     const copyText = (text: string, done: string) =>
-      navigator.clipboard
-        .writeText(text)
+      copyPlainText(text)
         .then(() => setNotice(done, 'info'))
         .catch(fail)
     const fetchBoard = (name: string, kind: 'image' | 'source') =>
@@ -876,12 +875,7 @@ export function PageCanvas({
         actions.focusBoards(names)
       } else if (first) focusBoard(first)
     } else if (id === 'copy-name') {
-      navigator.clipboard
-        .writeText(names.join('\n'))
-        .then(() =>
-          setNotice(names.length === 1 ? `Copied ${first}` : `Copied ${names.length} frame names`, 'info'),
-        )
-        .catch(fail)
+      copyText(names.join('\n'), names.length === 1 ? `Copied ${first}` : `Copied ${names.length} frame names`)
     } else if (id === 'copy-png' && first) copyAsPng(first)
     else if (id === 'copy-html' && first) copyAsHtml(first)
     else if (id === 'play' && first) playBoard(first, 'canvas')

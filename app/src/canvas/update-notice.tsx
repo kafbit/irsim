@@ -5,6 +5,7 @@ import { Button, cn } from '../ui'
 import { Spinner } from '../ui/spinner'
 import { useMountEffect } from './use-mount-effect'
 import { useUpdate } from './use-update'
+import { copyPlainText } from './clipboard'
 
 const COMMAND = 'irsim update'
 
@@ -30,7 +31,7 @@ export function UpdateNotice({ className }: { className?: string }) {
 
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(COMMAND)
+      await copyPlainText(COMMAND)
     } catch {
       return
     }
