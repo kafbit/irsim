@@ -4,7 +4,7 @@ This page holds the long material behind the [install line](../README.md#install
 
 ## Prerequisites
 
-- Node 22 or newer. `install.sh`, `bin/irsim`, the canvas server and the connectors run on it.
+- Node 22 or newer. `bin/irsim`, the canvas server and the connectors run on it. `install.sh` needs any `node` to run and prints a warning when the major version is below 22.
 - `bun` for `install.sh --local`, which builds a checkout with `scripts/build-release.sh`, and for the app in `app/`.
 - `curl`, or `gh` installed and authenticated. The install script downloads the release with `gh` when it can, else with `curl`.
 - A Chromium-family browser for `design_canvas check` and the board thumbnails. See [Browsers](#browsers).
@@ -62,7 +62,7 @@ Variables:
 - `IRSIM_BIN_DIR`: folder of the `irsim` link, default `~/.local/bin`.
 - `IRSIM_BROWSER`: the browser executable to use, default one found on the machine. See [Browsers](#browsers).
 
-The script installs into `$IRSIM_PREFIX/<version>`, points `$IRSIM_PREFIX/current` at it and links `~/.local/bin/irsim` to `current/bin/irsim`. A release that is already installed is not downloaded again: the script makes it current. At the end it prints the next commands, and warns without failing when no usable browser is on the machine.
+The script installs into `$IRSIM_PREFIX/<version>`, points `$IRSIM_PREFIX/current` at it and links `~/.local/bin/irsim` to `current/bin/irsim`. A release that is already installed is not downloaded again: the script makes it current. Every path that ends in a working install prints the next commands, and the browser warning from [Browsers](#browsers) after them.
 
 Install the Claude Code plugin:
 
@@ -74,19 +74,27 @@ claude plugin marketplace add kafbit/irsim && claude plugin install irsim@kafbit
 
 `design_canvas {action: "check"}`, `POST /api/boards/<Board>/check`, the board thumbnails below 25% zoom and `irsim doctor` need a Chromium-family browser. irsim runs the one that is on the machine and never downloads one.
 
-It takes the first candidate that `--version` answers from within two seconds, in this order:
+The app takes the first candidate that is an executable file, in this order:
 
-1. `IRSIM_BROWSER`, when it is set and not empty. A set `IRSIM_BROWSER` that is not an executable file, or that does not answer `--version`, is not replaced by another browser: the check fails and names the path.
+1. `IRSIM_BROWSER`, when it is set and not empty. A set `IRSIM_BROWSER` that is not an executable file is not replaced by another browser: `launchChromium` throws `IRSIM_BROWSER is not an executable file: <path>`.
 2. The browser names on `PATH`, in `PATH` order, and within one folder in this order: `google-chrome`, `google-chrome-stable`, `chromium`, `chromium-browser`, `brave`, `brave-browser`, `microsoft-edge`, `microsoft-edge-stable`.
 3. On macOS, `/Applications` and `~/Applications`: Google Chrome, Chromium, Brave Browser and Microsoft Edge.
 
-`app/src/lib/browser-path.ts` holds that precedence for the app, and `scripts/lib/browser.sh` holds it for the install scripts. `install.sh` carries a copy of that file because it is piped from `curl` and has no checkout to read from, and a test fails when the two copies differ.
+`app/src/lib/browser-path.ts` holds that rule, and `browserOf` in `bin/lib/doctor.mjs` follows it, so the **browser** line of `irsim doctor` reports the file the canvas would run.
 
-`install.sh` and `scripts/install-agents.sh` warn, and still finish, when no browser was found:
+An executable file is all the app tests. It hands the path to Playwright and never runs the file itself, so a browser that is present but broken (a partial upgrade, a snap revision that is gone) is still the one chosen, and it fails at the first check.
+
+`scripts/lib/browser.sh` picks the path by the same rule, then runs that one path with `--version` under a five second limit, only to warn. The limit uses `timeout`, then a `sleep` watchdog, and the probe is skipped when neither is on `PATH`, so an executable file counts as found. So `install.sh` and `scripts/install-agents.sh` warn, and still finish with exit 0, in two cases: no candidate at all, and a candidate that would be chosen but does not answer:
 
 ```
 install: no Chrome, Chromium, Brave or Edge on PATH or in the macOS application folders
-install: check and thumbnails need one, or set IRSIM_BROWSER to its executable: docs/setup.md#browsers
+install: check and thumbnails need a browser that runs, see https://github.com/kafbit/irsim/blob/main/docs/setup.md#browsers
+install: the install finished, this is a warning only
+```
+
+```
+install: irsim uses /usr/bin/google-chrome, which is executable but did not answer --version within 5s
+install: check and thumbnails need a browser that runs, see https://github.com/kafbit/irsim/blob/main/docs/setup.md#browsers
 install: the install finished, this is a warning only
 ```
 
@@ -289,7 +297,7 @@ Add a board checklist to `.github/pull_request_template.md`: every changed scree
 - **Config**: `.irsim.json`, the design folder, `canvas.json`, a file for every board it lists, and `.irsim/` in `.gitignore`.
 - **Rules**: the managed block in `AGENTS.md` and `CLAUDE.md` matches `templates/agents-block.md`, and the review setup from [Review boards in pull requests](#review-boards-in-pull-requests) (`.gitattributes`, `.github/copilot-instructions.md`, `.coderabbit.yaml`).
 - **Git**: `git`, the work tree, the branch (a detached HEAD is a warning), `origin`, and whether `gh` is authenticated for `irsim update`.
-- **Runtime**: whether this project's canvas answers on its port, and an installed Chrome, Chromium, Brave or Edge for `check` and thumbnails.
+- **Runtime**: whether this project's canvas answers on its port, and the browser `check` and thumbnails would use, found by the rule in [Browsers](#browsers), including the macOS application folders.
 
 ```bash
 irsim doctor          # one line per check, with the command that fixes it
@@ -319,8 +327,8 @@ The canvas shows a card in the sidebar and on the page index when a newer releas
 
 ## Troubleshooting
 
-- `design_canvas check` or a thumbnail fails with no browser: install Chrome, Chromium, Brave or Edge, or set `IRSIM_BROWSER` to the executable. [Browsers](#browsers) lists the order irsim tries.
-- `IRSIM_BROWSER` is set and the check still fails: the value must be an executable file that answers `--version`. A wrong value is not replaced by another browser.
+- `design_canvas check` or a thumbnail fails with no browser: install Chrome, Chromium, Brave or Edge, or set `IRSIM_BROWSER` to the executable. [Browsers](#browsers) lists the order irsim tries, and `irsim doctor` prints the **browser** line for the file the canvas would use.
+- `IRSIM_BROWSER` is set and the check still fails: the value must be an executable file, and the app uses it instead of another browser, so a file that is present but broken fails at the first check. `install.sh` runs `--version` on the chosen path and says so at install time.
 - `irsim` is not found after the install: add `~/.local/bin` to `PATH`, or set `IRSIM_BIN_DIR` and install again.
 - `install.sh --local` stops on `bun is required`: install bun, see <https://bun.sh>.
 - `irsim serve` says the port is held: the port is stable per project. `irsim port` prints it, and `make reload` stops the canvas this checkout started.

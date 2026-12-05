@@ -1,10 +1,10 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { setDefaultTimeout } from 'bun:test'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { formatDoctor, projectRoot, runDoctor } from '../../bin/lib/doctor.mjs'
+import { browserOf, formatDoctor, projectRoot, runDoctor } from '../../bin/lib/doctor.mjs'
 
 setDefaultTimeout(30_000)
 
@@ -217,6 +217,42 @@ describe('doctor', () => {
     project()
     const report = await runDoctor({ cwd: base, env: env() })
     expect(find(report, 'canvas')).toMatchObject({ status: 'skip' })
+  })
+})
+
+describe('browser', () => {
+  it('names the file on PATH, the way the canvas picks it', async () => {
+    project()
+    const bin = join(base, 'bin')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, 'chromium'), '#!/bin/sh\n')
+    chmodSync(join(bin, 'chromium'), 0o755)
+    const report = await runDoctor({ cwd: base, env: { ...env(), IRSIM_BROWSER: undefined, PATH: bin } })
+
+    expect(find(report, 'browser')).toMatchObject({ status: 'ok', detail: 'chromium' })
+    expect(browserOf({ PATH: bin }, process.platform)).toBe(join(bin, 'chromium'))
+  })
+
+  it('warns when IRSIM_BROWSER is not an executable file, instead of naming another browser', async () => {
+    project()
+    const bin = join(base, 'browserbin')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, 'google-chrome'), '#!/bin/sh\n')
+    chmodSync(join(bin, 'google-chrome'), 0o755)
+    const plain = join(base, 'plain')
+    writeFileSync(plain, 'x')
+    const report = await runDoctor({
+      cwd: base,
+      env: { ...env(), IRSIM_BROWSER: plain, PATH: bin },
+    })
+
+    expect(find(report, 'browser')?.status).toBe('warn')
+  })
+
+  it('counts a directory named like a browser as no browser', () => {
+    const bin = join(base, 'dirbin')
+    mkdirSync(join(bin, 'brave'), { recursive: true })
+    expect(browserOf({ PATH: bin, HOME: join(base, 'nohome') }, 'linux')).toBeNull()
   })
 })
 

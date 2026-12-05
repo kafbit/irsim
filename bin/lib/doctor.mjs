@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { accessSync, constants, existsSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -144,14 +144,46 @@ const dirtyCount = (root) => {
   }
 }
 
-const browserOf = (env) => {
+const BROWSER_APPS = [
+  'Google Chrome.app/Contents/MacOS/Google Chrome',
+  'Chromium.app/Contents/MacOS/Chromium',
+  'Brave Browser.app/Contents/MacOS/Brave Browser',
+  'Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
+]
+
+const isExecutable = (path) => {
+  try {
+    if (!statSync(path).isFile()) return false
+    accessSync(path, constants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The browser the canvas would run for a check or a thumbnail, by the rule of
+ * app/src/lib/browser-path.ts: IRSIM_BROWSER, then the browser names on PATH, then the macOS
+ * application folders, each accepted when it is an executable file. A set IRSIM_BROWSER that is not
+ * an executable file yields null, because the app never replaces it with another browser. The app
+ * itself does not run the file, so this check only says whether a path exists to run.
+ */
+export const browserOf = (env = process.env, platform = process.platform) => {
   const chosen = env.IRSIM_BROWSER
-  if (chosen) return existsSync(chosen) ? chosen : null
+  if (chosen) return isExecutable(chosen) ? chosen : null
   for (const dir of (env.PATH ?? '').split(':')) {
     if (!dir) continue
     for (const name of BROWSERS) {
       const candidate = join(dir, name)
-      if (existsSync(candidate)) return candidate
+      if (isExecutable(candidate)) return candidate
+    }
+  }
+  if (platform === 'darwin') {
+    for (const root of ['/Applications', join(env.HOME || homedir(), 'Applications')]) {
+      for (const app of BROWSER_APPS) {
+        const candidate = join(root, app)
+        if (isExecutable(candidate)) return candidate
+      }
     }
   }
   return null
