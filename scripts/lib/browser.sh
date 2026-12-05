@@ -29,7 +29,7 @@ irsim_find_browser() {
     return 1
   fi
   IFS=: read -r -a dirs <<<"${PATH:-}"
-  for dir in "${dirs[@]}"; do
+  for dir in ${dirs[@]+"${dirs[@]}"}; do
     [ -n "$dir" ] || continue
     for name in google-chrome google-chrome-stable chromium chromium-browser brave brave-browser microsoft-edge microsoft-edge-stable; do
       if irsim_executable "$dir/$name"; then
@@ -82,7 +82,7 @@ irsim_warn_no_browser() {
       printf '%s: no Chrome, Chromium, Brave or Edge on PATH or in the macOS application folders\n' "$prefix" >&2
     fi
   elif ! irsim_browser_runs "$chosen"; then
-    printf '%s: irsim uses %s, which is executable but did not answer --version within 5s\n' "$prefix" "$chosen" >&2
+    printf '%s: irsim uses %s, which is executable but did not answer --version (non-zero exit or over 5s)\n' "$prefix" "$chosen" >&2
   else
     return 0
   fi

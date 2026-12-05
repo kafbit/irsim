@@ -454,6 +454,7 @@ const runtimeChecks = async (root, env) => {
         ),
   )
   const browser = browserOf(env)
+  const badOverride = !browser && !!env.IRSIM_BROWSER
   checks.push(
     browser
       ? check('browser', 'runtime', 'browser', 'ok', basename(browser))
@@ -462,8 +463,12 @@ const runtimeChecks = async (root, env) => {
           'runtime',
           'browser',
           'warn',
-          'no Chrome, Chromium, Brave or Edge, so check and thumbnails fail',
-          'install a Chromium-family browser or set IRSIM_BROWSER',
+          badOverride
+            ? `IRSIM_BROWSER is set to ${env.IRSIM_BROWSER}, which is not an executable file, so check and thumbnails fail`
+            : 'no Chrome, Chromium, Brave or Edge, so check and thumbnails fail',
+          badOverride
+            ? 'point IRSIM_BROWSER at an executable file, or unset it'
+            : 'install a Chromium-family browser or set IRSIM_BROWSER',
         ),
   )
   return checks

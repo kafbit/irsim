@@ -247,6 +247,7 @@ describe('browser', () => {
     })
 
     expect(find(report, 'browser')?.status).toBe('warn')
+    expect(find(report, 'browser')?.detail).toContain(plain)
   })
 
   it('counts a directory named like a browser as no browser', () => {

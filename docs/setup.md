@@ -72,7 +72,7 @@ claude plugin marketplace add kafbit/irsim && claude plugin install irsim@kafbit
 
 ## Browsers
 
-`design_canvas {action: "check"}`, `POST /api/boards/<Board>/check`, the board thumbnails below 25% zoom and `irsim doctor` need a Chromium-family browser. irsim runs the one that is on the machine and never downloads one.
+`design_canvas {action: "check"}`, `POST /api/boards/<Board>/check` and the board thumbnails below 25% zoom need a Chromium-family browser. irsim runs the one that is on the machine and never downloads one.
 
 The app takes the first candidate that is an executable file, in this order:
 
@@ -93,10 +93,12 @@ install: the install finished, this is a warning only
 ```
 
 ```
-install: irsim uses /usr/bin/google-chrome, which is executable but did not answer --version within 5s
+install: irsim uses /usr/bin/google-chrome, which is executable but did not answer --version (non-zero exit or over 5s)
 install: check and thumbnails need a browser that runs, see https://github.com/kafbit/irsim/blob/main/docs/setup.md#browsers
 install: the install finished, this is a warning only
 ```
+
+Set `IRSIM_BROWSER` to an absolute path. A relative path is resolved against the working directory of the process that reads it, which can differ between the install script, `irsim doctor` and the canvas server.
 
 Install Chrome, Chromium, Brave or Edge, or point `IRSIM_BROWSER` at the executable:
 
