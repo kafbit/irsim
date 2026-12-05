@@ -37,6 +37,7 @@ export type MenuItem = {
   shortcut?: string
   danger?: boolean
   disabled?: boolean
+  busy?: boolean
   children?: MenuItem[]
 }
 
@@ -87,8 +88,9 @@ export function menuGroups(input: {
   connected: boolean
   wholeSection: string | null
   sidebar?: boolean
+  sourceLoading?: boolean
 }): MenuItem[][] {
-  const { names, boards, sections, connected, wholeSection, sidebar = false } = input
+  const { names, boards, sections, connected, wholeSection, sidebar = false, sourceLoading = false } = input
   const [only] = names
   const single = names.length === 1 && wholeSection === null && only !== undefined
   const board = single ? boards.find((candidate) => candidate.name === only) : undefined
@@ -154,7 +156,11 @@ export function menuGroups(input: {
   // A picture and a source file are one frame's, so a section or a selection of frames gets the name only.
   const copyChildren: MenuItem[] = [{ id: 'copy-name', label: copyLabel }]
   if (single) {
-    copyChildren.push({ id: 'copy-png', label: 'Copy as PNG' }, { id: 'copy-html', label: 'Copy as HTML' })
+    const html: MenuItem = { id: 'copy-html', label: 'Copy as HTML' }
+    copyChildren.push(
+      { id: 'copy-png', label: 'Copy as PNG' },
+      sourceLoading ? { ...html, disabled: true, busy: true } : html,
+    )
   }
   const foot: MenuItem[] = [
     ...arrange,

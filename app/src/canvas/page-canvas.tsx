@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'r
 import { ApproveBox } from './approvals/approve-box'
 import { useApprovals } from './approvals/use-approvals'
 import { copyImage, copyPlainText } from './clipboard'
+import { fetchBoard, useBoardSource } from './use-board-source'
 import { CommentLayer } from './comments/comment-layer'
 import { Composer } from './comments/composer'
 import { ContextMenu } from './context-menu'
@@ -778,6 +779,10 @@ export function PageCanvas({
     () => new Map(manifest.boards.map((board) => [board.name, board.variantOf])),
     [manifest.boards],
   )
+  const sourceName =
+    menu && !menu.canvas && menu.wholeSection === null && menu.names.length === 1 ? (menu.names[0] ?? null) : null
+  const source = useBoardSource(menu, sourceName, setNotice)
+  const sourceLoading = sourceName !== null && source === null
   const menuItems = useCallback(
     (connected: boolean) =>
       menu?.canvas
@@ -795,9 +800,10 @@ export function PageCanvas({
             connected,
             wholeSection: menu.wholeSection,
             sidebar: menu.sidebar,
+            sourceLoading,
           })
         : [],
-    [menu, boards, variantOf, sections, sidebarShown],
+    [menu, boards, variantOf, sections, sidebarShown, sourceLoading],
   )
   const runMenuItem = (id: MenuItemId, sessionId: string | null) => {
     if (!menu) return
@@ -809,17 +815,9 @@ export function PageCanvas({
     setMenu(null)
     const fail = (failure: unknown) => setNotice(String((failure as Error)?.message ?? failure), 'error')
     const copyText = (text: string, done: string) =>
-      navigator.clipboard
-        .writeText(text)
+      copyPlainText(text)
         .then(() => setNotice(done, 'info'))
         .catch(fail)
-    const fetchBoard = (name: string, kind: 'image' | 'source') =>
-      fetch(`/api/boards/${encodeURIComponent(name)}/${kind}`).then((response) => {
-        if (response.ok) return response
-        return response.text().then((reason) => {
-          throw new Error(reason || `the ${kind} of ${name} failed`)
-        })
-      })
     // A browser that cannot copy an image gets the PNG as a download, so the frame is not lost.
     const copyAsPng = (name: string) =>
       fetchBoard(name, 'image')
@@ -829,11 +827,10 @@ export function PageCanvas({
           setNotice(result === 'copied' ? `Copied ${name} as a PNG` : `Saved ${name}.png`, 'info'),
         )
         .catch(fail)
-    const copyAsHtml = (name: string) =>
-      fetchBoard(name, 'source')
-        .then((response) => response.text())
-        .then((source) => copyText(source, `Copied ${name} as HTML`))
-        .catch(fail)
+    const copyAsHtml = (name: string) => {
+      if (source && 'text' in source) void copyText(source.text, `Copied ${name} as HTML`)
+      else if (source) setNotice(source.reason, 'error')
+    }
     if (id === 'copy-page-name') copyText(manifest.title, 'Copied the page name')
     else if (id === 'copy-page-link') {
       copyText(`${window.location.origin}/p/${encodeURIComponent(manifest.id)}`, 'Copied the page link')
@@ -876,12 +873,7 @@ export function PageCanvas({
         actions.focusBoards(names)
       } else if (first) focusBoard(first)
     } else if (id === 'copy-name') {
-      navigator.clipboard
-        .writeText(names.join('\n'))
-        .then(() =>
-          setNotice(names.length === 1 ? `Copied ${first}` : `Copied ${names.length} frame names`, 'info'),
-        )
-        .catch(fail)
+      copyText(names.join('\n'), names.length === 1 ? `Copied ${first}` : `Copied ${names.length} frame names`)
     } else if (id === 'copy-png' && first) copyAsPng(first)
     else if (id === 'copy-html' && first) copyAsHtml(first)
     else if (id === 'play' && first) playBoard(first, 'canvas')
@@ -1140,6 +1132,7 @@ export function PageCanvas({
           }}
           onFocusBoard={focusBoard}
           onDevice={setBoardDevice}
+          onError={setNotice}
         >
           {selectedBoard && approvals.stateOf(selectedBoard.name) !== undefined &&
           approvals.stateOf(selectedBoard.name) !== 'approved' ? (
