@@ -180,10 +180,10 @@ function MovingFrames() {
           />
         </span>
         <span className="flex min-w-0 flex-col gap-0.5">
-          <span className="text-[13px] leading-5 text-foreground">Snap to other frames</span>
+          <span className="text-[13px] leading-5 text-foreground">Snap to frames and sections</span>
           <span className="text-xs leading-4 text-muted-foreground">
-            A frame you move or resize sticks to the edges and centers of the frames near it, and a
-            line shows the match.
+            A frame or section you move or resize sticks to the edges and centers of the frames and
+            sections near it, and a line shows the match.
           </span>
         </span>
       </label>

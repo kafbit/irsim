@@ -158,7 +158,7 @@ export function CommentForm({
         </section>
       ) : null}
       {error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {onGenerate ? (
           <button
             type="button"
@@ -177,11 +177,24 @@ export function CommentForm({
           </button>
         ) : null}
         <span className="flex-1" />
-        <Button variant="secondary" size="sm" onClick={onCancel}>
-          Cancel (Esc)
+        <Button
+          variant="secondary"
+          size="sm"
+          className="min-w-0"
+          title="Cancel (Esc)"
+          onClick={onCancel}
+        >
+          Cancel
         </Button>
-        <Button size="sm" disabled={!ready} pending={pending} onClick={save}>
-          {generating ? `Generate ${count}` : sending ? 'Send (Ctrl+Enter)' : 'Save (Ctrl+Enter)'}
+        <Button
+          size="sm"
+          className="min-w-0"
+          disabled={!ready}
+          pending={pending}
+          title={generating ? `Generate ${count}` : sending ? 'Send (Ctrl+Enter)' : 'Save (Ctrl+Enter)'}
+          onClick={save}
+        >
+          {generating ? `Generate ${count}` : sending ? 'Send' : 'Save'}
         </Button>
       </div>
       {variants ? null : (

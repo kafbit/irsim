@@ -13,12 +13,9 @@ import {
   Select,
 } from '../ui'
 import type { Device } from '../lib/device-frame'
-import { Check, ChevronDown, ChevronRight, CopyIcon, Play } from '../ui/icons'
-import { ArrangeDialog } from './arrange-dialog'
-import { AgentComposer } from './composer'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, CopyIcon, Play } from '../ui/icons'
 import { SECTION_TONES } from './section-colors'
 import { canNest, sharedSection } from './sections'
-import type { TidyRequest } from './tidy-section'
 import type { CanvasSection, ManifestBoard, PageSummary } from './types'
 import { playHref } from './use-play-links'
 import { VariantsBox } from './variants/variants-box'
@@ -78,7 +75,79 @@ function ColorRow({
   )
 }
 
-/** Several boards selected: the count, their names, the Section menu and Arrange. */
+/**
+ * The right sidebar. Collapsed it is a 44 px rail with one button; open it is a header row with the
+ * toggle, a scrolling body and the composer docked at the bottom, so the composer stays put whatever
+ * the body holds.
+ */
+export function InspectorColumn({
+  collapsed,
+  onToggle,
+  title,
+  subtitle,
+  composer,
+  children,
+}: {
+  collapsed: boolean
+  onToggle: () => void
+  title: string
+  subtitle: string
+  composer: React.ReactNode
+  children: React.ReactNode
+}) {
+  if (collapsed) {
+    return (
+      <aside
+        aria-label="Inspector"
+        className="flex w-11 shrink-0 flex-col items-center border-s border-border bg-card py-3"
+      >
+        <button
+          type="button"
+          aria-label="Show inspector"
+          title="Show inspector"
+          onClick={onToggle}
+          className="inline-flex size-7 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <ChevronLeft aria-hidden="true" className="size-4" />
+        </button>
+      </aside>
+    )
+  }
+  return (
+    <aside aria-label="Inspector" className="flex w-72 shrink-0 flex-col border-s border-border bg-card">
+      <div className="flex items-start justify-between gap-2 px-4 pt-4 pb-3">
+        <header className="flex min-w-0 flex-col gap-1">
+          <h2 className="m-0 truncate text-base font-semibold">{title}</h2>
+          <p dir="auto" className="m-0 text-sm text-muted-foreground">
+            {subtitle}
+          </p>
+        </header>
+        <button
+          type="button"
+          aria-label="Hide inspector"
+          title="Hide inspector"
+          onClick={onToggle}
+          className="inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+        >
+          <ChevronRight aria-hidden="true" className="size-4" />
+        </button>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 pb-4">{children}</div>
+      <div className="shrink-0 border-t border-border p-3">{composer}</div>
+    </aside>
+  )
+}
+
+/** Nothing selected: the composer stays at the bottom, the body is one hint. */
+export function InspectorEmpty() {
+  return (
+    <p className="m-0 text-sm text-muted-foreground">
+      Pick a board on the canvas to see it, or ask the agent about the page.
+    </p>
+  )
+}
+
+/** Several boards selected: the names, the Section menu and the shared section details. */
 export function InspectorMulti({
   names,
   boards,
@@ -87,7 +156,6 @@ export function InspectorMulti({
   onCreateSection,
   onDeleteSection,
   onColor,
-  onArrange,
 }: {
   names: string[]
   boards: { name: string; title: string; section?: string | undefined }[]
@@ -97,26 +165,15 @@ export function InspectorMulti({
   onCreateSection: (names: string[], nested?: boolean) => void
   onDeleteSection: (id: string) => void
   onColor: (id: string, color: SectionColor | null) => void
-  /** Arrange the boards the shared section holds itself. */
-  onArrange?: (id: string, request: TidyRequest) => void
 }) {
-  const [arranging, setArranging] = useState(false)
   const shared = sharedSection(names, boards)
   const common =
     typeof shared === 'string' ? sections.find((section) => section.id === shared) : undefined
   const anySection = names.some(
     (name) => boards.find((board) => board.name === name)?.section !== undefined,
   )
-  const held = common ? boards.filter((board) => board.section === common.id).length : 0
   return (
-    <aside
-      aria-label="Inspector"
-      className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-s border-border bg-card p-4"
-    >
-      <header className="flex flex-col gap-1">
-        <h2 className="m-0 truncate text-base font-semibold">{names.length} boards selected</h2>
-        <p className="m-0 text-sm text-muted-foreground">{names.join(', ')}</p>
-      </header>
+    <div className="flex flex-col gap-4">
       <section aria-label="Section actions" className="flex items-center gap-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -158,26 +215,8 @@ export function InspectorMulti({
             ) : null}
           </DropdownMenuContent>
         </DropdownMenu>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!common || !onArrange || held === 0}
-          onClick={() => setArranging(true)}
-        >
-          Arrange...
-        </Button>
       </section>
-      {common && onArrange ? (
-        <ArrangeDialog
-          open={arranging}
-          onClose={() => setArranging(false)}
-          onArrange={(request) => onArrange(common.id, request)}
-          initialMode={common.layout ? 'wrap' : 'row'}
-          count={held}
-          {...(common.layout ? { gap: common.layout.gap } : {})}
-        />
-      ) : null}
-    </aside>
+    </div>
   )
 }
 
@@ -273,24 +312,27 @@ export function Inspector({
   }
 
   return (
-    <aside
-      aria-label="Inspector"
-      className="flex w-72 shrink-0 flex-col gap-4 overflow-y-auto border-s border-border bg-card p-4"
-    >
-      <header className="flex flex-col gap-1">
-        <h2 className="m-0 truncate text-base font-semibold">{board.name}</h2>
-        <p dir="auto" className="m-0 text-sm text-muted-foreground">
-          {board.title}
-        </p>
-      </header>
+    <div className="flex flex-col gap-4">
       {children}
-      <AgentComposer
-        // The approval box passed above is keyed by the board name, so this key is namespaced.
-        key={`composer:${board.name}`}
-        page={pageId}
-        scope={{ kind: 'board', name: board.name, title: board.title }}
-        narrow
-      />
+      <section aria-label="Frame" className="flex flex-col gap-3">
+        <Row label="Size">
+          <span className="tabular-nums">
+            {board.width} × {board.height}
+          </span>
+        </Row>
+        <Row label="Device">
+          <Select
+            aria-label="Device"
+            value={board.deviceFlag ?? 'auto'}
+            onChange={(value) => onDevice(board.name, value === 'auto' ? null : (value as Device))}
+          >
+            <option value="auto">Auto</option>
+            <option value="phone">Phone</option>
+            <option value="tablet">Tablet</option>
+            <option value="none">None</option>
+          </Select>
+        </Row>
+      </section>
       <section aria-label="Details" className="flex flex-col gap-3">
         <button
           type="button"
@@ -307,25 +349,6 @@ export function Inspector({
         </button>
         {details ? (
           <dl className="m-0 flex flex-col gap-3">
-            <Row label="Size">
-              <span className="tabular-nums">
-                {board.width} × {board.height}
-              </span>
-            </Row>
-            <Row label="Device">
-              <Select
-                aria-label="Device"
-                value={board.deviceFlag ?? 'auto'}
-                onChange={(value) =>
-                  onDevice(board.name, value === 'auto' ? null : (value as Device))
-                }
-              >
-                <option value="auto">Auto</option>
-                <option value="phone">Phone</option>
-                <option value="tablet">Tablet</option>
-                <option value="none">None</option>
-              </Select>
-            </Row>
             <Row label="File">
               <span className="flex items-center gap-1">
                 <code className="min-w-0 flex-1 truncate text-xs">{path}</code>
@@ -359,6 +382,6 @@ export function Inspector({
           Play
         </Link>
       </Button>
-    </aside>
+    </div>
   )
 }

@@ -8,9 +8,11 @@ import { type KeyboardEvent, memo, type PointerEvent, useCallback, useRef, useSt
 import type { Camera } from './camera'
 import { type Handle, moveRect, type Move, resizeRect } from './frame-edit'
 import { boundsOf, type PlacedBoard, type Rect } from './geometry'
+import { readMovePrefs } from './move-prefs'
 import { SECTION_TONES } from './section-colors'
 import { type LiveSection, type LiveSections } from './section-paint'
 import { type PlacedSection, SECTION_LABEL } from './sections'
+import { type Guide, SNAP_DISTANCE, tuneMove, tuneResize } from './snap'
 
 const DRAG_THRESHOLD = 3
 const LABEL_Z_BASE = 50
@@ -72,6 +74,8 @@ type Props = {
   onMoveSection: (id: string, moves: Move[], label: string) => void
   /** A handle was dragged: the new area, never smaller than the section's fit. */
   onResizeSection: (id: string, rect: Rect) => void
+  /** The snap lines of the section being moved or resized, `[]` for none; `[]` again when the gesture ends. */
+  onGuides?: (guides: Guide[]) => void
 }
 
 const HANDLES: { handle: Handle; left: string; top: string; cursor: string }[] = [
@@ -111,6 +115,7 @@ export const SectionLayer = memo(function SectionLayer({
   onSelectSection,
   onMoveSection,
   onResizeSection,
+  onGuides,
 }: Props) {
   const [liveRect, setLiveRectState] = useState<LiveSection>(null)
   const setLiveRect = (value: LiveSection) => {
@@ -118,6 +123,26 @@ export const SectionLayer = memo(function SectionLayer({
     live.set(value)
   }
   const maxDepth = sections.reduce((deepest, { depth }) => Math.max(deepest, depth), 0)
+
+  /**
+   * What a section being dragged snaps to: every frame it does not carry, and every section outside
+   * its own subtree, so a sub-section is not held against its parent.
+   */
+  const snapTargets = (id: string, carried: string[]): Rect[] => {
+    const parentOf = new Map(sections.map((entry) => [entry.section.id, entry.section.parent]))
+    const shares = (candidate: string) => {
+      let current: string | undefined = candidate
+      while (current !== undefined) {
+        if (current === id) return true
+        current = parentOf.get(current)
+      }
+      return false
+    }
+    return [
+      ...boards.filter((board) => !carried.includes(board.name)).map(rectOf),
+      ...sections.filter((entry) => !shares(entry.section.id)).map((entry) => rectOf(entry.bounds)),
+    ]
+  }
 
   const press = (event: PointerEvent<HTMLElement>, placed: PlacedSection) => {
     if (event.button !== 0 || !movable) return
@@ -129,6 +154,9 @@ export const SectionLayer = memo(function SectionLayer({
       .filter((board) => placed.members.includes(board.name))
       .map((board) => ({ name: board.name, start: rectOf(board) }))
     const additive = event.shiftKey
+    const prefs = readMovePrefs()
+    const tuning = { step: prefs.step, snap: prefs.snap, threshold: SNAP_DISTANCE / k }
+    const others = snapTargets(placed.section.id, placed.members)
     let dragging = false
     let current: Move[] = items.map(({ name, start }) => ({ name, rect: start, before: start }))
     let frame = 0
@@ -143,6 +171,7 @@ export const SectionLayer = memo(function SectionLayer({
       element.removeEventListener('lostpointercapture', cancel)
       window.removeEventListener('keydown', key, true)
       if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId)
+      onGuides?.([])
       if (!dragging) {
         if (commit) {
           onSelect(placed.members, additive)
@@ -165,15 +194,28 @@ export const SectionLayer = memo(function SectionLayer({
         onSelect(placed.members, false)
         onSelectSection?.(placed.section.id)
       }
-      current = items.map(({ name, start }) => ({
+      const raw = items.map(({ name, start }) => ({
         name,
         rect: moveRect(start, dx / k, dy / k),
         before: start,
+      }))
+      const free = next.ctrlKey || next.metaKey
+      let guides: Guide[] = []
+      let shift = { dx: 0, dy: 0 }
+      if (!(free || (!prefs.snap && prefs.step === 0))) {
+        const tuned = tuneMove(raw.map(({ rect }) => rect), others, tuning)
+        shift = { dx: tuned.dx, dy: tuned.dy }
+        guides = tuned.guides
+      }
+      current = raw.map((item) => ({
+        ...item,
+        rect: { ...item.rect, x: item.rect.x + shift.dx, y: item.rect.y + shift.dy },
       }))
       if (!frame) {
         frame = requestAnimationFrame(() => {
           frame = 0
           onPreview(Object.fromEntries(current.map(({ name, rect }) => [name, rect])))
+          onGuides?.(guides)
         })
       }
     }
@@ -199,6 +241,9 @@ export const SectionLayer = memo(function SectionLayer({
     const { pointerId, clientX, clientY } = event
     const k = camera.view.k || 1
     const start = rectOf(placed.bounds)
+    const prefs = readMovePrefs()
+    const tuning = { step: prefs.step, snap: prefs.snap, threshold: SNAP_DISTANCE / k }
+    const others = snapTargets(placed.section.id, placed.members)
     let rect = start
     camera.focusViewport()
     element.setPointerCapture(pointerId)
@@ -209,6 +254,7 @@ export const SectionLayer = memo(function SectionLayer({
       window.removeEventListener('keydown', key, true)
       if (element.hasPointerCapture(pointerId)) element.releasePointerCapture(pointerId)
       setLiveRect(null)
+      onGuides?.([])
       if (commit && !same(rect, start)) onResizeSection(placed.section.id, rect)
     }
     const move = (next: globalThis.PointerEvent) => {
@@ -222,8 +268,17 @@ export const SectionLayer = memo(function SectionLayer({
       )
       // The area always holds the boards and sub-sections, so a resize cannot cut one out. A wrap
       // section is the exception: its boards reflow to the new width when the resize is saved.
-      rect = placed.section.layout ? dragged : rectOf(boundsOf([dragged, placed.fit]) ?? dragged)
+      const held = placed.section.layout ? dragged : rectOf(boundsOf([dragged, placed.fit]) ?? dragged)
+      const free = next.ctrlKey || next.metaKey
+      const tuned =
+        free || (!prefs.snap && prefs.step === 0)
+          ? { rect: held, guides: [] }
+          : tuneResize(held, handle, others, tuning)
+      rect = placed.section.layout
+        ? tuned.rect
+        : rectOf(boundsOf([tuned.rect, placed.fit]) ?? tuned.rect)
       setLiveRect({ id: placed.section.id, rect })
+      onGuides?.(tuned.guides)
     }
     const up = () => end(true)
     const cancel = () => end(false)

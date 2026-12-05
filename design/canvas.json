@@ -1402,6 +1402,87 @@
           "width": 1440,
           "height": 900,
           "section": "full-screen-views-compare-view"
+        },
+        {
+          "name": "CanvasSidebarChanged",
+          "title": "Canvas sidebar: changed boards",
+          "x": 4528,
+          "y": 13536,
+          "width": 288,
+          "height": 820,
+          "section": "sidebar-and-pages-sidebar"
+        },
+        {
+          "name": "CanvasSidebarChangedNone",
+          "title": "Canvas sidebar: no changed boards",
+          "x": 4896,
+          "y": 13536,
+          "width": 288,
+          "height": 820,
+          "section": "sidebar-and-pages-sidebar"
+        },
+        {
+          "name": "CanvasAppSnappingSection",
+          "title": "Canvas app: section snapping to a frame and a section",
+          "x": 1648,
+          "y": 4560,
+          "width": 1440,
+          "height": 948,
+          "section": "app-screens-interaction"
+        },
+        {
+          "name": "CanvasInspectorNone",
+          "title": "Canvas inspector: nothing selected",
+          "x": 5032,
+          "y": 16804,
+          "width": 288,
+          "height": 820,
+          "section": "inspector-selection"
+        },
+        {
+          "name": "CanvasAppInspectorEmpty",
+          "title": "Canvas app: nothing selected, the agent composer stays",
+          "x": 3144,
+          "y": 1140,
+          "width": 1440,
+          "height": 948,
+          "section": "app-screens"
+        },
+        {
+          "name": "CanvasAppInspectorCollapsed",
+          "title": "Canvas app: inspector collapsed",
+          "x": 4664,
+          "y": 1140,
+          "width": 1440,
+          "height": 948,
+          "section": "app-screens"
+        },
+        {
+          "name": "CanvasSidebarHoverFrame",
+          "title": "Canvas sidebar: focus button on a hovered frame",
+          "x": 5424,
+          "y": 13536,
+          "width": 288,
+          "height": 820,
+          "section": "sidebar-and-pages-sidebar"
+        },
+        {
+          "name": "CanvasSidebarHoverSection",
+          "title": "Canvas sidebar: focus button on a hovered section",
+          "x": 5792,
+          "y": 13536,
+          "width": 288,
+          "height": 820,
+          "section": "sidebar-and-pages-sidebar"
+        },
+        {
+          "name": "CanvasCommentFormNarrow",
+          "title": "Comment form: narrow, the footer wraps",
+          "x": 1920,
+          "y": 19464,
+          "width": 260,
+          "height": 420,
+          "section": "comments-comment-form"
         }
       ]
     },
