@@ -10,8 +10,8 @@
 <helmet>
 <style>
 body{margin:0}
-.cv-root{--pick:#14161a;--background:#ffffff;--foreground:#14161a;--card:#ffffff;--popover:#ffffff;--popover-foreground:#14161a;--secondary:#f4f4f2;--muted:#efefeb;--muted-foreground:#5a606b;--accent:#f4f4f2;--border:#e4e4e0;--border-strong:#d6d7d2;--primary:#14161a;--primary-foreground:#ffffff;--destructive:#9a2a1a;--destructive-tint:#fbe9e6;--rented:#f1ecfa;--rented-foreground:#4f2d8a;--success:#e3f1e8;--success-foreground:#1b6b3a;--warning:#fdf0e2;--warning-foreground:#8a4a0b;--info:#e8f0fb;--info-foreground:#1e4e8c;--highlight:#f2a33a;--shell:#efefed;--surface:#fafaf8;--input:#8a8f98;--ring:#14161a}
-.cv-root.dark{--pick:#14161a;--background:#111214;--foreground:#ecece8;--card:#1a1b1e;--popover:#1a1b1e;--popover-foreground:#ecece8;--secondary:#26272b;--muted:#26272b;--muted-foreground:#a3a7ae;--accent:#26272b;--border:#2d2e33;--border-strong:#3b3c42;--primary:#ecece8;--primary-foreground:#14161a;--destructive:#ff8f80;--destructive-tint:#3b1814;--rented:#281f3b;--rented-foreground:#bda7ec;--success:#15301f;--success-foreground:#86d6a6;--warning:#3b2a14;--warning-foreground:#f3b66f;--info:#14263e;--info-foreground:#93bcf0;--highlight:#f2a33a;--shell:#0b0c0d;--surface:#121315;--input:#666b74;--ring:#ecece8}
+.cv-root{--pick:#14161a;--background:#ffffff;--foreground:#14161a;--card:#ffffff;--popover:#ffffff;--popover-foreground:#14161a;--secondary:#f4f4f2;--muted:#efefeb;--muted-foreground:#5a606b;--accent:#f4f4f2;--border:#e4e4e0;--border-strong:#d6d7d2;--primary:#14161a;--primary-foreground:#ffffff;--destructive:#9a2a1a;--destructive-solid:#d92d20;--destructive-tint:#fbe9e6;--rented:#f1ecfa;--rented-foreground:#4f2d8a;--success:#e3f1e8;--success-foreground:#1b6b3a;--warning:#fdf0e2;--warning-foreground:#8a4a0b;--info:#e8f0fb;--info-foreground:#1e4e8c;--highlight:#f2a33a;--shell:#efefed;--surface:#fafaf8;--input:#8a8f98;--ring:#14161a}
+.cv-root.dark{--pick:#14161a;--background:#111214;--foreground:#ecece8;--card:#1a1b1e;--popover:#1a1b1e;--popover-foreground:#ecece8;--secondary:#26272b;--muted:#26272b;--muted-foreground:#a3a7ae;--accent:#26272b;--border:#2d2e33;--border-strong:#3b3c42;--primary:#ecece8;--primary-foreground:#14161a;--destructive:#ff8f80;--destructive-solid:#ff8f80;--destructive-tint:#3b1814;--rented:#281f3b;--rented-foreground:#bda7ec;--success:#15301f;--success-foreground:#86d6a6;--warning:#3b2a14;--warning-foreground:#f3b66f;--info:#14263e;--info-foreground:#93bcf0;--highlight:#f2a33a;--shell:#0b0c0d;--surface:#121315;--input:#666b74;--ring:#ecece8}
 </style>
 </helmet>
 <div dir="ltr" lang="en" class="cv-root {{themeClass}}" style="box-sizing: border-box; display: flex; width: 100%; height: 800px; background: var(--card); font-family: system-ui, sans-serif; color: var(--foreground); font-size: 14px;">
@@ -54,7 +54,7 @@ body{margin:0}
 </sc-if>
 <sc-if value="{{collapsedOn}}" hint-placeholder-val="{{false}}">
 
-<div role="button" tabindex="0" aria-label="Switch workspace" title="Acme Design" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; cursor: pointer;">AD</div>
+<div role="button" tabindex="0" aria-label="Switch workspace" title="Acme Design" style="display: inline-flex; align-items: center; justify-content: center; align-self: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; cursor: pointer;">AD</div>
 <div style="height: 1px; width: 32px; margin: 8px 0; background: var(--border);"></div>
 <nav aria-label="Main" style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
 <sc-for list="{{navItems}}" as="item">
@@ -114,7 +114,7 @@ class Component extends DCLogic {
     const meter = {
       low: { label: '42.3 MB of 100 MB', pct: 42, hint: '', color: 'var(--muted-foreground)', fill: 'var(--foreground)' },
       near: { label: '91.8 MB of 100 MB', pct: 92, hint: 'Almost full', color: 'var(--warning-foreground)', fill: 'var(--warning-foreground)' },
-      full: { label: '100 MB of 100 MB', pct: 100, hint: 'Storage full', color: 'var(--destructive)', fill: 'var(--destructive)' },
+      full: { label: '100 MB of 100 MB', pct: 100, hint: 'Storage full', color: 'var(--destructive-solid)', fill: 'var(--destructive-solid)' },
     }[storage] || {}
     return {
       themeClass: theme === 'dark' ? 'dark' : '',
