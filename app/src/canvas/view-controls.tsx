@@ -9,8 +9,8 @@ import {
   DropdownMenuTrigger,
   IconButton,
 } from '../ui'
-import { ChevronDown, MapIcon } from '../ui/icons'
-import type { ReactNode } from 'react'
+import { ChevronDown, LoaderCircle, MapIcon } from '../ui/icons'
+import { type ReactNode, useState } from 'react'
 import type { Camera } from './camera'
 import type { Layout, Rect } from './geometry'
 import { Minimap } from './minimap'
@@ -39,7 +39,7 @@ function Item({
   )
 }
 
-/** Bottom end corner: the minimap above, then the minimap toggle and the zoom menu. */
+/** Bottom end corner: the minimap above, the count of thumbnails rendering, then the minimap toggle and the zoom menu. */
 export function ViewControls({
   camera,
   layout,
@@ -50,6 +50,7 @@ export function ViewControls({
   onFitSelection,
   minimap,
   onToggleMinimap,
+  queued,
 }: {
   camera: Camera
   layout: Layout
@@ -60,14 +61,29 @@ export function ViewControls({
   onFitSelection: () => void
   minimap: boolean
   onToggleMinimap: () => void
+  queued: number
 }) {
   const { theme, toggle: toggleTheme } = useTheme()
+  // A screen reader hears the start and the end of the rendering, not each change of the count.
+  const [rendered, setRendered] = useState(false)
+  if (queued > 0 && !rendered) setRendered(true)
   return (
     <div
       className="absolute end-4 bottom-4 flex flex-col items-end gap-2"
       onPointerDown={(event) => event.stopPropagation()}
     >
       {minimap ? <Minimap camera={camera} layout={layout} sections={sections} selected={selected} /> : null}
+      <span role="status" className="sr-only">
+        {queued > 0 ? 'Rendering thumbnails' : rendered ? 'Thumbnails rendered' : ''}
+      </span>
+      {queued > 0 ? (
+        <div
+          className="flex h-8 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs whitespace-nowrap text-muted-foreground tabular-nums shadow-[0_14px_36px_rgba(20,22,26,0.14)]"
+        >
+          <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
+          Rendering {queued} {queued === 1 ? 'thumbnail' : 'thumbnails'}
+        </div>
+      ) : null}
       <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1 shadow-[0_14px_36px_rgba(20,22,26,0.14)]">
         <IconButton
           label={minimap ? 'Hide minimap' : 'Show minimap'}

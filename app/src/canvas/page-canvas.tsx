@@ -7,7 +7,7 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ApproveBox } from './approvals/approve-box'
 import { useApprovals } from './approvals/use-approvals'
-import { copyImage } from './clipboard'
+import { copyImage, copyPlainText } from './clipboard'
 import { CommentLayer } from './comments/comment-layer'
 import { Composer } from './comments/composer'
 import { ContextMenu } from './context-menu'
@@ -76,6 +76,8 @@ import {
 import { type CommandHandlers, useShortcuts } from './use-shortcuts'
 import { useCulling } from './use-culling'
 import { useViewport } from './use-viewport'
+import { thumbPrompt } from './thumb-model'
+import { useThumbs } from './use-thumbs'
 import { ViewControls } from './view-controls'
 import { readMinimap, writeMinimap, readSidebar, writeSidebar} from './view-storage'
 
@@ -238,16 +240,30 @@ export function PageCanvas({
     void refetchApprovals()
     onCanvasChange?.()
   }, [reloadAllBoards, refreshFlags, refetchApprovals, onCanvasChange])
-  const [thumbs, setThumbs] = useState<Record<string, { rev: number; ok: boolean }>>({})
-  const onThumb = useCallback((name: string, ok: boolean) => {
-    setThumbs((prev) => ({ ...prev, [name]: { rev: (prev[name]?.rev ?? 0) + 1, ok } }))
-  }, [])
+  const thumbs = useThumbs()
+  const copyThumbError = useCallback(
+    (name: string, reason: string) => {
+      const prompt = thumbPrompt({
+        board: name,
+        reason,
+        origin: window.location.origin,
+        page: manifest.id,
+      })
+      copyPlainText(prompt)
+        .then(() => setNotice(`Copied the prompt for ${name}`, 'info'))
+        .catch((failure: unknown) =>
+          setNotice(String((failure as Error)?.message ?? failure), 'error'),
+        )
+    },
+    [manifest.id, setNotice],
+  )
   useEvents({
     onBoard: onBoardChange,
     onShared: onSharedChange,
     onComments: comments.refetch,
     onApprovals: refetchApprovals,
-    onThumb,
+    onThumb: thumbs.onThumb,
+    onOpen: thumbs.onOpen,
     ...(onCanvasChange ? { onCanvas: onCanvasChange } : {}),
   })
   useCommentMode(commenting, camera, setPick)
@@ -1013,7 +1029,10 @@ export function PageCanvas({
                 selected={selectedSet.has(board.name)}
                 reload={reloads.counters[board.name] ?? 0}
                 approval={approvals.stateOf(board.name)}
-                thumb={thumbs[board.name]}
+                thumbRev={thumbs.revs[board.name] ?? 0}
+                thumbOpens={thumbs.opens}
+                onThumbQueued={thumbs.onQueued}
+                onCopyThumbError={copyThumbError}
                 onSelect={clickFrame}
                 onComment={commentOnBoard}
                 onPlay={playBoard}
@@ -1081,6 +1100,7 @@ export function PageCanvas({
           onFitSelection={commands['fit-selection'] ?? (() => {})}
           minimap={minimap}
           onToggleMinimap={toggleMinimap}
+          queued={thumbs.queued}
         />
       </div>
       {panelOpen ? (
