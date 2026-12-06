@@ -1,5 +1,16 @@
 import { execFile, spawn, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
@@ -740,6 +751,399 @@ describe('bridge', () => {
       } finally {
         releasePost()
         child.kill('SIGKILL')
+      }
+    })
+  })
+
+  describe('server keepalive recovery', () => {
+    let dir = ''
+    let installDir = ''
+    let project = ''
+    let installCli = ''
+    const spawnedPids: number[] = []
+
+    const makeInstall = (serverCode: string) => {
+      mkdirSync(join(installDir, 'bin'), { recursive: true })
+      cpSync(join(ROOT, 'bin', 'irsim'), join(installDir, 'bin', 'irsim'))
+      chmodSync(join(installDir, 'bin', 'irsim'), 0o755)
+      cpSync(join(ROOT, 'bin', 'package.json'), join(installDir, 'bin', 'package.json'))
+      cpSync(join(ROOT, 'bin', 'lib'), join(installDir, 'bin', 'lib'), { recursive: true })
+      writeFileSync(join(installDir, 'VERSION'), '1.0.0\n')
+      mkdirSync(join(installDir, 'server'), { recursive: true })
+      writeFileSync(join(installDir, 'server', 'server.js'), serverCode)
+      installCli = join(installDir, 'bin', 'irsim')
+    }
+
+    const startExternalServer = async () => {
+      const ext = createServer((req, res) => {
+        const chunks: Buffer[] = []
+        req.on('data', (c: Buffer) => chunks.push(c))
+        req.on('end', () => {
+          const json = (v: unknown) => {
+            res.writeHead(200, { 'content-type': 'application/json' })
+            res.end(JSON.stringify(v))
+          }
+          if (req.url === '/api/health') return json({ ok: true, root: project })
+          if (req.url === '/api/sessions' && req.method === 'POST') return json({ id: 'ok' })
+          if (req.url?.startsWith('/api/sessions/') && req.method === 'DELETE') return json({ ok: true })
+          if (req.url === '/api/lint') return json({ ok: true, problems: [] })
+          res.writeHead(404)
+          res.end()
+        })
+      })
+      await new Promise<void>((done) => ext.listen(0, '127.0.0.1', done))
+      const extPort = (ext.address() as AddressInfo).port
+      return {
+        port: extPort,
+        close: () => new Promise<void>((done) => ext.close(() => done())),
+      }
+    }
+
+    const mockServerCode = (logFile: string, pidFile: string) => `
+import { appendFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n')
+const server = createServer((req, res) => {
+  const chunks = []
+  req.on('data', (c) => chunks.push(c))
+  req.on('end', () => {
+    const raw = Buffer.concat(chunks).toString('utf8')
+    const body = raw ? JSON.parse(raw) : null
+    appendFileSync(${JSON.stringify(logFile)}, JSON.stringify({ method: req.method, path: req.url, body }) + '\\n')
+    const json = (v) => {
+      res.writeHead(200, { 'content-type': 'application/json' })
+      res.end(JSON.stringify(v))
+    }
+    if (req.url === '/api/health') return json({ ok: true, root: process.env.IRSIM_ROOT })
+    if (req.url === '/api/sessions' && req.method === 'POST') return json({ id: body?.id ?? 'ok' })
+    if (req.url?.startsWith('/api/sessions/') && req.method === 'DELETE') return json({ ok: true })
+    if (req.url === '/api/lint') return json({ ok: true, problems: [] })
+    res.writeHead(404)
+    res.end()
+  })
+})
+server.listen(Number(process.env.PORT), '127.0.0.1')
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)))
+`
+
+    const startMcp = (extraEnv: Record<string, string>) => {
+      const child = spawn(process.execPath, [installCli, 'bridge', 'mcp', '--agent', 'antigravity'], {
+        cwd: project,
+        env: {
+          ...process.env,
+          IRSIM_CACHE_DIR: join(dir, 'cache'),
+          IRSIM_ANTIGRAVITY_PID: `keepalive-${process.pid}`,
+          DISPLAY: '',
+          WAYLAND_DISPLAY: '',
+          ...extraEnv,
+        },
+      })
+      let buffer = ''
+      const replies: Array<{ id?: number; result?: { content?: Array<{ text?: string }>; isError?: boolean } }> = []
+      child.stdout.setEncoding('utf8')
+      child.stdout.on('data', (chunk) => {
+        buffer += chunk
+        let newline = buffer.indexOf('\n')
+        while (newline !== -1) {
+          const line = buffer.slice(0, newline).trim()
+          buffer = buffer.slice(newline + 1)
+          newline = buffer.indexOf('\n')
+          if (line) replies.push(JSON.parse(line))
+        }
+      })
+      const call = async (id: number, argumentsObj: Record<string, unknown>) => {
+        child.stdin.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'design_canvas', arguments: argumentsObj } })}\n`,
+        )
+        const deadline = Date.now() + 10_000
+        while (Date.now() < deadline) {
+          const found = replies.find((one) => one.id === id)
+          if (found) return found
+          await new Promise((done) => setTimeout(done, 20))
+        }
+        throw new Error(`timed out waiting for MCP reply ${id}`)
+      }
+      const close = () =>
+        new Promise<void>((done) => {
+          child.once('close', () => done())
+          child.stdin.end()
+        })
+      return { child, call, close }
+    }
+
+    const collectPids = (pidFile: string) => {
+      if (!existsSync(pidFile)) return
+      for (const line of readFileSync(pidFile, 'utf8').trim().split('\n').filter(Boolean)) {
+        const pid = Number(line)
+        if (Number.isInteger(pid) && pid > 0) spawnedPids.push(pid)
+      }
+    }
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'irsim-keepalive-'))
+      installDir = join(dir, 'install')
+      project = join(dir, 'project')
+      mkdirSync(join(project, 'design'), { recursive: true })
+      writeFileSync(join(project, '.irsim.json'), '{"designDir":"design"}\n')
+      writeFileSync(join(project, 'design', 'canvas.json'), '{}')
+      spawnedPids.length = 0
+    })
+
+    afterEach(() => {
+      for (const pid of spawnedPids) {
+        try {
+          process.kill(pid, 'SIGTERM')
+        } catch {}
+      }
+      rmSync(dir, { recursive: true, force: true })
+    })
+
+    it('respawns the server and re-registers the session on heartbeat when an external server dies after open', async () => {
+      const logFile = join(dir, 'server.log')
+      const pidFile = join(dir, 'server.pids')
+      makeInstall(mockServerCode(logFile, pidFile))
+      const ext = await startExternalServer()
+      const mcpProc = startMcp({
+        IRSIM_PORT: String(ext.port),
+        IRSIM_HEARTBEAT_MS: '50',
+        ANTIGRAVITY_CONVERSATION_ID: 'conv-recover-1',
+      })
+      try {
+        const openRes = await mcpProc.call(1, { action: 'open' })
+        expect(openRes.result?.isError).toBeUndefined()
+        expect(existsSync(pidFile)).toBe(false)
+
+        await ext.close()
+
+        const deadline = Date.now() + 8_000
+        let reregistered = false
+        while (Date.now() < deadline) {
+          if (existsSync(logFile)) {
+            const entries = readFileSync(logFile, 'utf8')
+              .trim()
+              .split('\n')
+              .filter(Boolean)
+              .map((line) => JSON.parse(line) as Received)
+            if (
+              entries.some(
+                (one) =>
+                  one.method === 'POST' &&
+                  one.path === '/api/sessions' &&
+                  (one.body as { id?: string } | null)?.id === 'conv-recover-1',
+              )
+            ) {
+              reregistered = true
+              break
+            }
+          }
+          await new Promise((done) => setTimeout(done, 50))
+        }
+        expect(reregistered).toBe(true)
+        await mcpProc.close()
+      } finally {
+        mcpProc.child.kill('SIGKILL')
+        await ext.close().catch(() => {})
+        collectPids(pidFile)
+      }
+    })
+
+    it('does not respawn the server after an explicit stop', async () => {
+      const logFile = join(dir, 'server.log')
+      const pidFile = join(dir, 'server.pids')
+      makeInstall(mockServerCode(logFile, pidFile))
+      const ext = await startExternalServer()
+      const mcpProc = startMcp({
+        IRSIM_PORT: String(ext.port),
+        IRSIM_HEARTBEAT_MS: '40',
+        ANTIGRAVITY_CONVERSATION_ID: 'conv-stop-1',
+      })
+      try {
+        await mcpProc.call(1, { action: 'open' })
+        await mcpProc.call(2, { action: 'stop' })
+        await ext.close()
+        await new Promise((done) => setTimeout(done, 250))
+        expect(existsSync(pidFile)).toBe(false)
+        await mcpProc.close()
+      } finally {
+        mcpProc.child.kill('SIGKILL')
+        await ext.close().catch(() => {})
+        collectPids(pidFile)
+      }
+    })
+
+    it('does not respawn the server if open was never called', async () => {
+      const logFile = join(dir, 'server.log')
+      const pidFile = join(dir, 'server.pids')
+      makeInstall(mockServerCode(logFile, pidFile))
+      const ext = await startExternalServer()
+      const mcpProc = startMcp({
+        IRSIM_PORT: String(ext.port),
+        IRSIM_HEARTBEAT_MS: '40',
+        ANTIGRAVITY_CONVERSATION_ID: 'conv-noopen-1',
+      })
+      try {
+        await ext.close()
+        await new Promise((done) => setTimeout(done, 250))
+        expect(existsSync(pidFile)).toBe(false)
+        await mcpProc.close()
+      } finally {
+        mcpProc.child.kill('SIGKILL')
+        await ext.close().catch(() => {})
+        collectPids(pidFile)
+      }
+    })
+
+    it('backs off and stops retrying after 5 consecutive failed respawns', async () => {
+      const attemptsFile = join(dir, 'attempts.log')
+      makeInstall(`
+import { appendFileSync } from 'node:fs'
+appendFileSync(${JSON.stringify(attemptsFile)}, '1\\n')
+process.exit(1)
+`)
+      const ext = await startExternalServer()
+      const mcpProc = startMcp({
+        IRSIM_PORT: String(ext.port),
+        IRSIM_HEARTBEAT_MS: '25',
+        ANTIGRAVITY_CONVERSATION_ID: 'conv-limit-1',
+      })
+      try {
+        await mcpProc.call(1, { action: 'open' })
+        await ext.close()
+        const deadline = Date.now() + 8_000
+        let count = 0
+        while (Date.now() < deadline) {
+          if (existsSync(attemptsFile)) {
+            count = readFileSync(attemptsFile, 'utf8').trim().split('\n').filter(Boolean).length
+            if (count >= 5) break
+          }
+          await new Promise((done) => setTimeout(done, 40))
+        }
+        expect(count).toBe(5)
+        await new Promise((done) => setTimeout(done, 650))
+        const after = readFileSync(attemptsFile, 'utf8').trim().split('\n').filter(Boolean).length
+        expect(after).toBe(5)
+        await mcpProc.close()
+      } finally {
+        mcpProc.child.kill('SIGKILL')
+        await ext.close().catch(() => {})
+      }
+    })
+
+    it('recovers seamlessly on other design_canvas actions when the server died between heartbeats', async () => {
+      const logFile = join(dir, 'server.log')
+      const pidFile = join(dir, 'server.pids')
+      makeInstall(mockServerCode(logFile, pidFile))
+      const ext = await startExternalServer()
+      const mcpProc = startMcp({
+        IRSIM_PORT: String(ext.port),
+        IRSIM_HEARTBEAT_MS: '60000',
+        ANTIGRAVITY_CONVERSATION_ID: 'conv-action-1',
+      })
+      try {
+        await mcpProc.call(1, { action: 'open' })
+        await ext.close()
+        const lintRes = await mcpProc.call(2, { action: 'lint' })
+        expect(lintRes.result?.isError).toBeUndefined()
+        expect(lintRes.result?.content?.[0]?.text).toBe('The design folder passes the lint.')
+        expect(existsSync(pidFile)).toBe(true)
+        await mcpProc.close()
+      } finally {
+        mcpProc.child.kill('SIGKILL')
+        await ext.close().catch(() => {})
+        collectPids(pidFile)
+      }
+    })
+
+    it('does not attach to another project occupying the recorded port when IRSIM_PORT is unset', async () => {
+      const logFile = join(dir, 'server.log')
+      const pidFile = join(dir, 'server.pids')
+      makeInstall(mockServerCode(logFile, pidFile))
+      const otherProject = join(dir, 'other-project')
+      mkdirSync(join(otherProject, 'design'), { recursive: true })
+      const otherRequests: string[] = []
+      const otherServer = createServer((req, res) => {
+        otherRequests.push(`${req.method} ${req.url}`)
+        res.writeHead(200, { 'content-type': 'application/json' })
+        if (req.url === '/api/health') return res.end(JSON.stringify({ ok: true, root: otherProject }))
+        if (req.url === '/api/lint') {
+          return res.end(
+            JSON.stringify({
+              ok: false,
+              problems: [{ severity: 'error', file: 'other.html', path: '', rule: 'other', message: 'wrong project' }],
+            }),
+          )
+        }
+        res.end(JSON.stringify({ ok: true }))
+      })
+      await new Promise<void>((done) => otherServer.listen(0, '127.0.0.1', done))
+      const otherPort = (otherServer.address() as AddressInfo).port
+      mkdirSync(join(project, '.irsim'), { recursive: true })
+      writeFileSync(join(project, '.irsim', 'port'), `${otherPort}\n`)
+      const mcpProc = startMcp({
+        IRSIM_PORT: '',
+        DESIGN_PORT: '',
+        IRSIM_HEARTBEAT_MS: '60000',
+        ANTIGRAVITY_CONVERSATION_ID: 'conv-other-root-1',
+      })
+      try {
+        const openRes = await mcpProc.call(1, { action: 'open' })
+        expect(openRes.result?.isError).toBeUndefined()
+        const lintRes = await mcpProc.call(2, { action: 'lint' })
+        expect(lintRes.result?.isError).toBeUndefined()
+        expect(lintRes.result?.content?.[0]?.text).toBe('The design folder passes the lint.')
+        expect(existsSync(pidFile)).toBe(true)
+        expect(otherRequests.filter((one) => one !== 'GET /api/health')).toEqual([])
+        await mcpProc.close()
+      } finally {
+        mcpProc.child.kill('SIGKILL')
+        await new Promise<void>((done) => otherServer.close(() => done()))
+        collectPids(pidFile)
+      }
+    })
+
+    it('deduplicates concurrent recovery spawns between heartbeat and tool calls', async () => {
+      const pidFile = join(dir, 'server.pids')
+      makeInstall(`
+import { appendFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n')
+setTimeout(() => {
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    if (req.url === '/api/health') return res.end(JSON.stringify({ ok: true, root: process.env.IRSIM_ROOT }))
+    if (req.url === '/api/lint') return res.end(JSON.stringify({ ok: true, problems: [] }))
+    res.end(JSON.stringify({ ok: true }))
+  })
+  server.on('error', () => process.exit(1))
+  server.listen(Number(process.env.PORT), '127.0.0.1')
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)))
+}, 300)
+`)
+      const ext = await startExternalServer()
+      const mcpProc = startMcp({
+        IRSIM_PORT: String(ext.port),
+        IRSIM_HEARTBEAT_MS: '50',
+        ANTIGRAVITY_CONVERSATION_ID: 'conv-dedupe-1',
+      })
+      try {
+        await mcpProc.call(1, { action: 'open' })
+        await ext.close()
+        const deadline = Date.now() + 3_000
+        while (!existsSync(pidFile) && Date.now() < deadline) {
+          await new Promise((done) => setTimeout(done, 15))
+        }
+        expect(existsSync(pidFile)).toBe(true)
+        const lintRes = await mcpProc.call(2, { action: 'lint' })
+        expect(lintRes.result?.isError).toBeUndefined()
+        expect(lintRes.result?.content?.[0]?.text).toBe('The design folder passes the lint.')
+        await new Promise((done) => setTimeout(done, 150))
+        const pids = readFileSync(pidFile, 'utf8').trim().split('\n').filter(Boolean)
+        expect(pids).toHaveLength(1)
+        await mcpProc.close()
+      } finally {
+        mcpProc.child.kill('SIGKILL')
+        await ext.close().catch(() => {})
+        collectPids(pidFile)
       }
     })
   })
