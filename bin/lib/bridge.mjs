@@ -200,51 +200,80 @@ const health = async (port) => {
   }
 }
 
+const forcedPort = (env = process.env) => validPort(env.IRSIM_PORT || env.DESIGN_PORT)
+
+const isPortAlive = async (root, port, forced = forcedPort()) => {
+  if (port === null) return false
+  if (forced !== null) return health(port)
+  const probed = await probePort(port)
+  return probed.state === 'canvas' && real(probed.root) === real(root)
+}
+
 const launcher = () => join(dirname(dirname(new URL(import.meta.url).pathname)), 'irsim')
 
+const startingServers = new Map()
+
 const ensureServer = async (root, { shouldStop } = {}) => {
+  const forced = forcedPort()
   const port = await canvasPort(root)
-  if (await health(port)) return port
-  let failed = false
-  let wake = () => {}
-  const markFailed = () => {
-    failed = true
-    wake()
-  }
-  try {
-    const child = spawn(process.execPath, [launcher(), 'serve'], {
-      cwd: root,
-      detached: true,
-      stdio: 'ignore',
-      env: { ...process.env, IRSIM_DETACHED: '1' },
-    })
-    child.on('error', markFailed)
-    child.on('exit', (code) => {
-      if (code !== 0) markFailed()
-    })
-    child.unref()
-  } catch {
-    failed = true
-  }
-  for (let waited = 0; waited < START_TIMEOUT_MS; waited += START_STEP_MS) {
-    if (shouldStop?.()) return null
-    if (!failed) {
-      await new Promise((done) => {
-        const timer = setTimeout(() => {
-          wake = () => {}
-          done()
-        }, START_STEP_MS)
-        wake = () => {
-          clearTimeout(timer)
-          wake = () => {}
-          done()
-        }
-      })
+  if (await isPortAlive(root, port, forced)) return port
+  const key = real(root)
+  let pending = startingServers.get(key)
+  if (!pending) {
+    pending = { failed: false, waiters: new Set(), refs: 0 }
+    startingServers.set(key, pending)
+    const markFailed = () => {
+      pending.failed = true
+      for (const wake of pending.waiters) wake()
     }
-    if (shouldStop?.()) return null
-    const next = await canvasPort(root)
-    if (await health(next)) return next
-    if (failed) break
+    try {
+      const child = spawn(process.execPath, [launcher(), 'serve'], {
+        cwd: root,
+        detached: true,
+        stdio: 'ignore',
+        env: { ...process.env, IRSIM_DETACHED: '1' },
+      })
+      child.on('error', markFailed)
+      child.on('exit', (code) => {
+        if (code !== 0) markFailed()
+      })
+      child.unref()
+    } catch {
+      pending.failed = true
+    }
+  }
+  pending.refs += 1
+  try {
+    for (let waited = 0; waited < START_TIMEOUT_MS; waited += START_STEP_MS) {
+      if (shouldStop?.()) return null
+      if (!pending.failed) {
+        await new Promise((done) => {
+          let wake
+          const finish = () => {
+            pending.waiters.delete(wake)
+            done()
+          }
+          const timer = setTimeout(finish, START_STEP_MS)
+          wake = () => {
+            clearTimeout(timer)
+            finish()
+          }
+          pending.waiters.add(wake)
+        })
+      }
+      if (shouldStop?.()) return null
+      const next = await canvasPort(root)
+      if (await isPortAlive(root, next, forced)) {
+        for (const wake of pending.waiters) wake()
+        return next
+      }
+      if (pending.failed) break
+    }
+  } finally {
+    pending.refs -= 1
+    if (pending.refs === 0 && startingServers.get(key) === pending) {
+      startingServers.delete(key)
+    }
   }
   throw new Error(`the irsim server did not answer within 30 s in ${root}`)
 }
@@ -455,7 +484,7 @@ const runTool = async ({ action, ...args }) => {
     // hook, and their `open` cannot find the session to resume it.
     if (args.agent === 'antigravity') pauseSession(root, session)
     const port = await canvasPort(root)
-    if (await health(port)) await leave(port, session).catch(() => undefined)
+    if (await isPortAlive(root, port)) await leave(port, session).catch(() => undefined)
     return 'Stopped listening for irsim comments.'
   }
   if (action === 'open') {
@@ -483,7 +512,7 @@ const runTool = async ({ action, ...args }) => {
   const cwd = args.cwd ?? process.cwd()
   const root = projectRoot(cwd)
   let port = await canvasPort(root)
-  if (!(await health(port))) {
+  if (!(await isPortAlive(root, port))) {
     if (!args.recover) throw new Error('the irsim server is not running, run irsim serve')
     port = await ensureServer(root)
     if (args.session) {
@@ -929,12 +958,6 @@ const mcpServer = async (agent = 'codex') => {
   const heartbeatMs = Number.isFinite(rawHeartbeat) && rawHeartbeat > 0 ? rawHeartbeat : HEARTBEAT_MS
   const keepaliveRoots = new Set()
   const recoveryState = new Map()
-  const isPortAlive = async (root, forced, port) => {
-    if (port === null) return false
-    if (forced !== null) return health(port)
-    const probed = await probePort(port)
-    return probed.state === 'canvas' && real(probed.root) === real(root)
-  }
   let heartbeat
   let beatInFlight = null
   const beat = () => {
@@ -945,9 +968,9 @@ const mcpServer = async (agent = 'codex') => {
       const root = found.root
       if (!session || !root || isPaused(root, session)) return
       const key = real(root)
-      const forced = validPort(process.env.IRSIM_PORT || process.env.DESIGN_PORT)
+      const forced = forcedPort()
       let port = forced ?? readRecorded(root)
-      if (await isPortAlive(root, forced, port)) {
+      if (await isPortAlive(root, port, forced)) {
         recoveryState.delete(key)
       } else {
         if (!keepaliveRoots.has(key)) return
@@ -995,7 +1018,7 @@ const mcpServer = async (agent = 'codex') => {
           }
         } else {
           const port = await canvasPort(root)
-          if (await health(port)) await leave(port, session).catch(() => undefined)
+          if (await isPortAlive(root, port)) await leave(port, session).catch(() => undefined)
         }
       }
       forgetAntigravitySession()

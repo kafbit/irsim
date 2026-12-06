@@ -1019,7 +1019,7 @@ process.exit(1)
           await new Promise((done) => setTimeout(done, 40))
         }
         expect(count).toBe(5)
-        await new Promise((done) => setTimeout(done, 300))
+        await new Promise((done) => setTimeout(done, 650))
         const after = readFileSync(attemptsFile, 'utf8').trim().split('\n').filter(Boolean).length
         expect(after).toBe(5)
         await mcpProc.close()
@@ -1046,6 +1046,99 @@ process.exit(1)
         expect(lintRes.result?.isError).toBeUndefined()
         expect(lintRes.result?.content?.[0]?.text).toBe('The design folder passes the lint.')
         expect(existsSync(pidFile)).toBe(true)
+        await mcpProc.close()
+      } finally {
+        mcpProc.child.kill('SIGKILL')
+        await ext.close().catch(() => {})
+        collectPids(pidFile)
+      }
+    })
+
+    it('does not attach to another project occupying the recorded port when IRSIM_PORT is unset', async () => {
+      const logFile = join(dir, 'server.log')
+      const pidFile = join(dir, 'server.pids')
+      makeInstall(mockServerCode(logFile, pidFile))
+      const otherProject = join(dir, 'other-project')
+      mkdirSync(join(otherProject, 'design'), { recursive: true })
+      const otherRequests: string[] = []
+      const otherServer = createServer((req, res) => {
+        otherRequests.push(`${req.method} ${req.url}`)
+        res.writeHead(200, { 'content-type': 'application/json' })
+        if (req.url === '/api/health') return res.end(JSON.stringify({ ok: true, root: otherProject }))
+        if (req.url === '/api/lint') {
+          return res.end(
+            JSON.stringify({
+              ok: false,
+              problems: [{ severity: 'error', file: 'other.html', path: '', rule: 'other', message: 'wrong project' }],
+            }),
+          )
+        }
+        res.end(JSON.stringify({ ok: true }))
+      })
+      await new Promise<void>((done) => otherServer.listen(0, '127.0.0.1', done))
+      const otherPort = (otherServer.address() as AddressInfo).port
+      mkdirSync(join(project, '.irsim'), { recursive: true })
+      writeFileSync(join(project, '.irsim', 'port'), `${otherPort}\n`)
+      const mcpProc = startMcp({
+        IRSIM_PORT: '',
+        DESIGN_PORT: '',
+        IRSIM_HEARTBEAT_MS: '60000',
+        ANTIGRAVITY_CONVERSATION_ID: 'conv-other-root-1',
+      })
+      try {
+        const openRes = await mcpProc.call(1, { action: 'open' })
+        expect(openRes.result?.isError).toBeUndefined()
+        const lintRes = await mcpProc.call(2, { action: 'lint' })
+        expect(lintRes.result?.isError).toBeUndefined()
+        expect(lintRes.result?.content?.[0]?.text).toBe('The design folder passes the lint.')
+        expect(existsSync(pidFile)).toBe(true)
+        expect(otherRequests.filter((one) => one !== 'GET /api/health')).toEqual([])
+        await mcpProc.close()
+      } finally {
+        mcpProc.child.kill('SIGKILL')
+        await new Promise<void>((done) => otherServer.close(() => done()))
+        collectPids(pidFile)
+      }
+    })
+
+    it('deduplicates concurrent recovery spawns between heartbeat and tool calls', async () => {
+      const pidFile = join(dir, 'server.pids')
+      makeInstall(`
+import { appendFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+appendFileSync(${JSON.stringify(pidFile)}, process.pid + '\\n')
+setTimeout(() => {
+  const server = createServer((req, res) => {
+    res.writeHead(200, { 'content-type': 'application/json' })
+    if (req.url === '/api/health') return res.end(JSON.stringify({ ok: true, root: process.env.IRSIM_ROOT }))
+    if (req.url === '/api/lint') return res.end(JSON.stringify({ ok: true, problems: [] }))
+    res.end(JSON.stringify({ ok: true }))
+  })
+  server.on('error', () => process.exit(1))
+  server.listen(Number(process.env.PORT), '127.0.0.1')
+  for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => server.close(() => process.exit(0)))
+}, 300)
+`)
+      const ext = await startExternalServer()
+      const mcpProc = startMcp({
+        IRSIM_PORT: String(ext.port),
+        IRSIM_HEARTBEAT_MS: '50',
+        ANTIGRAVITY_CONVERSATION_ID: 'conv-dedupe-1',
+      })
+      try {
+        await mcpProc.call(1, { action: 'open' })
+        await ext.close()
+        const deadline = Date.now() + 3_000
+        while (!existsSync(pidFile) && Date.now() < deadline) {
+          await new Promise((done) => setTimeout(done, 15))
+        }
+        expect(existsSync(pidFile)).toBe(true)
+        const lintRes = await mcpProc.call(2, { action: 'lint' })
+        expect(lintRes.result?.isError).toBeUndefined()
+        expect(lintRes.result?.content?.[0]?.text).toBe('The design folder passes the lint.')
+        await new Promise((done) => setTimeout(done, 150))
+        const pids = readFileSync(pidFile, 'utf8').trim().split('\n').filter(Boolean)
+        expect(pids).toHaveLength(1)
         await mcpProc.close()
       } finally {
         mcpProc.child.kill('SIGKILL')
