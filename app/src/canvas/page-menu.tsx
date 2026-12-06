@@ -34,6 +34,7 @@ import type { usePageGroups } from './use-page-groups'
 import { Toast, useNotice } from './toast'
 import { useEvents } from './comments/use-events'
 import type { PageSummary } from './types'
+import { copyPlainText } from './clipboard'
 
 const PAGES_CHANGED = 'canvas:pages-changed'
 
@@ -311,7 +312,7 @@ function PageMenuItems({
   const { sessionId } = useSession()
   const href = `/p/${encodeURIComponent(page.id)}`
   const copy = (text: string) => {
-    navigator.clipboard.writeText(text).catch(onFail)
+    copyPlainText(text).catch(onFail)
   }
   const current = groups.find((group) => group.pages.includes(page.id))?.id ?? null
   return (

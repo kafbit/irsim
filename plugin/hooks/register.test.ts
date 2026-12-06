@@ -21,7 +21,7 @@ const DEFAULT_WORKTREES: Worktrees = { '/work/design-app': { root: '/work', port
 function world(
   on: On,
   claim: { count: number; text?: string } = { count: 0 },
-  options: { worktrees?: Worktrees; env?: string; publicHost?: string; submit?: 'drop' | 'reject'; hold?: Promise<void>; lint?: unknown; files?: string[]; texts?: Record<string, string> } = {},
+  options: { worktrees?: Worktrees; env?: string; publicHost?: string; servedHost?: string; submit?: 'drop' | 'reject'; hold?: Promise<void>; lint?: unknown; files?: string[]; texts?: Record<string, string> } = {},
 ) {
   const worktrees = options.worktrees ?? DEFAULT_WORKTREES
   const session = { cwd: '/work/design-app' }
@@ -95,7 +95,8 @@ function world(
     const method = e.init?.method ?? 'GET'
     const body = e.init?.body ? JSON.parse(e.init.body) : undefined
     calls.push({ method, path: url.pathname, body, port: url.port, host: url.hostname })
-    if (url.pathname === '/api/health') return json({ ok: true, version: 1, root: '/work' })
+    if (url.pathname === '/api/health')
+      return json({ ok: true, version: 1, root: '/work', ...(options.servedHost ? { publicHost: options.servedHost } : {}) })
     if (url.pathname === '/api/pages') {
       return json([
         { id: 'sales', title: 'Sales', boardCount: 1, boards: ['Leads'] },
@@ -212,6 +213,18 @@ test('/irsim Leads resolves the board to its page and registers the session', as
   })
   expect(w.processes.some((argv) => argv.includes(url))).toBe(true)
   expect(w.statuses).toContain('canvas http://localhost:3238 · listening')
+})
+
+test('/irsim prints the host the canvas reports when IRSIM_PUBLIC_HOST is auto', async ($, on) => {
+  const w = world(on, { count: 0 }, { publicHost: 'auto', servedHost: 'my-box' })
+  await $.session.start({ cwd: '/work/design-app', surface: 'terminal', isInteractive: true })
+
+  const { text } = await run($, 'irsim', 'Leads')
+
+  const url = `http://my-box:3238/p/sales?board=Leads&session=${SESSION}`
+  expect(text).toBe(`Canvas open at ${url}, listening for comments.`)
+  expect(w.processes.some((argv) => argv.includes(url))).toBe(true)
+  expect(w.statuses).toContain('canvas http://my-box:3238 · listening')
 })
 
 test('the poll submits one prompt when claim returns comments and none when it returns zero', async ($, on) => {

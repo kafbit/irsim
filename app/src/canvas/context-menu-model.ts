@@ -5,6 +5,8 @@ export type MenuItemId =
   | 'ask-agent'
   | 'copy'
   | 'copy-name'
+  | 'copy-png'
+  | 'copy-html'
   | 'play'
   | 'comment'
   | 'variants'
@@ -35,6 +37,7 @@ export type MenuItem = {
   shortcut?: string
   danger?: boolean
   disabled?: boolean
+  busy?: boolean
   children?: MenuItem[]
 }
 
@@ -85,8 +88,9 @@ export function menuGroups(input: {
   connected: boolean
   wholeSection: string | null
   sidebar?: boolean
+  sourceLoading?: boolean
 }): MenuItem[][] {
-  const { names, boards, sections, connected, wholeSection, sidebar = false } = input
+  const { names, boards, sections, connected, wholeSection, sidebar = false, sourceLoading = false } = input
   const [only] = names
   const single = names.length === 1 && wholeSection === null && only !== undefined
   const board = single ? boards.find((candidate) => candidate.name === only) : undefined
@@ -149,10 +153,19 @@ export function menuGroups(input: {
     target === 'section' ? 'Copy section name' : single ? 'Copy frame name' : `Copy ${names.length} frame names`
   const arrange: MenuItem[] =
     target === 'section' ? [{ id: 'arrange', label: 'Arrange…', disabled: !direct }] : []
+  // A picture and a source file are one frame's, so a section or a selection of frames gets the name only.
+  const copyChildren: MenuItem[] = [{ id: 'copy-name', label: copyLabel }]
+  if (single) {
+    const html: MenuItem = { id: 'copy-html', label: 'Copy as HTML' }
+    copyChildren.push(
+      { id: 'copy-png', label: 'Copy as PNG' },
+      sourceLoading ? { ...html, disabled: true, busy: true } : html,
+    )
+  }
   const foot: MenuItem[] = [
     ...arrange,
     { id: 'section', label: 'Section', children: sectionChildren },
-    { id: 'copy', label: 'Copy', children: [{ id: 'copy-name', label: copyLabel }] },
+    { id: 'copy', label: 'Copy', children: copyChildren },
   ]
 
   return [locate, agentItems, frameItems, foot].filter((group) => group.length > 0)

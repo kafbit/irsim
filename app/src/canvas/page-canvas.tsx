@@ -7,6 +7,8 @@ import { useRouter } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { ApproveBox } from './approvals/approve-box'
 import { useApprovals } from './approvals/use-approvals'
+import { copyImage, copyPlainText } from './clipboard'
+import { fetchBoard, useBoardSource } from './use-board-source'
 import { CommentLayer } from './comments/comment-layer'
 import { Composer } from './comments/composer'
 import { ContextMenu } from './context-menu'
@@ -75,6 +77,8 @@ import {
 import { type CommandHandlers, useShortcuts } from './use-shortcuts'
 import { useCulling } from './use-culling'
 import { useViewport } from './use-viewport'
+import { thumbPrompt } from './thumb-model'
+import { useThumbs } from './use-thumbs'
 import { ViewControls } from './view-controls'
 import { readMinimap, writeMinimap, readSidebar, writeSidebar} from './view-storage'
 
@@ -237,16 +241,30 @@ export function PageCanvas({
     void refetchApprovals()
     onCanvasChange?.()
   }, [reloadAllBoards, refreshFlags, refetchApprovals, onCanvasChange])
-  const [thumbs, setThumbs] = useState<Record<string, { rev: number; ok: boolean }>>({})
-  const onThumb = useCallback((name: string, ok: boolean) => {
-    setThumbs((prev) => ({ ...prev, [name]: { rev: (prev[name]?.rev ?? 0) + 1, ok } }))
-  }, [])
+  const thumbs = useThumbs()
+  const copyThumbError = useCallback(
+    (name: string, reason: string) => {
+      const prompt = thumbPrompt({
+        board: name,
+        reason,
+        origin: window.location.origin,
+        page: manifest.id,
+      })
+      copyPlainText(prompt)
+        .then(() => setNotice(`Copied the prompt for ${name}`, 'info'))
+        .catch((failure: unknown) =>
+          setNotice(String((failure as Error)?.message ?? failure), 'error'),
+        )
+    },
+    [manifest.id, setNotice],
+  )
   useEvents({
     onBoard: onBoardChange,
     onShared: onSharedChange,
     onComments: comments.refetch,
     onApprovals: refetchApprovals,
-    onThumb,
+    onThumb: thumbs.onThumb,
+    onOpen: thumbs.onOpen,
     ...(onCanvasChange ? { onCanvas: onCanvasChange } : {}),
   })
   useCommentMode(commenting, camera, setPick)
@@ -761,6 +779,10 @@ export function PageCanvas({
     () => new Map(manifest.boards.map((board) => [board.name, board.variantOf])),
     [manifest.boards],
   )
+  const sourceName =
+    menu && !menu.canvas && menu.wholeSection === null && menu.names.length === 1 ? (menu.names[0] ?? null) : null
+  const source = useBoardSource(menu, sourceName, setNotice)
+  const sourceLoading = sourceName !== null && source === null
   const menuItems = useCallback(
     (connected: boolean) =>
       menu?.canvas
@@ -778,9 +800,10 @@ export function PageCanvas({
             connected,
             wholeSection: menu.wholeSection,
             sidebar: menu.sidebar,
+            sourceLoading,
           })
         : [],
-    [menu, boards, variantOf, sections, sidebarShown],
+    [menu, boards, variantOf, sections, sidebarShown, sourceLoading],
   )
   const runMenuItem = (id: MenuItemId, sessionId: string | null) => {
     if (!menu) return
@@ -792,10 +815,22 @@ export function PageCanvas({
     setMenu(null)
     const fail = (failure: unknown) => setNotice(String((failure as Error)?.message ?? failure), 'error')
     const copyText = (text: string, done: string) =>
-      navigator.clipboard
-        .writeText(text)
+      copyPlainText(text)
         .then(() => setNotice(done, 'info'))
         .catch(fail)
+    // A browser that cannot copy an image gets the PNG as a download, so the frame is not lost.
+    const copyAsPng = (name: string) =>
+      fetchBoard(name, 'image')
+        .then((response) => response.blob())
+        .then((blob) => copyImage(blob, `${name}.png`))
+        .then((result) =>
+          setNotice(result === 'copied' ? `Copied ${name} as a PNG` : `Saved ${name}.png`, 'info'),
+        )
+        .catch(fail)
+    const copyAsHtml = (name: string) => {
+      if (source && 'text' in source) void copyText(source.text, `Copied ${name} as HTML`)
+      else if (source) setNotice(source.reason, 'error')
+    }
     if (id === 'copy-page-name') copyText(manifest.title, 'Copied the page name')
     else if (id === 'copy-page-link') {
       copyText(`${window.location.origin}/p/${encodeURIComponent(manifest.id)}`, 'Copied the page link')
@@ -838,13 +873,10 @@ export function PageCanvas({
         actions.focusBoards(names)
       } else if (first) focusBoard(first)
     } else if (id === 'copy-name') {
-      navigator.clipboard
-        .writeText(names.join('\n'))
-        .then(() =>
-          setNotice(names.length === 1 ? `Copied ${first}` : `Copied ${names.length} frame names`, 'info'),
-        )
-        .catch(fail)
-    } else if (id === 'play' && first) playBoard(first, 'canvas')
+      copyText(names.join('\n'), names.length === 1 ? `Copied ${first}` : `Copied ${names.length} frame names`)
+    } else if (id === 'copy-png' && first) copyAsPng(first)
+    else if (id === 'copy-html' && first) copyAsHtml(first)
+    else if (id === 'play' && first) playBoard(first, 'canvas')
     else if (id === 'comment' && first) {
       changeTool('comment')
       commentOnBoard(first)
@@ -989,7 +1021,10 @@ export function PageCanvas({
                 selected={selectedSet.has(board.name)}
                 reload={reloads.counters[board.name] ?? 0}
                 approval={approvals.stateOf(board.name)}
-                thumb={thumbs[board.name]}
+                thumbRev={thumbs.revs[board.name] ?? 0}
+                thumbOpens={thumbs.opens}
+                onThumbQueued={thumbs.onQueued}
+                onCopyThumbError={copyThumbError}
                 onSelect={clickFrame}
                 onComment={commentOnBoard}
                 onPlay={playBoard}
@@ -1057,6 +1092,7 @@ export function PageCanvas({
           onFitSelection={commands['fit-selection'] ?? (() => {})}
           minimap={minimap}
           onToggleMinimap={toggleMinimap}
+          queued={thumbs.queued}
         />
       </div>
       {panelOpen ? (
@@ -1096,6 +1132,7 @@ export function PageCanvas({
           }}
           onFocusBoard={focusBoard}
           onDevice={setBoardDevice}
+          onError={setNotice}
         >
           {selectedBoard && approvals.stateOf(selectedBoard.name) !== undefined &&
           approvals.stateOf(selectedBoard.name) !== 'approved' ? (

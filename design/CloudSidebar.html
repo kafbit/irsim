@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Cloud sidebar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<board>
+<helmet>
+<style>
+body{margin:0}
+.cv-root{--pick:#14161a;--background:#ffffff;--foreground:#14161a;--card:#ffffff;--popover:#ffffff;--popover-foreground:#14161a;--secondary:#f4f4f2;--muted:#efefeb;--muted-foreground:#5a606b;--accent:#f4f4f2;--border:#e4e4e0;--border-strong:#d6d7d2;--primary:#14161a;--primary-foreground:#ffffff;--destructive:#9a2a1a;--destructive-solid:#d92d20;--destructive-tint:#fbe9e6;--rented:#f1ecfa;--rented-foreground:#4f2d8a;--success:#e3f1e8;--success-foreground:#1b6b3a;--warning:#fdf0e2;--warning-foreground:#8a4a0b;--info:#e8f0fb;--info-foreground:#1e4e8c;--highlight:#f2a33a;--shell:#efefed;--surface:#fafaf8;--input:#8a8f98;--ring:#14161a}
+.cv-root.dark{--pick:#14161a;--background:#111214;--foreground:#ecece8;--card:#1a1b1e;--popover:#1a1b1e;--popover-foreground:#ecece8;--secondary:#26272b;--muted:#26272b;--muted-foreground:#a3a7ae;--accent:#26272b;--border:#2d2e33;--border-strong:#3b3c42;--primary:#ecece8;--primary-foreground:#14161a;--destructive:#ff8f80;--destructive-solid:#ff8f80;--destructive-tint:#3b1814;--rented:#281f3b;--rented-foreground:#bda7ec;--success:#15301f;--success-foreground:#86d6a6;--warning:#3b2a14;--warning-foreground:#f3b66f;--info:#14263e;--info-foreground:#93bcf0;--highlight:#f2a33a;--shell:#0b0c0d;--surface:#121315;--input:#666b74;--ring:#ecece8}
+</style>
+</helmet>
+<div dir="ltr" lang="en" class="cv-root {{themeClass}}" style="box-sizing: border-box; display: flex; width: 100%; height: 800px; background: var(--card); font-family: system-ui, sans-serif; color: var(--foreground); font-size: 14px;">
+<aside aria-label="Workspace sidebar" style="display: flex; flex-direction: column; width: {{sidebarW}}px; flex-shrink: 0; box-sizing: border-box; height: 800px; padding: {{sidePad}}; background: var(--card); border-right: 1px solid var(--border);">
+<sc-if value="{{expanded}}" hint-placeholder-val="{{true}}">
+
+<div role="button" tabindex="0" aria-label="Switch workspace" style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; box-sizing: border-box; height: 44px; padding: 4px; border-radius: 10px; cursor: pointer;">
+<span style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600;">AD</span>
+<span style="min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 500;">Acme Design</span>
+<span style="flex-shrink: 0; padding: 2px 8px; border-radius: 9999px; background: var(--secondary); font-size: 11px; color: var(--muted-foreground);">Free</span>
+<span style="display: inline-flex; flex-shrink: 0; color: var(--muted-foreground);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span>
+</div>
+
+<nav aria-label="Main" style="display: flex; flex-direction: column; gap: 2px; margin-top: 8px;">
+<sc-for list="{{navItems}}" as="item">
+<div style="display: flex; align-items: center; gap: 10px; box-sizing: border-box; height: 36px; padding: 0 8px; border-radius: 10px; background: {{item.bg}}; color: {{item.color}}; font-weight: {{item.weight}}; cursor: pointer;"><span style="display: inline-flex; flex-shrink: 0; color: {{item.iconColor}};"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{item.icon}}"></path></svg></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{item.title}}</span></div>
+</sc-for>
+</nav>
+
+<div style="height: 1px; margin: 8px 0; background: var(--border);"></div>
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 4px 8px; font-size: 12px; font-weight: 600; color: var(--muted-foreground);"><span>Pages</span><span>4</span></div>
+<ul style="display: flex; flex-direction: column; gap: 2px; min-height: 0; margin: 0; padding: 0; list-style: none;">
+<sc-for list="{{pageRows}}" as="row">
+<sc-if value="{{row.isGroup}}" hint-placeholder-val="{{false}}">
+<li style="display: flex; align-items: center; gap: 4px; box-sizing: border-box; margin-left: {{row.indent}}px; padding: 6px 8px; border-radius: 10px; background: {{row.bg}};"><span style="display: inline-flex; flex-shrink: 0; color: var(--muted-foreground);"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span><span aria-hidden="true" style="width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: {{row.dot}};"></span><span style="min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600;">{{row.title}}</span><span style="font-size: 12px; color: var(--muted-foreground);">{{row.count}}</span></li>
+</sc-if>
+<sc-if value="{{row.isPage}}" hint-placeholder-val="{{true}}">
+<li style="display: flex; align-items: center; gap: 8px; box-sizing: border-box; margin-left: {{row.indent}}px; padding: 6px 8px; border-radius: 10px; background: {{row.bg}}; font-weight: {{row.weight}};"><span style="display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; flex-shrink: 0; border-radius: 6px; background: var(--muted); color: var(--muted-foreground);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{row.icon}}"></path></svg></span><span style="min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px;">{{row.title}}</span><span style="font-size: 12px; color: var(--muted-foreground);">{{row.count}}</span></li>
+</sc-if>
+</sc-for>
+</ul>
+
+<div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px; box-sizing: border-box; padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: var(--card);">
+<div style="display: flex; align-items: center; gap: 6px; font-size: 12px; color: {{storageColor}};"><span style="display: inline-flex; flex-shrink: 0;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3z"></path><path d="M3 12h18"></path><path d="M7 15h.01"></path></svg></span><span>{{storageLabel}}</span></div>
+<div style="height: 6px; overflow: hidden; border-radius: 9999px; background: var(--muted);"><div style="width: {{storagePct}}%; height: 100%; border-radius: 9999px; background: {{storageFill}};"></div></div>
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px;"><span style="color: {{storageColor}};">{{storageHint}}</span><a href="#" style="flex-shrink: 0; color: var(--muted-foreground); text-decoration: underline;">Manage</a></div>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; margin: 12px -12px -12px; padding: 12px; border-top: 1px solid var(--border);"><span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 9999px; background: var(--secondary); color: var(--foreground); font-size: 11px; font-weight: 600;">AM</span><span style="min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px;">Alex Morgan</span><span style="display: inline-flex; flex-shrink: 0; color: var(--muted-foreground);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span></div>
+</sc-if>
+<sc-if value="{{collapsedOn}}" hint-placeholder-val="{{false}}">
+
+<div role="button" tabindex="0" aria-label="Switch workspace" title="Acme Design" style="display: inline-flex; align-items: center; justify-content: center; align-self: center; width: 32px; height: 32px; flex-shrink: 0; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 600; cursor: pointer;">AD</div>
+<div style="height: 1px; width: 32px; margin: 8px 0; background: var(--border);"></div>
+<nav aria-label="Main" style="display: flex; flex-direction: column; align-items: center; gap: 4px;">
+<sc-for list="{{navItems}}" as="item">
+<div title="{{item.title}}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 10px; background: {{item.bg}}; color: {{item.iconColor}}; cursor: pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{item.icon}}"></path></svg></div>
+</sc-for>
+</nav>
+<div style="height: 1px; width: 32px; margin: 8px 0; background: var(--border);"></div>
+<ul style="display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none;">
+<sc-for list="{{railRows}}" as="row">
+<li title="{{row.title}}" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: {{row.bg}}; color: var(--muted-foreground);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{row.icon}}"></path></svg></li>
+</sc-for>
+</ul>
+<div style="margin-top: auto; display: flex; flex-direction: column; align-items: center; gap: 12px;">
+<div title="{{storageLabel}}" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; background: var(--muted); color: {{storageColor}};"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3z"></path><path d="M3 12h18"></path><path d="M7 15h.01"></path></svg></div>
+<div title="Alex Morgan" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9999px; background: var(--secondary); color: var(--foreground); font-size: 11px; font-weight: 600;">AM</div>
+</div>
+</sc-if>
+</aside>
+</div>
+</board>
+<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"collapsed":{"editor":"enum","default":"false","options":["false","true"]},"storage":{"editor":"enum","default":"low","options":["low","near","full"]},"active":{"editor":"enum","default":"pages","options":["pages","design","settings"]},"$preview":{"width":264,"height":800}}'>
+class Component extends BoardLogic {
+  renderVals() {
+    const { theme, collapsed, storage, active } = this.props
+    const isCollapsed = collapsed === 'true'
+    const icons = {
+      Pages: 'M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8',
+      'Design system': 'M4 3h5a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1zM15 3h5a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1zM15 12h5a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1zM4 16h5a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z',
+      Settings: 'M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+      Home: 'm3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22v-7h6v7',
+      Components: 'M4 3h5a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1zM15 3h5a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1zM15 12h5a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1zM4 16h5a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z',
+      Checkout: 'M2.05 2.05l1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25M16 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+    }
+    const navItems = ['Pages', 'Design system', 'Settings'].map((title) => {
+      const current = (active === 'pages' && title === 'Pages') || (active === 'design' && title === 'Design system') || (active === 'settings' && title === 'Settings')
+      return {
+        title,
+        icon: icons[title],
+        bg: current ? 'var(--secondary)' : 'transparent',
+        color: current ? 'var(--foreground)' : 'var(--muted-foreground)',
+        iconColor: current ? 'var(--foreground)' : 'var(--muted-foreground)',
+        weight: current ? 500 : 400,
+      }
+    })
+    const pageRows = [
+      { isGroup: true, isPage: false, title: 'Product', count: 3, indent: 0, dot: 'var(--info-foreground)', bg: 'transparent' },
+      { isGroup: false, isPage: true, title: 'Home', count: 1, indent: 12, icon: icons.Home, bg: 'transparent', weight: 400 },
+      { isGroup: false, isPage: true, title: 'Components', count: 3, indent: 12, icon: icons.Components, bg: 'var(--secondary)', weight: 500 },
+      { isGroup: false, isPage: true, title: 'Checkout', count: 2, indent: 12, icon: icons.Checkout, bg: 'transparent', weight: 400 },
+      { isGroup: true, isPage: false, title: 'Archive', count: 2, indent: 0, dot: 'var(--muted-foreground)', bg: 'transparent' },
+    ]
+    const railRows = [
+      { title: 'Home', icon: icons.Home, bg: 'transparent' },
+      { title: 'Components', icon: icons.Components, bg: 'var(--secondary)' },
+      { title: 'Checkout', icon: icons.Checkout, bg: 'transparent' },
+    ]
+    const meter = {
+      low: { label: '42.3 MB of 100 MB', pct: 42, hint: '', color: 'var(--muted-foreground)', fill: 'var(--foreground)' },
+      near: { label: '91.8 MB of 100 MB', pct: 92, hint: 'Almost full', color: 'var(--warning-foreground)', fill: 'var(--warning-foreground)' },
+      full: { label: '100 MB of 100 MB', pct: 100, hint: 'Storage full', color: 'var(--destructive-solid)', fill: 'var(--destructive-solid)' },
+    }[storage] || {}
+    return {
+      themeClass: theme === 'dark' ? 'dark' : '',
+      theme: theme === 'dark' ? 'dark' : 'light',
+      expanded: !isCollapsed,
+      collapsedOn: isCollapsed,
+      sidebarW: isCollapsed ? 56 : 264,
+      sidePad: isCollapsed ? '8px' : '12px',
+      navItems,
+      pageRows,
+      railRows,
+      storageLabel: meter.label,
+      storagePct: meter.pct,
+      storageHint: meter.hint,
+      storageColor: meter.color,
+      storageFill: meter.fill,
+    }
+  }
+}
+</script>
+</body>
+</html>

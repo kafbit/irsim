@@ -1,6 +1,19 @@
 import type { NextConfig } from 'next'
 
+export const devOriginHost = (value: string | undefined): string | null => {
+  const host = value?.trim()
+  if (!host) return null
+  try {
+    return new URL(host.includes('://') ? host : `http://${host}`).hostname
+  } catch {
+    return null
+  }
+}
+
+const publicHost = devOriginHost(process.env.IRSIM_PUBLIC_HOST)
+
 const config: NextConfig = {
+  allowedDevOrigins: publicHost ? [publicHost] : [],
   output: 'standalone',
   outputFileTracingExcludes: {
     '*': [

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Cloud workspace home</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<board>
+<helmet>
+<style>
+body{margin:0}
+.cv-root{--pick:#14161a;--background:#ffffff;--foreground:#14161a;--card:#ffffff;--popover:#ffffff;--popover-foreground:#14161a;--secondary:#f4f4f2;--muted:#efefeb;--muted-foreground:#5a606b;--accent:#f4f4f2;--border:#e4e4e0;--border-strong:#d6d7d2;--primary:#14161a;--primary-foreground:#ffffff;--destructive:#9a2a1a;--destructive-tint:#fbe9e6;--rented:#f1ecfa;--rented-foreground:#4f2d8a;--success:#e3f1e8;--success-foreground:#1b6b3a;--warning:#fdf0e2;--warning-foreground:#8a4a0b;--info:#e8f0fb;--info-foreground:#1e4e8c;--highlight:#f2a33a;--shell:#efefed;--surface:#fafaf8;--input:#8a8f98;--ring:#14161a}
+.cv-root.dark{--pick:#14161a;--background:#111214;--foreground:#ecece8;--card:#1a1b1e;--popover:#1a1b1e;--popover-foreground:#ecece8;--secondary:#26272b;--muted:#26272b;--muted-foreground:#a3a7ae;--accent:#26272b;--border:#2d2e33;--border-strong:#3b3c42;--primary:#ecece8;--primary-foreground:#14161a;--destructive:#ff8f80;--destructive-tint:#3b1814;--rented:#281f3b;--rented-foreground:#bda7ec;--success:#15301f;--success-foreground:#86d6a6;--warning:#3b2a14;--warning-foreground:#f3b66f;--info:#14263e;--info-foreground:#93bcf0;--highlight:#f2a33a;--shell:#0b0c0d;--surface:#121315;--input:#666b74;--ring:#ecece8}
+</style>
+</helmet>
+<div dir="ltr" lang="en" class="cv-root {{themeClass}}" style="display: flex; flex-direction: {{rootDirection}}; box-sizing: border-box; width: 100%; height: {{rootH}}; background: var(--surface); font-family: system-ui, sans-serif; color: var(--foreground); font-size: 14px;">
+<sc-if value="{{isDesktop}}" hint-placeholder-val="{{true}}"><div style="width:264px;flex-shrink:0;"><import name="CloudSidebar" active="pages" storage="{{sidebarStorage}}" theme="{{theme}}" hint-size="264px,800px"></import></div></sc-if>
+<sc-if value="{{isPhone}}" hint-placeholder-val="{{false}}">
+<header style="display: flex; align-items: center; gap: 8px; flex-shrink: 0; box-sizing: border-box; height: 56px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--card);">
+<button type="button" aria-label="Open menu" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted-foreground); cursor: pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16"></path><path d="M4 12h16"></path><path d="M4 18h16"></path></svg></button>
+<span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font-size: 11px; font-weight: 600;">AD</span>
+<span style="min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 500;">Acme Design</span>
+<span style="display: inline-flex; flex-shrink: 0; color: var(--muted-foreground);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg></span>
+</header>
+<div role="tablist" aria-label="Main" style="display: flex; gap: 4px; flex-shrink: 0; box-sizing: border-box; padding: 8px 12px; overflow-x: auto; white-space: nowrap; border-bottom: 1px solid var(--border); background: var(--card);"><sc-for list="{{tabs}}" as="tab"><div role="tab" aria-selected="{{tab.on}}" style="display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; height: 32px; padding: 0 10px; border-radius: 10px; background: {{tab.bg}}; color: {{tab.color}}; font-size: 13px; font-weight: {{tab.weight}};"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0;"><path d="{{tab.icon}}"></path></svg><span>{{tab.title}}</span></div></sc-for></div>
+</sc-if>
+<main style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; background: var(--surface);">
+<sc-if value="{{showNoKey}}" hint-placeholder-val="{{false}}">
+<div role="status" style="display: flex; align-items: center; gap: 10px; box-sizing: border-box; margin: {{bannerMargin}}; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--warning); color: var(--warning-foreground);"><span style="display: inline-flex; flex-shrink: 0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M12 8v4"></path><path d="M12 16h.01"></path></svg></span><span style="flex: 1; min-width: 0; font-size: 13px;">Add an AI key to let the agent edit boards.</span><button type="button" style="height: 30px; padding: 0 10px; flex-shrink: 0; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;">Add key</button></div>
+</sc-if>
+<sc-if value="{{showStorageFull}}" hint-placeholder-val="{{false}}">
+<div role="status" style="display: flex; align-items: center; gap: 10px; box-sizing: border-box; margin: {{bannerMargin}}; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--destructive-tint); color: var(--destructive);"><span style="display: inline-flex; flex-shrink: 0;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18v12H3z"></path><path d="M3 12h18"></path><path d="M7 15h.01"></path></svg></span><span style="flex: 1; min-width: 0; font-size: 13px;">This workspace has used 100 MB of 100 MB. Delete files to upload more.</span><button type="button" style="height: 30px; padding: 0 10px; flex-shrink: 0; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;">Manage storage</button></div>
+</sc-if>
+<div style="box-sizing: border-box; width: 100%; max-width: 1152px; margin: 0 auto; padding: {{contentPad}};">
+<sc-if value="{{hasPages}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; align-items: center; gap: 16px; margin: 0 0 24px;"><h1 style="margin: 0; font-size: 24px; line-height: 32px; font-weight: 600;">Pages</h1><span style="flex: 1;"></span><button type="button" style="height: 34px; padding: 0 12px; flex-shrink: 0; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Settings</button><button type="button" style="height: 34px; padding: 0 12px; flex-shrink: 0; border: 1px solid var(--primary); border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">New page</button></div>
+<div style="display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 44px; margin: 0 0 24px; padding: 6px 6px 6px 12px; border: 1px solid var(--border-strong); border-radius: 9999px; background: var(--card);"><span style="display: inline-flex; flex-shrink: 0; color: var(--foreground);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path></svg></span><span style="flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--muted-foreground);">Ask the agent to make a change</span><button type="button" aria-label="Send" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; border-radius: 9999px; background: var(--primary); color: var(--primary-foreground); cursor: pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button></div>
+<ul style="display: grid; grid-template-columns: repeat(auto-fill, minmax(288px, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none;"><sc-for list="{{pages}}" as="item"><li style="position: relative;"><div style="display: flex; flex-direction: column; gap: 12px; box-sizing: border-box; height: 100%; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--card);"><span style="display: flex; align-items: center; gap: 8px;"><span style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex-shrink: 0; border-radius: 8px; background: var(--muted); color: var(--muted-foreground);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{item.icon}}"></path></svg></span><span style="min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; line-height: 28px; font-weight: 500;">{{item.title}}</span><span style="font-size: 12px; color: var(--muted-foreground);">{{item.countLabel}}</span></span><span style="display: flex; flex-wrap: wrap; gap: 6px;"><sc-for list="{{item.boards}}" as="name"><span style="padding: 2px 8px; border-radius: 9999px; background: var(--muted); font-size: 12px; color: var(--muted-foreground);">{{name}}</span></sc-for></span></div></li></sc-for></ul>
+</sc-if>
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<section aria-label="No pages yet" style="display: flex; flex-direction: column; gap: 16px; box-sizing: border-box; max-width: 640px; margin: {{emptyMargin}} auto 0;">
+<div style="display: flex; flex-direction: column; gap: 4px; text-align: center;"><h2 style="margin: 0; font-size: 20px; line-height: 28px; font-weight: 600;">No pages yet</h2><p style="margin: 0; font-size: 13px; color: var(--muted-foreground);">Describe a page and the agent will add it to this workspace.</p></div>
+<div style="display: flex; flex-direction: column; gap: 6px;"><div style="display: flex; align-items: center; gap: 8px; box-sizing: border-box; min-height: 44px; padding: 6px 6px 6px 12px; border: 1px solid var(--border-strong); border-radius: 9999px; background: var(--card);"><span style="display: inline-flex; flex-shrink: 0; color: var(--foreground);"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z"></path></svg></span><div role="textbox" aria-multiline="true" aria-label="Message to the agent" style="flex: 1; min-width: 0; font-size: 14px; line-height: 20px; color: var(--muted-foreground);">Describe the page you want to create</div><button type="button" aria-label="Send to the agent" style="display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; flex-shrink: 0; padding: 0; border: 0; border-radius: 9999px; background: var(--primary); color: var(--primary-foreground); cursor: pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 7-7 7 7"></path><path d="M12 19V5"></path></svg></button></div><div style="display: flex; align-items: center; gap: 12px; padding: 0 8px; font-size: 12px; color: var(--muted-foreground);"><span>Attach</span><span>Options</span><span style="flex: 1;"></span></div></div>
+<div style="display: flex; justify-content: center;"><button type="button" style="height: 34px; padding: 0 12px; border: 1px solid var(--primary); border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">New page</button></div>
+</section>
+</sc-if>
+</div>
+</main>
+</div>
+</board>
+<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"width":{"editor":"enum","default":"desktop","options":["desktop","phone"]},"empty":{"editor":"enum","default":"false","options":["false","true"]},"banner":{"editor":"enum","default":"none","options":["none","no-key","storage-full"]},"$preview":{"width":1280,"height":800}}'>
+class Component extends BoardLogic {
+  renderVals() {
+    const { theme, width, empty, banner } = this.props
+    const isPhone = width === 'phone'
+    const icons = {
+      Home: 'm3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM9 22v-7h6v7',
+      Components: 'M4 3h5a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1zM15 3h5a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1zM15 12h5a1 1 0 0 1 1 1v7a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-7a1 1 0 0 1 1 -1zM4 16h5a1 1 0 0 1 1 1v3a1 1 0 0 1 -1 1h-5a1 1 0 0 1 -1 -1v-3a1 1 0 0 1 1 -1z',
+      Checkout: 'M2.05 2.05l1.099-.028a1 1 0 0 1 1.008.815l2.69 14.347A1 1 0 0 0 7.83 18H18M4.563 5h16.435a1 1 0 0 1 .981 1.204l-1.026 6.226A2 2 0 0 1 18.962 14H6.25M16 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M6 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0',
+      Settings: 'M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+    }
+    const pages = [
+      { title: 'Home', icon: icons.Home, boards: ['Home'] },
+      { title: 'Components', icon: icons.Components, boards: ['Button', 'Dialog', 'Table'] },
+      { title: 'Checkout', icon: icons.Checkout, boards: ['Cart', 'Payment'] },
+      { title: 'Settings', icon: icons.Settings, boards: ['Profile', 'Team'] },
+    ]
+    const isEmpty = empty === 'true'
+    return {
+      themeClass: theme === 'dark' ? 'dark' : '',
+      theme: theme === 'dark' ? 'dark' : 'light',
+      isPhone,
+      isDesktop: !isPhone,
+      rootDirection: isPhone ? 'column' : 'row',
+      rootH: isPhone ? '844px' : '800px',
+      contentPad: isPhone ? '16px' : '32px',
+      bannerMargin: isPhone ? '12px 12px 0' : '16px 24px 0',
+      emptyMargin: isPhone ? '48px' : '96px',
+      sidebarStorage: banner === 'storage-full' ? 'full' : 'low',
+      showNoKey: banner === 'no-key',
+      showStorageFull: banner === 'storage-full',
+      hasPages: !isEmpty,
+      isEmpty,
+      tabs: [{ title: 'Pages', icon: icons.Home, on: 'true', bg: 'var(--secondary)', color: 'var(--foreground)', weight: 500 }, { title: 'Design system', icon: icons.Components, on: 'false', bg: 'transparent', color: 'var(--muted-foreground)', weight: 400 }, { title: 'Settings', icon: icons.Settings, on: 'false', bg: 'transparent', color: 'var(--muted-foreground)', weight: 400 }],
+      pages: pages.map((item) => ({ ...item, countLabel: `${item.boards.length} ${item.boards.length === 1 ? 'board' : 'boards'}` })),
+    }
+  }
+}
+</script>
+</body>
+</html>
