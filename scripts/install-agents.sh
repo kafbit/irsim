@@ -12,6 +12,8 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+. "$root/scripts/lib/browser.sh"
 bin_dir="${IRSIM_BIN_DIR:-$HOME/.local/bin}"
 irsim_bin="$bin_dir/irsim"
 previous="$bin_dir/.irsim-dev-previous"
@@ -136,3 +138,4 @@ fi
 
 echo
 echo "Restart the harness, then run /irsim inside an irsim project."
+irsim_warn_no_browser install-agents

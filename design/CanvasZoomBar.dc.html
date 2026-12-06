@@ -10,6 +10,9 @@
 <helmet>
 <style>
 body{margin:0}
+.cv-spin{animation:cv-spin 1s linear infinite}
+@keyframes cv-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.cv-spin{animation:none}}
 .cv-root{--pick:#14161a;--background:#ffffff;--foreground:#14161a;--card:#ffffff;--secondary:#f4f4f2;--muted:#efefeb;--muted-foreground:#5a606b;--accent:#f4f4f2;--border:#e4e4e0;--border-strong:#d6d7d2;--device:#14161a;--device-edge:#d6d7d2;--primary:#14161a;--primary-foreground:#ffffff;--destructive:#9a2a1a;--destructive-tint:#fbe9e6;--success:#e3f1e8;--success-foreground:#1b6b3a;--warning:#fdf0e2;--warning-foreground:#8a4a0b;--info:#e8f0fb;--info-foreground:#1e4e8c;--highlight:#f2a33a;--shell:#efefed;--surface:#fafaf8;--input:#8a8f98;--ring:#14161a}
 .cv-root.dark{--pick:#14161a;--background:#111214;--foreground:#ecece8;--card:#1a1b1e;--secondary:#26272b;--muted:#26272b;--muted-foreground:#a3a7ae;--accent:#26272b;--border:#2d2e33;--border-strong:#3b3c42;--device:#14161a;--device-edge:#3b3c42;--primary:#ecece8;--primary-foreground:#14161a;--destructive:#ff8f80;--destructive-tint:#3b1814;--success:#15301f;--success-foreground:#86d6a6;--warning:#3b2a14;--warning-foreground:#f3b66f;--info:#14263e;--info-foreground:#93bcf0;--highlight:#f2a33a;--shell:#0b0c0d;--surface:#121315;--input:#666b74;--ring:#ecece8}
 </style>
@@ -36,16 +39,20 @@ body{margin:0}
 <div role="menuitem" style="display: flex; align-items: center; gap: 10px; min-height: 38px; box-sizing: border-box; padding: 6px 10px; border-radius: 8px; font-size: 14px; color: var(--foreground);"><span>{{themeLabel}}</span></div>
 </div>
 </sc-if>
+<sc-if value="{{queuedOn}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 8px; height: 32px; box-sizing: border-box; padding: 0 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: 0 14px 36px rgba(20,22,26,0.14); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--muted-foreground);"><svg class="cv-spin" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg><span>{{queuedLabel}}</span></div>
+</sc-if>
 <div style="display: flex; align-items: center; gap: 4px; box-sizing: border-box; padding: 4px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: 0 14px 36px rgba(20,22,26,0.14);">
 <button type="button" aria-label="{{minimapLabel}}" aria-pressed="{{minimapOn}}" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: {{minimapBg}}; color: {{minimapColor}}; cursor: pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg></button>
 <button type="button" aria-label="Zoom menu" aria-expanded="{{menuOpen}}" style="display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 34px; padding: 0 12px; border: 1px solid transparent; border-radius: 10px; background: {{zoomBg}}; color: {{zoomColor}}; font: inherit; font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; cursor: pointer;"><span>{{zoomLabel}}</span><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"zoom":{"editor":"enum","default":"100","options":["100","50","25","200"]},"minimap":{"editor":"enum","default":"off","options":["off","on"]},"menu":{"editor":"enum","default":"closed","options":["closed","open"]},"$preview":{"width":260,"height":200}}'>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"zoom":{"editor":"enum","default":"100","options":["100","50","25","200"]},"minimap":{"editor":"enum","default":"off","options":["off","on"]},"menu":{"editor":"enum","default":"closed","options":["closed","open"]},"queued":{"editor":"number","default":0},"$preview":{"width":260,"height":200}}'>
 class Component extends DCLogic {
   renderVals() {
     const { theme, zoom, minimap, menu } = this.props
+    const queued = Number(this.props.queued) || 0
     const percent = Number(zoom)
     const minimapOn = minimap === 'on'
     const menuOpen = menu === 'open'
@@ -60,6 +67,8 @@ class Component extends DCLogic {
     ]
     return {
       themeClass: theme === 'dark' ? 'dark' : '',
+      queuedOn: queued > 0,
+      queuedLabel: queued === 1 ? 'Rendering 1 thumbnail' : `Rendering ${queued} thumbnails`,
       themeLabel: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
       minimapOn,
       menuOpen,

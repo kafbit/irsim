@@ -39,3 +39,35 @@ export const copyImage = async (blob: Blob, fileName: string): Promise<ImageCopy
     return 'downloaded'
   }
 }
+
+// A page served over plain HTTP from another host has no `navigator.clipboard`, and a permissions
+// policy can refuse the write where it exists. Both use a hidden field and the `copy` command.
+export const copyPlainText = async (text: string): Promise<void> => {
+  if (navigator.clipboard?.writeText) {
+    const written = await navigator.clipboard.writeText(text).then(
+      () => true,
+      () => false,
+    )
+    if (written) return
+  }
+  const field = document.createElement('textarea')
+  field.value = text
+  field.setAttribute('readonly', '')
+  field.style.position = 'fixed'
+  field.style.top = '0'
+  field.style.left = '0'
+  field.style.opacity = '0'
+  const focused = document.activeElement as HTMLElement | null
+  // A modal menu or dialog traps the focus and a non-modal menu closes on focus outside, so the field goes inside.
+  const host = focused?.closest('[role="menu"], [role="dialog"]') ?? document.body
+  host.appendChild(field)
+  try {
+    field.select()
+    // iOS Safari selects nothing in a read-only field with `select()` alone.
+    field.setSelectionRange(0, text.length)
+    if (!document.execCommand('copy')) throw new Error('the browser did not copy the text')
+  } finally {
+    field.remove()
+    focused?.focus({ preventScroll: true })
+  }
+}

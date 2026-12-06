@@ -19,6 +19,7 @@ import { canNest, sharedSection } from './sections'
 import type { CanvasSection, ManifestBoard, PageSummary } from './types'
 import { playHref } from './use-play-links'
 import { VariantsBox } from './variants/variants-box'
+import { copyPlainText } from './clipboard'
 
 type SectionColor = NonNullable<CanvasSection['color']>
 
@@ -288,6 +289,7 @@ export function Inspector({
   placed,
   onFocusBoard,
   onDevice,
+  onError,
   children,
 }: {
   board: ManifestBoard
@@ -296,6 +298,7 @@ export function Inspector({
   placed: ReadonlySet<string>
   onFocusBoard: (name: string) => void
   onDevice: (name: string, device: Device | null) => void
+  onError: (message: string) => void
   /** The Approval box, shown above the composer. */
   children?: React.ReactNode
 }) {
@@ -306,9 +309,12 @@ export function Inspector({
   const ownerOf = (name: string) => pages.find((page) => page.boards.includes(name))?.id
 
   const copy = () => {
-    void navigator.clipboard?.writeText(path)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), 1500)
+    void copyPlainText(path)
+      .then(() => {
+        setCopied(true)
+        window.setTimeout(() => setCopied(false), 1500)
+      })
+      .catch((failure: unknown) => onError(String((failure as Error)?.message ?? failure)))
   }
 
   return (

@@ -1,0 +1,441 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Workspace settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.cv-root{--pick:#14161a;--background:#ffffff;--foreground:#14161a;--card:#ffffff;--popover:#ffffff;--popover-foreground:#14161a;--secondary:#f4f4f2;--muted:#efefeb;--muted-foreground:#5a606b;--accent:#f4f4f2;--border:#e4e4e0;--border-strong:#d6d7d2;--primary:#14161a;--primary-foreground:#ffffff;--destructive:#9a2a1a;--destructive-tint:#fbe9e6;--rented:#f1ecfa;--rented-foreground:#4f2d8a;--success:#e3f1e8;--success-foreground:#1b6b3a;--warning:#fdf0e2;--warning-foreground:#8a4a0b;--info:#e8f0fb;--info-foreground:#1e4e8c;--highlight:#f2a33a;--shell:#efefed;--surface:#fafaf8;--input:#8a8f98;--ring:#14161a}
+.cv-root.dark{--pick:#14161a;--background:#111214;--foreground:#ecece8;--card:#1a1b1e;--popover:#1a1b1e;--popover-foreground:#ecece8;--secondary:#26272b;--muted:#26272b;--muted-foreground:#a3a7ae;--accent:#26272b;--border:#2d2e33;--border-strong:#3b3c42;--primary:#ecece8;--primary-foreground:#14161a;--destructive:#ff8f80;--destructive-tint:#3b1814;--rented:#281f3b;--rented-foreground:#bda7ec;--success:#15301f;--success-foreground:#86d6a6;--warning:#3b2a14;--warning-foreground:#f3b66f;--info:#14263e;--info-foreground:#93bcf0;--highlight:#f2a33a;--shell:#0b0c0d;--surface:#121315;--input:#666b74;--ring:#ecece8}
+.cs-spin{width:12px;height:12px;border-radius:50%;border:2px solid var(--border);border-top-color:var(--info-foreground);animation:cs-spin 0.8s linear infinite;flex-shrink:0}
+@keyframes cs-spin{to{transform:rotate(360deg)}}
+.cw-topbar{display:none}
+.cw-page{box-sizing:border-box;width:100%;max-width:1016px;margin:0 auto;padding:32px 28px 64px}
+.cw-shell{display:flex;align-items:flex-start;gap:32px}
+.cw-tabs{display:flex;flex-direction:column;gap:4px;width:180px;flex-shrink:0}
+.cw-tab{display:flex;align-items:center;gap:10px;height:36px;box-sizing:border-box;padding:0 10px;border:0;border-radius:8px;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.cw-content{flex:1;min-width:0;max-width:720px}
+.cw-card{display:flex;flex-direction:column;gap:6px;box-sizing:border-box;padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.cw-card-title{margin:0;font-size:15px;line-height:22px;font-weight:600}
+.cw-card-desc{margin:0;font-size:13px;line-height:20px;color:var(--muted-foreground)}
+.cw-field{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:500}
+.cw-input{height:36px;box-sizing:border-box;padding:0 10px;border:1px solid var(--input);border-radius:8px;background:var(--card);color:var(--foreground);font:inherit;font-size:13px;font-weight:400;min-width:0}
+.cw-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--primary);border-radius:8px;background:var(--primary);color:var(--primary-foreground);font:inherit;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.cw-btn-secondary{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card);color:var(--foreground);font:inherit;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.cw-btn-danger{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 12px;border:1px solid var(--destructive);border-radius:8px;background:var(--destructive-tint);color:var(--destructive);font:inherit;font-size:13px;font-weight:500;cursor:pointer;white-space:nowrap}
+.cw-link{padding:0;border:0;background:transparent;color:var(--muted-foreground);font:inherit;font-size:13px;cursor:pointer}
+.cw-muted{font-size:12px;color:var(--muted-foreground)}
+.cw-mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+.cw-workspace-icon{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:8px;background:var(--info);color:var(--info-foreground);font-size:13px;font-weight:600}
+.cw-table{width:100%;overflow:hidden;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.cw-thead{display:grid;align-items:center;padding:8px 12px;border-bottom:1px solid var(--border);background:var(--surface);font-size:12px;color:var(--muted-foreground)}
+.cw-row{display:grid;align-items:center;gap:12px;padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px}
+.cw-row:last-child{border-bottom:0}
+.cw-cell{display:flex;align-items:center;gap:8px;min-width:0}
+.cw-label{display:none}
+.cw-members-grid{grid-template-columns:minmax(150px,1.4fr) minmax(160px,1.5fr) 92px 68px 68px}
+.cw-invites-grid{grid-template-columns:minmax(180px,1fr) 104px 72px 72px}
+.cw-files-grid{grid-template-columns:minmax(150px,1.5fr) 90px 72px 110px 64px}
+.cw-audit-grid{grid-template-columns:112px 130px minmax(140px,1.2fr) minmax(120px,1fr)}
+.cw-avatar{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex-shrink:0;border-radius:50%;font-size:11px;font-weight:600}
+.cw-bar{height:8px;overflow:hidden;border-radius:8px;background:var(--muted)}
+.cw-bar-fill{height:100%;border-radius:8px}
+.cw-mini-bar{width:88px;height:6px;overflow:hidden;border-radius:6px;background:var(--muted)}
+.cw-provider-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:16px}
+.cw-provider-tile{display:flex;align-items:center;gap:10px;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--card);font-size:13px;font-weight:500}
+.cw-provider-logo{display:inline-flex;align-items:center;justify-content:center;width:30px;height:30px;flex-shrink:0;border-radius:8px;font-size:13px;font-weight:600}
+.cw-notice{display:flex;align-items:flex-start;gap:8px;box-sizing:border-box;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:12px;line-height:18px}
+.cw-select{display:inline-flex;align-items:center;gap:8px;height:34px;padding:0 10px;border:1px solid var(--border-strong);border-radius:8px;background:var(--card);color:var(--foreground);font:inherit;font-size:13px;cursor:pointer}
+.cw-overlay{position:absolute;inset:0;background:var(--foreground);opacity:0.32}
+.cw-dialog{position:absolute;top:50%;left:50%;z-index:40;box-sizing:border-box;width:420px;max-width:calc(100% - 32px);padding:20px;border:1px solid var(--border);border-radius:12px;background:var(--card);box-shadow:0 14px 36px rgba(20,22,26,0.14);transform:translate(-50%,-50%)}
+.cw-drawer{position:absolute;top:0;right:0;bottom:0;z-index:40;display:flex;flex-direction:column;width:400px;max-width:100%;border-left:1px solid var(--border);background:var(--card);box-shadow:0 14px 36px rgba(20,22,26,0.14)}
+.cw-diff-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cw-phone .cw-topbar{display:flex;align-items:center;gap:10px;height:56px;flex-shrink:0;padding:0 16px;border-bottom:1px solid var(--border);background:var(--card);font-size:14px;font-weight:600}
+.cw-phone .cw-sidebar-wrap{display:none}
+.cw-phone .cw-main{flex:1;min-width:0}
+.cw-phone .cw-page{padding:16px 16px 48px}
+.cw-phone .cw-subtitle{display:none}
+.cw-phone .cw-shell{flex-direction:column;gap:16px}
+.cw-phone .cw-tabs{width:100%;flex-direction:row;gap:6px;overflow-x:auto;padding-bottom:4px}
+.cw-phone .cw-tab{flex-shrink:0;white-space:nowrap}
+.cw-phone .cw-content{max-width:none}
+.cw-phone .cw-card{padding:16px}
+.cw-phone .cw-thead{display:none}
+.cw-phone .cw-table{border:0;background:transparent}
+.cw-phone .cw-row{display:flex;flex-direction:column;align-items:stretch;gap:6px;margin-bottom:8px;padding:12px;border:1px solid var(--border);border-radius:12px;background:var(--card)}
+.cw-phone .cw-row:last-child{margin-bottom:0}
+.cw-phone .cw-members-grid,.cw-phone .cw-invites-grid,.cw-phone .cw-files-grid,.cw-phone .cw-audit-grid{grid-template-columns:none}
+.cw-phone .cw-cell{display:block}
+.cw-phone .cw-label{display:block;margin-bottom:2px;font-size:11px;font-weight:400;color:var(--muted-foreground)}
+.cw-phone .cw-select{white-space:nowrap}
+.cw-phone .cw-filters{overflow-x:auto}
+.cw-phone .cw-drawer{width:100%}
+.cw-phone .cw-diff-grid{grid-template-columns:1fr}
+</style>
+</helmet>
+<div dir="ltr" lang="en" class="cv-root {{themeClass}} {{widthClass}}" style="position:relative;display:flex;flex-direction:{{rootDirection}};width:100%;min-height:100vh;background:var(--shell);font-family:system-ui,sans-serif;color:var(--foreground);font-size:14px;">
+<div class="cw-sidebar-wrap" style="width:264px;flex-shrink:0;--cv-h:800px;--cv-pad:0px;--cv-bg:transparent;"><dc-import name="CloudSidebar" active="settings" storage="low" theme="{{theme}}" hint-size="264px,800px"></dc-import></div>
+<header class="cw-topbar">
+<button type="button" aria-label="Open menu" style="display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted-foreground);cursor:pointer;"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path></svg></button>
+<span style="flex:1;">Acme Design</span>
+<span class="cw-workspace-icon" style="width:28px;height:28px;font-size:11px;">AD</span>
+</header>
+<main class="cw-main" style="flex:1;min-width:0;display:flex;flex-direction:column;background:var(--surface);">
+<div class="cw-page">
+<div style="display:flex;flex-direction:column;gap:4px;margin-bottom:24px;">
+<h1 style="margin:0;font-size:24px;line-height:32px;font-weight:600;">Settings</h1>
+<span class="cw-subtitle" style="font-size:13px;color:var(--muted-foreground);">Acme Design</span>
+</div>
+<div class="cw-shell">
+<nav aria-label="Settings sections" class="cw-tabs">
+<sc-for list="{{tabs}}" as="item">
+<button type="button" class="cw-tab" aria-current="{{item.current}}" style="background:{{item.bg}};color:{{item.color}};"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{item.icon}}"></path></svg><span>{{item.label}}</span></button>
+</sc-for>
+</nav>
+<div class="cw-content">
+
+<sc-if value="{{showGeneral}}" hint-placeholder-val="{{true}}">
+<section class="cw-card">
+<h2 class="cw-card-title">Workspace</h2>
+<p class="cw-card-desc">How Acme Design appears to everyone on the team.</p>
+<div style="display:flex;flex-direction:column;gap:16px;margin-top:14px;">
+<label class="cw-field"><span>Workspace name</span><input type="text" class="cw-input" value="Acme Design"></label>
+<div class="cw-field"><span>Icon</span><div style="display:flex;align-items:center;gap:10px;"><span class="cw-workspace-icon">AD</span><button type="button" class="cw-btn-secondary">Change</button></div></div>
+<label class="cw-field"><span>Workspace URL</span><span style="display:flex;align-items:center;gap:0;"><span class="cw-input cw-url-prefix" style="display:inline-flex;align-items:center;width:auto;flex-shrink:0;border-right:0;border-radius:8px 0 0 8px;background:var(--muted);color:var(--muted-foreground);">irsim.app/w/</span><input type="text" class="cw-input" value="acme-design" style="border-radius:0 8px 8px 0;"></span></label>
+</div>
+<div style="display:flex;justify-content:flex-end;margin-top:18px;"><button type="button" class="cw-btn-primary">Save</button></div>
+</section>
+<section class="cw-card" style="margin-top:24px;">
+<h2 class="cw-card-title" style="color:var(--destructive);">Danger zone</h2>
+<div style="display:flex;align-items:center;gap:16px;margin-top:6px;">
+<div style="flex:1;min-width:0;"><div style="font-size:13px;font-weight:500;">Delete workspace</div><div class="cw-muted" style="margin-top:2px;">Deletes all pages, boards and files. This cannot be undone.</div></div>
+<button type="button" class="cw-btn-danger">Delete workspace</button>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{showMembers}}" hint-placeholder-val="{{false}}">
+<section class="cw-card">
+<h2 class="cw-card-title">Invite members</h2>
+<p class="cw-card-desc">Everyone in a workspace has the same permissions.</p>
+<div style="display:flex;align-items:center;gap:8px;margin-top:12px;"><input type="email" class="cw-input" placeholder="name@example.com" style="flex:1;"><button type="button" class="cw-btn-primary">Invite</button></div>
+<sc-if value="{{invited}}" hint-placeholder-val="{{false}}">
+<div class="cw-notice" style="margin-top:12px;border-color:var(--success);background:var(--success);color:var(--success-foreground);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;margin-top:2px;"><path d="M20 6 9 17l-5-5"></path></svg><span>Invitation sent to jana@example.com</span></div>
+</sc-if>
+</section>
+<section style="margin-top:24px;">
+<div style="display:flex;align-items:baseline;gap:8px;margin-bottom:10px;"><h2 class="cw-card-title">Members</h2><span class="cw-muted">{{memberCount}}</span></div>
+<div class="cw-table">
+<div class="cw-thead cw-members-grid"><span>Member</span><span>Email</span><span>Joined</span><span>Role</span><span>Action</span></div>
+<sc-for list="{{memberRows}}" as="row">
+<div class="cw-row cw-members-grid">
+<span class="cw-cell"><span class="cw-avatar" style="background:{{row.avatarBg}};color:{{row.avatarFg}};">{{row.initials}}</span><span style="font-weight:500;">{{row.name}}</span></span>
+<span class="cw-cell"><span class="cw-label">Email</span><span class="cw-muted">{{row.email}}</span></span>
+<span class="cw-cell"><span class="cw-label">Joined</span><span class="cw-muted">{{row.joined}}</span></span>
+<span class="cw-cell"><span class="cw-label">Role</span><span>Member</span></span>
+<span class="cw-cell"><span class="cw-label">Action</span><button type="button" class="cw-link">{{row.action}}</button></span>
+</div>
+</sc-for>
+</div>
+</section>
+<section style="margin-top:24px;">
+<h2 class="cw-card-title" style="margin-bottom:10px;">Pending invitations</h2>
+<sc-if value="{{hasPending}}" hint-placeholder-val="{{true}}">
+<div class="cw-table">
+<div class="cw-thead cw-invites-grid"><span>Email</span><span>Sent</span><span></span><span></span></div>
+<sc-for list="{{pendingRows}}" as="row">
+<div class="cw-row cw-invites-grid">
+<span class="cw-cell"><span class="cw-label">Email</span><span class="cw-mono">{{row.email}}</span></span>
+<span class="cw-cell"><span class="cw-label">Sent</span><span class="cw-muted">{{row.sent}}</span></span>
+<span class="cw-cell"><span class="cw-label">Action</span><button type="button" class="cw-link">Resend</button></span>
+<span class="cw-cell"><span class="cw-label">Action</span><button type="button" class="cw-link">Revoke</button></span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{noPending}}" hint-placeholder-val="{{false}}">
+<div class="cw-table" style="padding:20px;text-align:center;color:var(--muted-foreground);font-size:13px;">No pending invitations</div>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{showAI}}" hint-placeholder-val="{{false}}">
+<section class="cw-card">
+<h2 class="cw-card-title">AI provider</h2>
+<p class="cw-card-desc">One key for the whole workspace. Every member's requests use it.</p>
+<sc-if value="{{aiNone}}" hint-placeholder-val="{{false}}">
+<div class="cw-provider-grid">
+<sc-for list="{{providers}}" as="item">
+<div class="cw-provider-tile"><span class="cw-provider-logo" style="background:{{item.bg}};color:{{item.fg}};">{{item.initial}}</span><span>{{item.name}}</span></div>
+</sc-for>
+</div>
+<div style="margin-top:16px;"><button type="button" class="cw-btn-primary">Add key</button></div>
+</sc-if>
+<sc-if value="{{aiConnected}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;align-items:center;gap:10px;margin-top:14px;">
+<span class="cw-provider-logo" style="background:var(--info);color:var(--info-foreground);">A</span>
+<span style="flex:1;font-size:13px;font-weight:500;">Anthropic</span>
+<span style="display:inline-flex;align-items:center;gap:6px;padding:4px 8px;border-radius:8px;background:var(--success);color:var(--success-foreground);font-size:12px;"><span style="width:6px;height:6px;border-radius:50%;background:var(--success-foreground);"></span>Connected</span>
+</div>
+<div style="display:flex;flex-direction:column;gap:8px;margin-top:16px;">
+<div style="display:flex;align-items:baseline;gap:8px;"><span class="cw-muted" style="width:76px;flex-shrink:0;">API key</span><code class="cw-mono" style="color:var(--foreground);">sk-ant-…a1b2</code></div>
+<div style="display:flex;align-items:baseline;gap:8px;"><span class="cw-muted" style="width:76px;flex-shrink:0;">Added by</span><span class="cw-muted">Alex Morgan on 02 Apr 2026</span></div>
+<label class="cw-field"><span>Default model</span><button type="button" role="combobox" aria-expanded="false" style="height:36px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--input);border-radius:8px;background:var(--card);color:var(--foreground);font:inherit;font-size:13px;cursor:pointer;"><span style="flex:1;text-align:left;" class="cw-mono">claude-sonnet-4-5</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted-foreground);"><path d="m6 9 6 6 6-6"></path></svg></button></label>
+</div>
+<div style="display:flex;align-items:center;gap:8px;margin-top:16px;"><button type="button" class="cw-btn-primary"><sc-if value="{{testing}}" hint-placeholder-val="{{false}}"><span class="cs-spin" style="border-top-color:var(--primary-foreground);"></span></sc-if><span>{{testButtonLabel}}</span></button><button type="button" class="cw-btn-secondary">Replace key</button><button type="button" class="cw-btn-secondary">Remove</button></div>
+</sc-if>
+<sc-if value="{{aiConnected}}" hint-placeholder-val="{{true}}">
+<section style="display:flex;flex-direction:column;gap:10px;box-sizing:border-box;padding:16px;border:1px solid var(--border);border-radius:12px;background:var(--card);">
+<div style="display:flex;align-items:center;gap:8px;"><h3 style="flex:1;margin:0;font-size:13px;font-weight:600;">{{testTitle}}</h3><span class="cw-muted">{{testTime}}</span></div>
+<sc-for list="{{checks}}" as="row">
+<div style="display:flex;align-items:center;gap:10px;">
+<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;flex-shrink:0;border-radius:50%;background:{{row.bg}};color:{{row.color}};">
+<sc-if value="{{row.ok}}" hint-placeholder-val="{{true}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg></sc-if>
+<sc-if value="{{row.wait}}" hint-placeholder-val="{{false}}"><span class="cs-spin"></span></sc-if>
+<sc-if value="{{row.fail}}" hint-placeholder-val="{{false}}"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></sc-if>
+</span>
+<span style="flex:1;font-size:13px;">{{row.title}}</span>
+<span class="cw-muted">{{row.statusLabel}}</span>
+</div>
+</sc-for>
+<sc-if value="{{aiFailed}}" hint-placeholder-val="{{false}}">
+<div class="cw-notice" style="margin-top:4px;border-color:var(--destructive-tint);background:var(--destructive-tint);color:var(--destructive);"><span>The model did not return a tool call. Pick a model that supports tools.</span></div>
+</sc-if>
+</section>
+<p class="cw-muted" style="margin:12px 0 0;">This month: 1.2M input tokens, 310K output tokens</p>
+</sc-if>
+</section>
+</sc-if>
+
+<sc-if value="{{showStorage}}" hint-placeholder-val="{{false}}">
+<section class="cw-card">
+<div style="display:flex;align-items:baseline;gap:8px;"><h2 class="cw-card-title" style="flex:1;">Storage</h2><span class="cw-muted">{{usageText}}</span></div>
+<div class="cw-bar" style="margin-top:12px;"><div class="cw-bar-fill" style="width:{{usageWidth}};background:{{usageColor}};"></div></div>
+<sc-if value="{{storageFull}}" hint-placeholder-val="{{false}}">
+<div class="cw-notice" style="margin-top:14px;border-color:var(--destructive-tint);background:var(--destructive-tint);color:var(--destructive);"><span>Uploads are blocked until you free space.</span></div>
+</sc-if>
+<p class="cw-muted" style="margin:12px 0 0;">Paid plans with more storage are coming.</p>
+</section>
+<section style="margin-top:24px;">
+<h2 class="cw-card-title" style="margin-bottom:10px;">Breakdown</h2>
+<div class="cw-card" style="gap:12px;">
+<sc-for list="{{breakdown}}" as="row">
+<div style="display:flex;align-items:center;gap:12px;"><span style="flex:1;font-size:13px;">{{row.name}}</span><span class="cw-mini-bar"><span class="cw-bar-fill" style="display:block;width:{{row.width}};background:{{row.color}};"></span></span><span class="cw-muted" style="width:56px;text-align:right;">{{row.size}}</span></div>
+</sc-for>
+</div>
+</section>
+<section style="margin-top:24px;">
+<h2 class="cw-card-title" style="margin-bottom:10px;">Largest files</h2>
+<div class="cw-table">
+<div class="cw-thead cw-files-grid"><span>Name</span><span>Type</span><span>Size</span><span>Uploaded by</span><span></span></div>
+<sc-for list="{{files}}" as="row">
+<div class="cw-row cw-files-grid">
+<span class="cw-cell"><span class="cw-label">Name</span><span class="cw-mono" style="font-weight:500;">{{row.name}}</span></span>
+<span class="cw-cell"><span class="cw-label">Type</span><span class="cw-muted">{{row.type}}</span></span>
+<span class="cw-cell"><span class="cw-label">Size</span><span class="cw-muted">{{row.size}}</span></span>
+<span class="cw-cell"><span class="cw-label">Uploaded by</span><span class="cw-muted">{{row.by}}</span></span>
+<span class="cw-cell"><span class="cw-label">Action</span><button type="button" class="cw-link">Delete</button></span>
+</div>
+</sc-for>
+</div>
+</section>
+</sc-if>
+
+<sc-if value="{{showAudit}}" hint-placeholder-val="{{false}}">
+<div class="cw-filters" style="display:flex;align-items:center;gap:8px;">
+<button type="button" class="cw-select"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted-foreground);"><path d="M19 21v-2a4 4 0 0 0 -4 -4H9a4 4 0 0 0 -4 4v2M8 7a4 4 0 1 0 8 0a4 4 0 1 0 -8 0"></path></svg><span>Member: All members</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted-foreground);"><path d="m6 9 6 6 6-6"></path></svg></button>
+<button type="button" class="cw-select"><span>Action: All actions</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted-foreground);"><path d="m6 9 6 6 6-6"></path></svg></button>
+<button type="button" class="cw-select"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted-foreground);"><rect x="3" y="5" width="18" height="16" rx="2"></rect><path d="M8 3v4M16 3v4M3 11h18"></path></svg><span>Last 30 days</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color:var(--muted-foreground);"><path d="m6 9 6 6 6-6"></path></svg></button>
+</div>
+<sc-if value="{{auditEmpty}}" hint-placeholder-val="{{false}}">
+<div class="cw-table" style="display:flex;flex-direction:column;align-items:center;gap:8px;padding:48px 20px;margin-top:16px;text-align:center;">
+<span style="display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:10px;background:var(--muted);color:var(--muted-foreground);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"></path></svg></span>
+<span style="font-size:14px;font-weight:600;">No activity yet</span>
+<span class="cw-muted">Actions from your team appear here.</span>
+</div>
+</sc-if>
+<sc-if value="{{hasActivity}}" hint-placeholder-val="{{true}}">
+<div class="cw-table" style="margin-top:16px;">
+<div class="cw-thead cw-audit-grid"><span>When</span><span>Member</span><span>Action</span><span>Target</span></div>
+<sc-for list="{{activity}}" as="row">
+<div class="cw-row cw-audit-grid">
+<span class="cw-cell"><span class="cw-label">When</span><span class="cw-muted">{{row.when}}</span></span>
+<span class="cw-cell"><span class="cw-label">Member</span><span>{{row.member}}</span></span>
+<span class="cw-cell"><span class="cw-label">Action</span><button type="button" class="cw-link" style="color:var(--foreground);text-align:left;">{{row.action}}</button></span>
+<span class="cw-cell"><span class="cw-label">Target</span><span class="cw-muted">{{row.target}}</span></span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+
+</div>
+</div>
+</div>
+</main>
+
+<sc-if value="{{deleteConfirm}}" hint-placeholder-val="{{false}}">
+<div class="cw-overlay"></div>
+<div class="cw-dialog" role="dialog" aria-modal="true" aria-label="Delete workspace">
+<h2 style="margin:0;font-size:16px;font-weight:600;">Delete workspace</h2>
+<p class="cw-muted" style="margin:8px 0 0;">Deletes all pages, boards and files. This cannot be undone.</p>
+<label class="cw-field" style="margin-top:16px;"><span>Type Acme Design to confirm</span><input type="text" class="cw-input" value="Acme Design"></label>
+<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:20px;"><button type="button" class="cw-btn-secondary">Cancel</button><button type="button" class="cw-btn-danger">Delete workspace</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{removeConfirm}}" hint-placeholder-val="{{false}}">
+<div class="cw-overlay"></div>
+<div class="cw-dialog" role="dialog" aria-modal="true" aria-label="Remove member">
+<h2 style="margin:0;font-size:16px;font-weight:600;">Remove Sara Khaled?</h2>
+<p class="cw-muted" style="margin:8px 0 0;">They lose access to Acme Design right away.</p>
+<div style="display:flex;justify-content:flex-end;gap:8px;margin-top:20px;"><button type="button" class="cw-btn-secondary">Cancel</button><button type="button" class="cw-btn-danger">Remove</button></div>
+</div>
+</sc-if>
+
+<sc-if value="{{auditDiff}}" hint-placeholder-val="{{false}}">
+<div class="cw-overlay"></div>
+<aside class="cw-drawer" role="dialog" aria-modal="true" aria-label="Change details">
+<div style="display:flex;align-items:center;gap:8px;padding:16px;border-bottom:1px solid var(--border);"><h2 style="flex:1;margin:0;font-size:15px;font-weight:600;">Change details</h2><button type="button" aria-label="Close" style="width:28px;height:28px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--muted-foreground);cursor:pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"></path></svg></button></div>
+<div style="display:flex;flex-direction:column;gap:16px;padding:20px;overflow:auto;">
+<div style="display:flex;flex-direction:column;gap:4px;"><span style="font-size:15px;font-weight:600;">Changed token --accent</span><span class="cw-muted">ui-tokens.css</span><span class="cw-muted">Yesterday, 16:20 · Alex Morgan</span></div>
+<div class="cw-diff-grid">
+<div style="display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);"><span class="cw-muted">Before</span><span style="height:28px;border-radius:8px;background:var(--border);"></span><code class="cw-mono">#e4e4e0</code></div>
+<div style="display:flex;flex-direction:column;gap:8px;box-sizing:border-box;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface);"><span class="cw-muted">After</span><span style="height:28px;border-radius:8px;background:var(--border-strong);"></span><code class="cw-mono">#d6d7d2</code></div>
+</div>
+</div>
+</aside>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"width":{"editor":"enum","default":"desktop","options":["desktop","phone"]},"tab":{"editor":"enum","default":"general","options":["general","members","ai","storage","audit"]},"state":{"editor":"enum","default":"default","options":["default","empty","invite-sent","remove-confirm","delete-confirm","saved","testing","failed","full","diff"]},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const { theme, width, tab, state } = this.props
+    const phone = width === 'phone'
+    const general = tab === 'general'
+    const membersTab = tab === 'members'
+    const aiTab = tab === 'ai'
+    const storageTab = tab === 'storage'
+    const auditTab = tab === 'audit'
+    const deleteConfirm = general && state === 'delete-confirm'
+    const membersEmpty = membersTab && state === 'empty'
+    const invited = membersTab && state === 'invite-sent'
+    const removeConfirm = membersTab && state === 'remove-confirm'
+    const aiNone = aiTab && state === 'empty'
+    const testing = aiTab && state === 'testing'
+    const aiFailed = aiTab && state === 'failed'
+    const aiConnected = aiTab && !aiNone
+    const storageFull = storageTab && state === 'full'
+    const auditEmpty = auditTab && state === 'empty'
+    const auditDiff = auditTab && state === 'diff'
+    const icons = {
+      general: 'M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915M9 12a3 3 0 1 0 6 0a3 3 0 1 0 -6 0',
+      members: 'M16 21v-2a4 4 0 0 0 -4 -4H6a4 4 0 0 0 -4 4v2M9 11a4 4 0 1 0 0 -8a4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0 -3 -3.87M16 3.13a4 4 0 0 1 0 7.75',
+      ai: 'm12 3 -1.9 5.8 -5.8 1.9 5.8 1.9 1.9 5.8 1.9 -5.8 5.8 -1.9 -5.8 -1.9zM5 3v4M3 5h4M19 17v4M17 19h4',
+      storage: 'M22 12H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0 -1.79 1.11zM6 16h.01M10 16h.01',
+      audit: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+    }
+    const tabKeys = ['general', 'members', 'ai', 'storage', 'audit']
+    const tabLabels = { general: 'General', members: 'Members', ai: 'AI', storage: 'Storage', audit: 'Audit log' }
+    const tabs = tabKeys.map((key) => ({
+      current: tab === key ? 'page' : 'false',
+      icon: icons[key],
+      label: tabLabels[key],
+      bg: tab === key ? 'var(--secondary)' : 'transparent',
+      color: tab === key ? 'var(--foreground)' : 'var(--muted-foreground)',
+    }))
+    const memberRows = [
+      { name: 'Alex Morgan (you)', initials: 'AM', email: 'alex@acme.design', joined: '12 Mar 2026', action: 'Leave', avatarBg: 'var(--info)', avatarFg: 'var(--info-foreground)' },
+      { name: 'Sara Khaled', initials: 'SK', email: 'sara@acme.design', joined: '18 Mar 2026', action: 'Remove', avatarBg: 'var(--success)', avatarFg: 'var(--success-foreground)' },
+      { name: 'Omar Nabil', initials: 'ON', email: 'omar@acme.design', joined: '02 Apr 2026', action: 'Remove', avatarBg: 'var(--warning)', avatarFg: 'var(--warning-foreground)' },
+      { name: 'Lina Haddad', initials: 'LH', email: 'lina@acme.design', joined: '21 Apr 2026', action: 'Remove', avatarBg: 'var(--rented)', avatarFg: 'var(--rented-foreground)' },
+    ]
+    const pendingRows = [{ email: 'jana@example.com', sent: '14 May 2026' }]
+    const providers = [
+      { name: 'Anthropic', initial: 'A', bg: 'var(--info)', fg: 'var(--info-foreground)' },
+      { name: 'OpenAI', initial: 'O', bg: 'var(--success)', fg: 'var(--success-foreground)' },
+      { name: 'OpenRouter', initial: 'R', bg: 'var(--rented)', fg: 'var(--rented-foreground)' },
+      { name: 'Google Gemini', initial: 'G', bg: 'var(--warning)', fg: 'var(--warning-foreground)' },
+      { name: 'OpenAI-compatible', initial: '+', bg: 'var(--muted)', fg: 'var(--foreground)' },
+    ]
+    const checkDefs = [
+      { title: 'Models list', status: 'ok' },
+      { title: 'Tool calls', status: aiFailed ? 'fail' : 'ok' },
+      { title: 'Images', status: 'ok' },
+    ]
+    const tones = {
+      ok: { bg: 'var(--success)', color: 'var(--success-foreground)', label: 'Passed' },
+      wait: { bg: 'var(--info)', color: 'var(--info-foreground)', label: 'Running' },
+      fail: { bg: 'var(--destructive-tint)', color: 'var(--destructive)', label: 'Failed' },
+    }
+    const checks = checkDefs.map((row) => {
+      const status = testing ? 'wait' : row.status
+      return { title: row.title, status, ...tones[status], ok: status === 'ok', wait: status === 'wait', fail: status === 'fail', statusLabel: tones[status].label }
+    })
+    const breakdown = [
+      { name: 'Boards', size: '18.4 MB', width: '18.4%', color: 'var(--primary)' },
+      { name: 'Images', size: '15.1 MB', width: '15.1%', color: 'var(--info-foreground)' },
+      { name: 'Thumbnails', size: '6.2 MB', width: '6.2%', color: 'var(--success-foreground)' },
+      { name: 'Skills and context', size: '2.6 MB', width: '2.6%', color: 'var(--highlight)' },
+    ]
+    const files = [
+      { name: 'hero.png', type: 'Image', size: '6.8 MB', by: 'Sara Khaled' },
+      { name: 'team-photo.jpg', type: 'Image', size: '4.2 MB', by: 'Omar Nabil' },
+      { name: 'landing.dc.html', type: 'Board', size: '3.1 MB', by: 'Alex Morgan' },
+      { name: 'context.md', type: 'Context', size: '1.6 MB', by: 'Lina Haddad' },
+    ]
+    const activity = [
+      { when: 'Today, 09:42', member: 'Alex Morgan', action: 'Replaced the AI key', target: 'Workspace settings' },
+      { when: 'Today, 08:15', member: 'Sara Khaled', action: 'Invited jana@example.com', target: 'Members' },
+      { when: 'Yesterday, 16:20', member: 'Alex Morgan', action: 'Changed token --accent', target: 'ui-tokens.css' },
+      { when: '26 May, 11:05', member: 'Omar Nabil', action: 'Deleted image hero.png', target: 'Files' },
+      { when: '25 May, 14:32', member: 'Lina Haddad', action: 'Renamed page', target: 'Checkout' },
+    ]
+    return {
+      themeClass: theme === 'dark' ? 'dark' : '',
+      widthClass: phone ? 'cw-phone' : 'cw-desktop',
+      rootDirection: phone ? 'column' : 'row',
+      tabs,
+      showGeneral: general,
+      showMembers: membersTab,
+      showAI: aiTab,
+      showStorage: storageTab,
+      showAudit: auditTab,
+      deleteConfirm,
+      invited,
+      removeConfirm,
+      memberRows: membersEmpty ? memberRows.slice(0, 1) : memberRows,
+      memberCount: membersEmpty ? '1 member' : '4 members',
+      hasPending: !membersEmpty,
+      noPending: membersEmpty,
+      pendingRows,
+      aiNone,
+      aiConnected,
+      testing,
+      aiFailed,
+      testButtonLabel: testing ? 'Testing' : 'Test',
+      testTitle: testing ? 'Testing connection' : 'Last test',
+      testTime: testing ? 'Running now' : '02 Apr 2026, 10:14',
+      checks,
+      storageFull,
+      usageText: storageFull ? '100 MB of 100 MB used' : '42.3 MB of 100 MB used',
+      usageWidth: storageFull ? '100%' : '42.3%',
+      usageColor: storageFull ? 'var(--destructive)' : 'var(--primary)',
+      breakdown,
+      files,
+      auditEmpty,
+      hasActivity: !auditEmpty,
+      activity,
+      auditDiff,
+    }
+  }
+}
+</script>
+</body>
+</html>

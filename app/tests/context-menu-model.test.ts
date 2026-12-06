@@ -33,6 +33,13 @@ describe('menuGroups', () => {
     expect(groups[2]?.[0]?.children?.map((item) => item.id)).toEqual(['create-section'])
   })
 
+  it('disables Copy as HTML until the source is loaded, so the click can copy at once', () => {
+    const html = (sourceLoading: boolean) =>
+      run({ sourceLoading })[2]?.[1]?.children?.find((item) => item.id === 'copy-html')
+    expect(html(true)).toMatchObject({ disabled: true, busy: true })
+    expect(html(false)?.disabled).toBeUndefined()
+  })
+
   it('keeps Ask the agent disabled and hides Generate variants with no session', () => {
     const groups = run({ connected: false })
     expect(ids(groups)).toEqual([['ask-agent'], ['play', 'comment'], ['section', 'copy']])
