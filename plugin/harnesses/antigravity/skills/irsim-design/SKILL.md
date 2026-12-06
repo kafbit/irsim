@@ -97,7 +97,7 @@ Board entry:
 | `interactive` | boolean | no | Overrides the guess whether the board is a prototype. |
 | `expand` | string | no | `"fill"` makes it a web page in full screen play. |
 | `device` | string | no | `"phone"`, `"tablet"` or `"none"`. Draws a device body outside the board size; guessed from size when omitted. |
-| `variantOf`, `variantLabel` | string | no | Written by the Variants feature. Do not write them. |
+| `variantOf`, `variantLabel` | string | no | Names the base board and the variant's label. Set when generating variants of a board so they are comparable in irsim. |
 | `baseHash` | string | no | Written by the canvas. Do not write it. |
 
 Section entry:
@@ -110,7 +110,7 @@ Section entry:
 | `color` | string | no | `gray` (default), `blue`, `green`, `amber`, `purple` or `red`. |
 | `x`, `y`, `width`, `height` | number | no | A stored area. All four or none. Written by the canvas. |
 | `layout` | object | no | `{ "mode": "wrap", "gap": 0 to 400 }`. Written by the canvas. |
-| `variantOf`, `baseSection` | string | no | Written by the Variants feature. Do not write them. |
+| `variantOf`, `baseSection` | string | no | `variantOf` names the base board when this section holds variants; `baseSection` preserves the base board's previous section. |
 
 A complete 2-page example (the fields marked filled are left out on purpose):
 
