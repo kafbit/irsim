@@ -139,16 +139,7 @@ export function InspectorColumn({
   )
 }
 
-/** Nothing selected: the composer stays at the bottom, the body is one hint. */
-export function InspectorEmpty() {
-  return (
-    <p className="m-0 text-sm text-muted-foreground">
-      Pick a board on the canvas to see it, or ask the agent about the page.
-    </p>
-  )
-}
-
-/** Several boards selected: the names, the Section menu and the shared section details. */
+/** Several boards selected: the Section menu and shared section actions. */
 export function InspectorMulti({
   names,
   boards,
@@ -281,7 +272,7 @@ function ImportsList({
   )
 }
 
-/** The selected board: title, approval box, the composer scoped to it, collapsible details and a link to play it full screen. */
+/** The selected board: approval box, frame size and device, collapsible details, variants and a link to play it full screen. */
 export function Inspector({
   board,
   pageId,
@@ -299,7 +290,7 @@ export function Inspector({
   onFocusBoard: (name: string) => void
   onDevice: (name: string, device: Device | null) => void
   onError: (message: string) => void
-  /** The Approval box, shown above the composer. */
+  /** The Approval box, shown above the Frame section. */
   children?: React.ReactNode
 }) {
   const [copied, setCopied] = useState(false)

@@ -24,6 +24,25 @@ export const askScope = (scope: ComposerScope): AskScope => {
   return { scope: 'page' }
 }
 
+export const composerScopeFor = ({
+  pageTitle,
+  selectedNames,
+  board,
+  section,
+}: {
+  pageTitle: string
+  selectedNames: string[]
+  board?: { name: string; title: string } | undefined
+  section?: { id: string; title: string } | undefined
+}): ComposerScope =>
+  section && selectedNames.length > 0
+    ? { kind: 'section', id: section.id, title: section.title }
+    : selectedNames.length > 1
+      ? { kind: 'boards', names: selectedNames }
+      : board
+        ? { kind: 'board', name: board.name, title: board.title }
+        : { kind: 'page', title: pageTitle }
+
 export const canSend = (input: {
   text: string
   sessionId: string | null

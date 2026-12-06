@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { MIN_W } from '../src/canvas/frame-edit'
-import { tuneMove, tuneResize } from '../src/canvas/snap'
+import { sectionSnapTargets, tuneMove, tuneResize } from '../src/canvas/snap'
 
 const options = { step: 0, snap: true, threshold: 6 }
 const other = { x: 1000, y: 0, width: 400, height: 300 }
@@ -125,5 +125,38 @@ describe('a section among frames and sections', () => {
     const result = tuneResize(resized, 'e', [near], options)
     expect(result.rect.width).toBe(MIN_W)
     expect(result.guides).toEqual([])
+  })
+
+  it('excludes both ancestor and descendant sections from snap targets', () => {
+    const parentBounds = { x: 100, y: 100, width: 600, height: 400 }
+    const subBounds = { x: 140, y: 160, width: 240, height: 200 }
+    const siblingBounds = { x: 800, y: 100, width: 300, height: 240 }
+    const looseBoard = { name: 'Loose', x: 1200, y: 100, width: 200, height: 160 }
+    const carriedBoard = { name: 'Card', x: 164, y: 184, width: 192, height: 140 }
+    const sections = [
+      { section: { id: 'checkout', title: 'Checkout' }, bounds: parentBounds },
+      { section: { id: 'details', title: 'Details', parent: 'checkout' }, bounds: subBounds },
+      { section: { id: 'reports', title: 'Reports' }, bounds: siblingBounds },
+    ]
+    expect(
+      sectionSnapTargets('details', ['Card'], [looseBoard, carriedBoard], sections),
+    ).toEqual([
+      { x: 1200, y: 100, width: 200, height: 160 },
+      siblingBounds,
+    ])
+    expect(
+      sectionSnapTargets('checkout', ['Card'], [looseBoard, carriedBoard], sections),
+    ).toEqual([
+      { x: 1200, y: 100, width: 200, height: 160 },
+      siblingBounds,
+    ])
+  })
+
+  it('snaps a dragged section by its outer box rather than its inset member boards', () => {
+    const table = { x: 40, y: 520, width: 320, height: 260 }
+    const sectionBox = { x: 400, y: 523, width: 480, height: 248 }
+    const result = tuneMove([sectionBox], [table], options)
+    expect({ dx: result.dx, dy: result.dy }).toEqual({ dx: 0, dy: -3 })
+    expect(result.guides).toEqual([{ axis: 'y', at: 520, from: 40, to: 880 }])
   })
 })

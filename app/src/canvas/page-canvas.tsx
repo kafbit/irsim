@@ -26,8 +26,8 @@ import { editsOf, type Move } from './frame-edit'
 import { boardsInRect, buildPageLayout, type Rect } from './geometry'
 import { ArrangeDialog } from './arrange-dialog'
 import { AgentComposer } from './composer'
-import type { ComposerScope } from './composer-model'
-import { Inspector, InspectorColumn, InspectorEmpty, InspectorMulti } from './inspector'
+import { composerScopeFor } from './composer-model'
+import { Inspector, InspectorColumn, InspectorMulti } from './inspector'
 import { Marquee } from './marquee'
 import { noticeFor } from './history'
 import { isVisible } from './mount-policy'
@@ -558,7 +558,6 @@ export function PageCanvas({
     const section = sectionOf[selectedBoard.name]
     return { ...rest, ...(section === undefined ? {} : { section }), ...selectedRect }
   }, [sectionOf, selectedBoard, selectedRect])
-  /** What the composer at the bottom of the right sidebar sends about. */
   /** A section row in the sidebar moves the camera to the box the canvas draws. */
   const focusSection = useCallback(
     (id: string) => {
@@ -567,12 +566,6 @@ export function PageCanvas({
     },
     [cameraActions, placedSectionList],
   )
-  const composerScope: ComposerScope =
-    selection.names.length > 1
-      ? { kind: 'boards', names: selection.names }
-      : inspectorBoard
-        ? { kind: 'board', name: inspectorBoard.name, title: inspectorBoard.title }
-        : { kind: 'page', title: manifest.title }
   const sidebarBoards = useMemo(
     () => withMembership(manifest.boards, sectionOf),
     [manifest.boards, sectionOf],
@@ -700,6 +693,16 @@ export function PageCanvas({
       ? placed.section.id
       : null
   }, [placedSectionList, selectedSection, selection.names])
+  const activeSection = sectionSelected
+    ? sections.find((candidate) => candidate.id === sectionSelected)
+    : undefined
+  /** What the composer at the bottom of the right sidebar sends about. */
+  const composerScope = composerScopeFor({
+    pageTitle: manifest.title,
+    selectedNames: selection.names,
+    board: inspectorBoard,
+    section: activeSection,
+  })
   const pending = useMemo(
     () =>
       pendingOf(
@@ -840,9 +843,10 @@ export function PageCanvas({
     else if (id === 'rename-page') setPagePopover({ kind: 'rename', x, y })
     else if (id === 'change-icon') setPagePopover({ kind: 'icon', x, y })
     else if (id === 'ask-agent') {
-      if (sidebarShown) setAskFocus((count) => count + 1)
+      if (!panelOpen && !inspectorCollapsed) setAskFocus((count) => count + 1)
       else {
-        setSidebarShown(true)
+        setPanelOpen(false)
+        setInspectorCollapsed(false)
         window.setTimeout(() => setAskFocus((count) => count + 1), 0)
       }
     } else if (id === 'arrange' && wholeSection) setArrangeFor(wholeSection)
@@ -880,13 +884,18 @@ export function PageCanvas({
       changeTool('comment')
       commentOnBoard(first)
     } else if (id === 'variants' && first) {
+      const mounted =
+        !panelOpen &&
+        !inspectorCollapsed &&
+        sectionSelected === null &&
+        selection.names.length === 1 &&
+        selection.names[0] === first
       dispatch({ type: 'select', name: first })
+      setSelectedSection(null)
       setPanelOpen(false)
-      if (sidebarShown) setVariantsOpen((count) => count + 1)
-      else {
-        setSidebarShown(true)
-        window.setTimeout(() => setVariantsOpen((count) => count + 1), 0)
-      }
+      setInspectorCollapsed(false)
+      if (mounted) setVariantsOpen((count) => count + 1)
+      else window.setTimeout(() => setVariantsOpen((count) => count + 1), 0)
     } else if (id === 'create-section') createSection(names, false)
     else if (id === 'create-sub-section') createSection(direct, true)
     else if (id === 'rename-section' && wholeSection) setRenaming(wholeSection)
@@ -1133,7 +1142,7 @@ export function PageCanvas({
           }
           composer={
             <AgentComposer
-              key={`composer:${composerScope.kind}:${selection.names.join(',')}`}
+              key={`composer:${composerScope.kind}:${composerScope.kind === 'section' ? composerScope.id : selection.names.join(',')}`}
               page={manifest.id}
               scope={composerScope}
               narrow
@@ -1173,9 +1182,7 @@ export function PageCanvas({
                 />
               ) : null}
             </Inspector>
-          ) : (
-            <InspectorEmpty />
-          )}
+          ) : null}
         </InspectorColumn>
       )}
       </div>

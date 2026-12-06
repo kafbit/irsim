@@ -12,7 +12,7 @@ import { readMovePrefs } from './move-prefs'
 import { SECTION_TONES } from './section-colors'
 import { type LiveSection, type LiveSections } from './section-paint'
 import { type PlacedSection, SECTION_LABEL } from './sections'
-import { type Guide, SNAP_DISTANCE, tuneMove, tuneResize } from './snap'
+import { type Guide, sectionSnapTargets, SNAP_DISTANCE, tuneMove, tuneResize } from './snap'
 
 const DRAG_THRESHOLD = 3
 const LABEL_Z_BASE = 50
@@ -124,25 +124,8 @@ export const SectionLayer = memo(function SectionLayer({
   }
   const maxDepth = sections.reduce((deepest, { depth }) => Math.max(deepest, depth), 0)
 
-  /**
-   * What a section being dragged snaps to: every frame it does not carry, and every section outside
-   * its own subtree, so a sub-section is not held against its parent.
-   */
-  const snapTargets = (id: string, carried: string[]): Rect[] => {
-    const parentOf = new Map(sections.map((entry) => [entry.section.id, entry.section.parent]))
-    const shares = (candidate: string) => {
-      let current: string | undefined = candidate
-      while (current !== undefined) {
-        if (current === id) return true
-        current = parentOf.get(current)
-      }
-      return false
-    }
-    return [
-      ...boards.filter((board) => !carried.includes(board.name)).map(rectOf),
-      ...sections.filter((entry) => !shares(entry.section.id)).map((entry) => rectOf(entry.bounds)),
-    ]
-  }
+  const snapTargets = (id: string, carried: string[]): Rect[] =>
+    sectionSnapTargets(id, carried, boards, sections)
 
   const press = (event: PointerEvent<HTMLElement>, placed: PlacedSection) => {
     if (event.button !== 0 || !movable) return
@@ -203,7 +186,7 @@ export const SectionLayer = memo(function SectionLayer({
       let guides: Guide[] = []
       let shift = { dx: 0, dy: 0 }
       if (!(free || (!prefs.snap && prefs.step === 0))) {
-        const tuned = tuneMove(raw.map(({ rect }) => rect), others, tuning)
+        const tuned = tuneMove([moveRect(placed.bounds, dx / k, dy / k)], others, tuning)
         shift = { dx: tuned.dx, dy: tuned.dy }
         guides = tuned.guides
       }

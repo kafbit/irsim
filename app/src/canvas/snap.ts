@@ -1,5 +1,7 @@
 import { type Handle, MIN_H, MIN_W } from './frame-edit'
 import { boundsOf, type Rect } from './geometry'
+import { ancestorsOf, subtreeOf } from './sections'
+import type { CanvasSection } from './types'
 
 export const SNAP_DISTANCE = 6
 
@@ -148,4 +150,21 @@ export function tuneResize(
     guideAt(edge === 'left' || edge === 'right' ? 'x' : 'y', edges[edge], rect, others),
   )
   return { rect, guides }
+}
+
+const rectOf = ({ x, y, width, height }: Rect): Rect => ({ x, y, width, height })
+
+export function sectionSnapTargets(
+  id: string,
+  carried: readonly string[],
+  boards: readonly (Rect & { name: string })[],
+  sections: readonly { section: CanvasSection; bounds: Rect }[],
+): Rect[] {
+  const list = sections.map((entry) => entry.section)
+  const excluded = new Set([...subtreeOf(id, list), ...ancestorsOf(id, list)])
+  const moved = new Set(carried)
+  return [
+    ...boards.filter((board) => !moved.has(board.name)).map(rectOf),
+    ...sections.filter((entry) => !excluded.has(entry.section.id)).map((entry) => rectOf(entry.bounds)),
+  ]
 }
