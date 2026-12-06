@@ -415,7 +415,9 @@ const serve = async (args) => {
   let active = null
   let pidFile = null
   let movedTo = null
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+  const detached = process.env.IRSIM_DETACHED === '1'
+  if (detached) process.on('SIGHUP', () => {})
+  for (const signal of detached ? ['SIGINT', 'SIGTERM'] : ['SIGINT', 'SIGTERM', 'SIGHUP'])
     process.on(signal, () => {
       movedTo = null
       active?.kill(signal)

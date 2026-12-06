@@ -162,4 +162,46 @@ cp "${archive}" "$dir/${asset}"
     expect(readlinkSync(join(prefix, 'current'))).toBe('1.0.2')
     expect(existsSync(join(prefix, '1.0.1', '.pids', String(process.pid)))).toBe(true)
   })
+
+  it('ignores SIGHUP when started detached and still stops on SIGTERM', async () => {
+    const readyFile = join(dir, 'ready')
+    makeVersion(
+      prefix,
+      '1.0.0',
+      `
+import { writeFileSync } from 'node:fs'
+writeFileSync(${JSON.stringify(readyFile)}, 'ok')
+const keep = setInterval(() => {}, 1000)
+process.on('SIGTERM', () => { clearInterval(keep); process.exit(0) })
+`,
+    )
+    symlinkSync('1.0.0', join(prefix, 'current'))
+    const port = await freePort()
+    const child = spawn(
+      'node',
+      [join(prefix, '1.0.0', 'bin', 'irsim'), 'serve', '--port', String(port), '--design-dir', join(project, 'design')],
+      { cwd: project, env: { ...process.env, IRSIM_PORT: '', IRSIM_DETACHED: '1' }, stdio: 'ignore' },
+    )
+    let exited = false
+    const closed = new Promise<number | null>((done) => {
+      child.on('exit', (code) => {
+        exited = true
+        done(code)
+      })
+    })
+    try {
+      const deadline = Date.now() + 3_000
+      while (!existsSync(readyFile) && Date.now() < deadline) {
+        await new Promise((done) => setTimeout(done, 20))
+      }
+      expect(existsSync(readyFile)).toBe(true)
+      child.kill('SIGHUP')
+      await new Promise((done) => setTimeout(done, 150))
+      expect(exited).toBe(false)
+      child.kill('SIGTERM')
+      expect(await closed).toBe(0)
+    } finally {
+      child.kill('SIGKILL')
+    }
+  })
 })

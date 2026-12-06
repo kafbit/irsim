@@ -14,6 +14,8 @@ const START_TIMEOUT_MS = 30_000
 const START_STEP_MS = 500
 const PROBE_TIMEOUT_MS = 400
 const HEARTBEAT_MS = 15_000
+const RECOVERY_MAX_FAILURES = 5
+const RECOVERY_MAX_BACKOFF_MS = 300_000
 
 export const AGENT_NAMES = {
   'claude-code': 'Claude Code',
@@ -200,21 +202,49 @@ const health = async (port) => {
 
 const launcher = () => join(dirname(dirname(new URL(import.meta.url).pathname)), 'irsim')
 
-const ensureServer = async (root) => {
+const ensureServer = async (root, { shouldStop } = {}) => {
   const port = await canvasPort(root)
   if (await health(port)) return port
+  let failed = false
+  let wake = () => {}
+  const markFailed = () => {
+    failed = true
+    wake()
+  }
   try {
     const child = spawn(process.execPath, [launcher(), 'serve'], {
       cwd: root,
       detached: true,
       stdio: 'ignore',
+      env: { ...process.env, IRSIM_DETACHED: '1' },
+    })
+    child.on('error', markFailed)
+    child.on('exit', (code) => {
+      if (code !== 0) markFailed()
     })
     child.unref()
-  } catch {}
+  } catch {
+    failed = true
+  }
   for (let waited = 0; waited < START_TIMEOUT_MS; waited += START_STEP_MS) {
-    await new Promise((done) => setTimeout(done, START_STEP_MS))
+    if (shouldStop?.()) return null
+    if (!failed) {
+      await new Promise((done) => {
+        const timer = setTimeout(() => {
+          wake = () => {}
+          done()
+        }, START_STEP_MS)
+        wake = () => {
+          clearTimeout(timer)
+          wake = () => {}
+          done()
+        }
+      })
+    }
+    if (shouldStop?.()) return null
     const next = await canvasPort(root)
     if (await health(next)) return next
+    if (failed) break
   }
   throw new Error(`the irsim server did not answer within 30 s in ${root}`)
 }
@@ -452,8 +482,14 @@ const runTool = async ({ action, ...args }) => {
   }
   const cwd = args.cwd ?? process.cwd()
   const root = projectRoot(cwd)
-  const port = await canvasPort(root)
-  if (!(await health(port))) throw new Error('the irsim server is not running, run irsim serve')
+  let port = await canvasPort(root)
+  if (!(await health(port))) {
+    if (!args.recover) throw new Error('the irsim server is not running, run irsim serve')
+    port = await ensureServer(root)
+    if (args.session) {
+      await register(port, { agent: args.agent, session: args.session, cwd }).catch(() => undefined)
+    }
+  }
   switch (action) {
     case 'page':
       if (!args.page) throw new Error('page needs --page')
@@ -891,6 +927,14 @@ const mcpServer = async (agent = 'codex') => {
   }
   const rawHeartbeat = Number(process.env.IRSIM_HEARTBEAT_MS)
   const heartbeatMs = Number.isFinite(rawHeartbeat) && rawHeartbeat > 0 ? rawHeartbeat : HEARTBEAT_MS
+  const keepaliveRoots = new Set()
+  const recoveryState = new Map()
+  const isPortAlive = async (root, forced, port) => {
+    if (port === null) return false
+    if (forced !== null) return health(port)
+    const probed = await probePort(port)
+    return probed.state === 'canvas' && real(probed.root) === real(root)
+  }
   let heartbeat
   let beatInFlight = null
   const beat = () => {
@@ -900,14 +944,28 @@ const mcpServer = async (agent = 'codex') => {
       const session = process.env.IRSIM_SESSION || found.session
       const root = found.root
       if (!session || !root || isPaused(root, session)) return
+      const key = real(root)
       const forced = validPort(process.env.IRSIM_PORT || process.env.DESIGN_PORT)
-      const port = forced ?? readRecorded(root)
-      if (port === null) return
-      if (forced !== null) {
-        if (!(await health(port))) return
+      let port = forced ?? readRecorded(root)
+      if (await isPortAlive(root, forced, port)) {
+        recoveryState.delete(key)
       } else {
-        const probed = await probePort(port)
-        if (probed.state !== 'canvas' || real(probed.root) !== real(root)) return
+        if (!keepaliveRoots.has(key)) return
+        const state = recoveryState.get(key)
+        if (state && (state.failures >= RECOVERY_MAX_FAILURES || Date.now() < state.nextAttemptAt)) return
+        try {
+          const recovered = await ensureServer(root, {
+            shouldStop: () => Boolean(leaving) || isPaused(root, session) || !keepaliveRoots.has(key),
+          })
+          if (recovered === null) return
+          port = recovered
+          recoveryState.delete(key)
+        } catch {
+          const failures = (state?.failures ?? 0) + 1
+          const delay = Math.min(heartbeatMs * 2 ** (failures - 1), RECOVERY_MAX_BACKOFF_MS)
+          recoveryState.set(key, { failures, nextAttemptAt: Date.now() + delay })
+          return
+        }
       }
       if (leaving || isPaused(root, session)) return
       await register(port, { agent, session, cwd: root }).catch(() => undefined)
@@ -993,16 +1051,35 @@ const mcpServer = async (agent = 'codex') => {
             throw new Error(`action must be one of ${actions.join(', ')}`)
           }
           const { session, root } = contextFor(args)
-          if (agent === 'antigravity' && args.action === 'stop' && session && root) {
-            pauseSession(root, session)
-            if (beatInFlight) await beatInFlight
+          const effectiveRoot = root ?? rootOf(args.cwd ?? process.cwd())
+          const rootKey = real(effectiveRoot)
+          if (args.action === 'stop') {
+            keepaliveRoots.delete(rootKey)
+            recoveryState.delete(rootKey)
+            if (agent === 'antigravity' && session && root) {
+              pauseSession(root, session)
+              if (beatInFlight) await beatInFlight
+            }
           }
+          const recover =
+            args.action !== 'open' &&
+            args.action !== 'stop' &&
+            args.action !== 'doctor' &&
+            keepaliveRoots.has(rootKey) &&
+            (!session || !isPaused(effectiveRoot, session))
           const text = await runTool({
             ...args,
             ...(root && !args.cwd ? { cwd: root } : {}),
             agent,
             ...(session ? { session } : {}),
+            ...(recover ? { recover: true } : {}),
           })
+          if (args.action === 'open') {
+            keepaliveRoots.add(rootKey)
+            recoveryState.delete(rootKey)
+          } else if (recover) {
+            recoveryState.delete(rootKey)
+          }
           reply(id, { content: [{ type: 'text', text }] })
         } catch (failure) {
           reply(id, { content: [{ type: 'text', text: `irsim: ${failure.message}` }], isError: true })
