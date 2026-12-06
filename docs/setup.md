@@ -238,7 +238,7 @@ design/*.html linguist-generated=true gitlab-generated
 design/canvas.json linguist-generated=true gitlab-generated
 ```
 
-`design/*.html` also covers the legacy `.dc.html` board files. A `design/*.dc.html` pattern covers only the legacy name, and `irsim doctor` warns when the boards use the `.dc.html` name.
+`design/*.html` also covers the legacy `.dc.html` board files. A `design/*.dc.html` pattern covers only the legacy name, and `irsim doctor` warns when the boards use the `.dc.html` name. The legacy forms `dc-import`, `x-dc`, `text/x-dc`, `DCLogic` and `.dc.html` are still read and `irsim lint --fix` rewrites them.
 
 GitHub collapses these files in "Files changed" behind "Load diff" and leaves them out of the language stats. GitLab 16.11 and later collapses them in merge requests once the file is on the default branch. A reviewer can still open them.
 

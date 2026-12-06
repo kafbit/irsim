@@ -14,6 +14,11 @@ describe('importsOf', () => {
   it('returns nothing for a board without imports', () => {
     expect(importsOf('<x-dc><div>no imports</div></x-dc>')).toEqual([])
   })
+
+  it('finds imports written as <import name="B">', () => {
+    const source = `<board><import name="B"><import name='A'><import name="B"></board>`
+    expect(importsOf(source)).toEqual(['B', 'A'])
+  })
 })
 
 describe('closureOf on a copy', () => {
@@ -54,6 +59,18 @@ describe('closureOf on a copy', () => {
     const second = await closureOf('Root')
     expect(second.hash).toBe(first.hash)
     expect(first.hash).toMatch(/^[0-9a-f]{12}$/)
+  })
+
+  it('keeps content and render when a board is rewritten in the current form', async () => {
+    const before = await closureOf('Root')
+    const current = '<board><import name="Leaf"><import name="Gone"></board>'
+    writeFileSync(join(dir, 'Root.dc.html'), current)
+    const later = new Date(Date.now() + 5000)
+    utimesSync(join(dir, 'Root.dc.html'), later, later)
+    const after = await closureOf('Root')
+    expect(after.content).toBe(before.content)
+    expect(after.render).toBe(before.render)
+    expect(after.boards.Root).toBe(current)
   })
 
   it('the hash changes when an imported board changes, and the new source is served', async () => {

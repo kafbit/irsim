@@ -50,6 +50,33 @@ describe('irsim build', () => {
     ])
   })
 
+  it('reads the preview size of a board in the current format', () => {
+    writeFileSync(
+      join(dir, 'Leads.html'),
+      `<html><head><title>Leads</title></head><body><board></board>` +
+        `<script type="text/x-board" data-props='{"$preview":{"width":800,"height":600}}'></script></body></html>`,
+    )
+    run()
+    expect(canvas().pages[0]?.boards[0]).toMatchObject({ name: 'Leads', width: 800, height: 600 })
+  })
+
+  it('reads the preview size when type uses single quotes or follows data-props', () => {
+    writeFileSync(
+      join(dir, 'Single.html'),
+      `<html><head><title>Single</title></head><body><board></board>` +
+        `<script type='text/x-board' data-props='{"$preview":{"width":400,"height":300}}'></script></body></html>`,
+    )
+    writeFileSync(
+      join(dir, 'Reordered.html'),
+      `<html><head><title>Reordered</title></head><body><board></board>` +
+        `<script data-props='{"$preview":{"width":500,"height":350}}' type="text/x-board"></script></body></html>`,
+    )
+    run()
+    const boards = canvas().pages[0]?.boards ?? []
+    expect(boards.find((b) => b.name === 'Single')).toMatchObject({ width: 400, height: 300 })
+    expect(boards.find((b) => b.name === 'Reordered')).toMatchObject({ width: 500, height: 350 })
+  })
+
   it('wraps to a new row at 12000 wide', () => {
     for (const name of ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I']) add(name, name)
     run()

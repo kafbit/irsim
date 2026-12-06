@@ -10,7 +10,7 @@ boards stay read-only: the claude.ai artifact remains the place a board is edite
 
 ## Entry criteria
 
-- `design/` holds the board copy (181 `.dc.html`, synced 2026-11-07) and `docs/14` holds the
+- `design/` holds the board copy (181 `.html`, synced 2026-11-07) and `docs/14` holds the
   page grouping. Both exist.
 - Bun 1.4.4 and Node 26.12.1 are installed (`mise install`), as for the rest of the repo.
 - The artifact cannot be reached from this worktree, so the tool never publishes and never
@@ -19,7 +19,7 @@ boards stay read-only: the claude.ai artifact remains the place a board is edite
 ## Approach
 
 ```
-design/*.dc.html ──GET /b/<board>──► route handler injects env, rewrites ./support.js
+design/*.html ──GET /b/<board>──► route handler injects env, rewrites ./support.js
         ▲                                    │
         │ never written                      ▼
         │                       public/runtime/*.js  (our renderer, not Claude's)
@@ -28,10 +28,12 @@ design/*.dc.html ──GET /b/<board>──► route handler injects env, rewrit
               layout + overrides + string bindings
 ```
 
+The legacy forms `dc-import`, `x-dc`, `text/x-dc`, `DCLogic` and `.dc.html` are still read and `irsim lint --fix` rewrites them to the current form.
+
 Three pieces:
 
 1. **Runtime** (`apps/design/public/runtime/`) — parses a board into a template AST, evaluates
-   `{{paths}}`, renders `x-dc`, `helmet`, `sc-if`, `sc-for` and `dc-import`, binds events and
+   `{{paths}}`, renders `board`, `helmet`, `sc-if`, `sc-for` and `import`, binds events and
    lifecycle, then applies the env (tokens and string values). It replaces the missing
    `support.js`; the board tags and their rules are in `01-runtime.md`.
 2. **App** (`apps/design/`) — a Next app with **no `build` and no `dev` script**, so turbo,
@@ -40,7 +42,7 @@ Three pieces:
 3. **Data** (`design/canvas.json`) — pages, frame positions, token overrides and the
    `Arabic literal → catalogue key` bindings. Written only by the canvas; read by the board
    route. `design/` gains one non-board file, which the canvas guard ignores (it only copies
-   `.dc.html`).
+   `.html`).
 
 Substitution happens at render time, in two places: token values are replaced in the board
 source before parsing (so hex inside `<style>` and inside a component's JS both move), and
@@ -52,13 +54,13 @@ bound literal). No board is ever rewritten.
 ### M1 · Runtime spike — the fidelity risk
 
 1. `apps/design/public/runtime/parse.js` — board source → `{ head, template, props, script }`.
-   Strip the `x-dc`/`helmet` wrappers, keep everything else as an HTML AST; holes stay as
+   Strip the `board`/`helmet` wrappers, keep everything else as an HTML AST; holes stay as
    `[literal, path]` segments inside text and attribute values.
 2. `apps/design/public/runtime/eval.js` — dotted lookup, raw-value rule for a single-hole
    attribute, and the literal/`true`/`false` coercion imported components need.
 3. `apps/design/public/runtime/render.js` — render the AST to DOM, `sc-if` truthiness,
-   `sc-for` with `as`/`$index`, `dc-import` (`name`, prop attributes, `hint-size` dropped),
-   `onX` handlers, `ref`, `DCLogic` (`props`, `state`, `setState`, `componentDidUpdate`,
+   `sc-for` with `as`/`$index`, `import` (`name`, prop attributes, `hint-size` dropped),
+   `onX` handlers, `ref`, `BoardLogic` (`props`, `state`, `setState`, `componentDidUpdate`,
    `componentWillUnmount`), and keyed child reuse so a parent's `setState` does not reset an
    imported table.
 4. `apps/design/public/runtime/env.js` — token table application and post-render string
@@ -71,7 +73,7 @@ bound literal). No board is ever rewritten.
 
 ### M2 · Server and canvas shell
 
-7. `apps/design/src/app/b/[board]/route.ts` — read `design/<Board>.dc.html`, rewrite
+7. `apps/design/src/app/b/[board]/route.ts` — read `design/<Board>.html`, rewrite
    `./support.js` to `/runtime/support.js`, inject the env script, `force-dynamic`.
 8. `apps/design/src/app/api/canvas/route.ts` — `GET` reads `design/canvas.json`, `POST`
    validates and writes it (positions, overrides, bindings).
@@ -108,7 +110,7 @@ bound literal). No board is ever rewritten.
 
 19. Unit tests listed below.
 20. Headless sweep: a script boots the canvas and loads all 181 boards, failing on a console
-    error or an empty `<x-dc>` render; print the failures as a table.
+    error or an empty `<board>` render; print the failures as a table.
 21. `node scripts/ci-local.mjs --quick` for the affected files, plus the size, spec and comment
     gates. Manual pass: token change, AR→EN on three pages, reload persistence.
 
@@ -127,12 +129,12 @@ Added 2026-11-08. Specified in `02-pages-bridge-performance.md`: one route per a
 | Only hex colours, radius and type size | 28 documented colours cover 87% of 8,027 uses; spacing is contextual | Spacing and shadow variables in v1 |
 | String values come from `ar.json`/`en.json` by exact literal | 600 literals map today; EN coverage is measurable and honest | Free-text variables with no link to the app catalogue |
 | Export prints a diff, never writes app files | A preview tool must not silently change app copy or colours | Canvas as source of truth |
-| `design/canvas.json` holds layout and overrides | The file sits beside the boards it describes, and the guard only writes `.dc.html` | A second data directory for one file |
+| `design/canvas.json` holds layout and overrides | The file sits beside the boards it describes, and the guard only writes `.html` | A second data directory for one file |
 
 ## Tests that must exist
 
 - `tests/runtime/parse.test.ts` — a single-hole attribute yields the raw value; a mixed
-  attribute interpolates; `helmet` content lands in `<head>`; the `x-dc` wrapper is removed.
+  attribute interpolates; `helmet` content lands in `<head>`; the `board` wrapper is removed.
 - `tests/runtime/render.test.ts` — `sc-if` truthiness (`false`, `0`, `''`, `NaN`), `sc-for`
   scoping with `as` and `$index`, nested imports resolve props, an `onX` handler receives the
   event, `ref` receives the element, `componentWillUnmount` runs on unmount.

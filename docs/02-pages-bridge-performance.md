@@ -42,8 +42,8 @@ canvas (browser)                 canvas server (:3200)              Claude Code 
  thread shows reply          ◄── POST /api/comments/<id>/reply  ◄── tool design_canvas {action: reply}
 ```
 
-- **Comment target.** `prepareSource` stamps every opening tag inside `<x-dc>` with `data-dc-at="<Board>:<line>"`, the line in `design/<Board>.html`. A click in comment mode reads the nearest stamped ancestor, so an element inside an imported `Table` points at `Table.html`, not the page board. The comment stores board, line, a short element path, its trimmed text (80 chars), its rect, and the page.
-- **One turn per send, not per click.** Comments are drafts until the reader presses Send, as in a Plannotator review. The turn lists each comment as `design/Table.dc.html:142 · <td> "خالد الشهري" · <comment text>`, so Claude reads `sed -n 130,155p` of one file instead of the board.
+- **Comment target.** `prepareSource` stamps every opening tag inside `<board>` with `data-dc-at="<Board>:<line>"`, the line in `design/<Board>.html`. A click in comment mode reads the nearest stamped ancestor, so an element inside an imported `Table` points at `Table.html`, not the page board. The comment stores board, line, a short element path, its trimmed text (80 chars), its rect, and the page.
+- **One turn per send, not per click.** Comments are drafts until the reader presses Send, as in a Plannotator review. The turn lists each comment as `design/Table.html:142 · <td> "خالد الشهري" · <comment text>`, so Claude reads `sed -n 130,155p` of one file instead of the board.
 - **Session targeting.** The mod registers its session id at `session.start` (`POST /api/sessions`). The canvas shows a session picker when more than one is registered, and remembers the choice per tab. A canvas opened by the mod carries `?session=<id>` and needs no pick.
 - **Opening the canvas from Claude.** The local plugin `design-canvas` (`plugins/design-canvas/`, see the contract below) registers the commands `/canvas [page|board]`, `/canvas-stop` and `/canvas-comments`, and a `design_canvas` tool (`open`, `page`, `comments`, `reply`, `resolve`). `/canvas` checks `GET /api/health`, starts `bun run canvas` with `nohup` when it is down (the server outlives the session and serves every session), and opens the browser at the page route with `?session=<id>`.
 - **Without the mod.** `bun run --cwd apps/design canvas:comments --wait` blocks until a send arrives and prints it as JSON, then marks it delivered. Any agent (OpenCode, Codex) can run it.
@@ -142,7 +142,7 @@ All under `http://localhost:${DESIGN_PORT:-3200}`. JSON in and out. Writes go to
 type Comment = {
   id: string                     // c_<base36 time><4 random>
   page: string; board: string    // board = the frame it was made on
-  file: string; line: number     // from data-dc-at: design/Table.dc.html, 142
+  file: string; line: number     // from data-dc-at: design/Table.html, 142
   element: { tag: string; path: string; text: string }  // path: up to 4 tag[.class] steps; text trimmed to 80
   rect: { x: number; y: number; width: number; height: number }  // in the frame board's coordinates
   body: string
@@ -173,9 +173,9 @@ type Session = { id: string; label: string; cwd: string; lastSeen: string }  // 
 
 ```
 Design canvas: 2 comments on page sales (batch b_…). Read only the lines named. Boards live in design/.
-1. design/Table.dc.html:142 · td.bt-row > span "خالد الشهري" · on board Leads
+1. design/Table.html:142 · td.bt-row > span "خالد الشهري" · on board Leads
    Make the name column wider.
-2. design/Leads.dc.html:57 · button "عميل جديد"
+2. design/Leads.html:57 · button "عميل جديد"
    Use the primary button.
 Reply to each with design_canvas {action: "reply", id, body}; resolve with {action: "resolve", id}.
 Ids: c_…, c_…

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { boardFileName, listBoards } from './board-file.mjs'
+import { boardFileName, hasLegacyForm, listBoards } from './board-file.mjs'
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/
 const ICON = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -10,6 +10,38 @@ const MIN_HEIGHT = 160
 const MAX_DEPTH = 3
 const DEFAULT_SIZE = { width: 1440, height: 900 }
 const FIX_BUILD = 'run irsim build'
+const RESERVED_PROPS = new Set([
+  'name',
+  'accesskey',
+  'autocapitalize',
+  'autofocus',
+  'class',
+  'contenteditable',
+  'dir',
+  'draggable',
+  'enterkeyhint',
+  'hidden',
+  'id',
+  'inert',
+  'inputmode',
+  'is',
+  'itemid',
+  'itemprop',
+  'itemref',
+  'itemscope',
+  'itemtype',
+  'lang',
+  'nonce',
+  'part',
+  'popover',
+  'slot',
+  'spellcheck',
+  'style',
+  'tabindex',
+  'title',
+  'translate',
+  'writingsuggestions',
+])
 
 const NAMED = { quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' }
 
@@ -25,10 +57,10 @@ const decode = (text) =>
 
 const SCRIPT_TAG = /<script\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/g
 
-/** The raw `data-props` of the `text/x-dc` script, or `undefined` when there is none or it has no data-props. */
+/** The raw `data-props` of the `text/x-board` or `text/x-dc` script, or `undefined` when there is none or it has no data-props. */
 const dataProps = (source) => {
   for (const tag of source.matchAll(SCRIPT_TAG)) {
-    if (!/(?:^|\s)type=(?:"text\/x-dc"|'text\/x-dc')/.test(tag[1])) continue
+    if (!/(?:^|\s)type=(?:"text\/x-board"|'text\/x-board'|"text\/x-dc"|'text\/x-dc')/.test(tag[1])) continue
     const attribute = /\bdata-props=(?:'([^']*)'|"([^"]*)")/.exec(tag[1])
     return attribute?.[1] ?? attribute?.[2]
   }
@@ -308,13 +340,20 @@ const lintBoardFiles = (designDir, boards, add) => {
     if (title === '') {
       add('error', file, '', 'board-title-tag', `${file} has no non-empty <title>`, 'add <title>Board title</title> to the head')
     }
-    if (!/<x-dc[\s>]/.test(source)) {
-      add('error', file, '', 'board-template', `${file} has no <x-dc> element`, 'wrap the board markup in <x-dc>...</x-dc>')
+    if (!/<(?:x-dc|board)[\s>]/.test(source)) {
+      add('error', file, '', 'board-template', `${file} has no <board> element`, 'wrap the board markup in <board>...</board>')
+    }
+    if (hasLegacyForm(source)) {
+      add('warning', file, '', 'board-legacy-format', `${file} uses the legacy board format (dc-import, x-dc, text/x-dc, data-dc-script or DCLogic)`, 'irsim lint --fix rewrites it')
     }
     const raw = dataProps(source)
     if (raw !== undefined) {
       try {
         const props = JSON.parse(decode(raw))
+        for (const key of isObject(props) ? Object.keys(props) : []) {
+          if (key.startsWith('$') || !RESERVED_PROPS.has(key)) continue
+          add('error', file, '', 'board-prop-reserved', `prop "${key}" of ${file} is an HTML attribute name and collides with the attribute on <import>`, `rename the prop, for example to ${key}Value`)
+        }
         const preview = props?.$preview
         if (!isNumber(preview?.width) || !isNumber(preview?.height)) {
           add('warning', file, '', 'board-preview', `$preview.width or $preview.height is missing in ${file}, 1440x900 is used`, 'add "$preview":{"width":1440,"height":900} to data-props')
@@ -323,10 +362,10 @@ const lintBoardFiles = (designDir, boards, add) => {
         add('error', file, '', 'board-script', `data-props of ${file} is not valid JSON: ${error instanceof Error ? error.message : String(error)}`, 'fix the JSON in data-props')
       }
     }
-    for (const match of source.matchAll(/<dc-import\b[^>]*\bname=["']([^"']*)["']/g)) {
+    for (const match of source.matchAll(/<(?:dc-import|import)\b[^>]*\bname=["']([^"']*)["']/g)) {
       const target = match[1]
       if (!names.has(target) && boardFileName(designDir, target) === null) {
-        add('error', file, '', 'board-import-missing', `${file} imports ${target}, which has no board file`, `create ${target}.html or remove the dc-import`)
+        add('error', file, '', 'board-import-missing', `${file} imports ${target}, which has no board file`, `create ${target}.html or remove the import`)
       }
     }
     if (language === 'en') {

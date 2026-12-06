@@ -6,12 +6,31 @@ import {
   boardFileName,
   boardNameOf,
   BOARD_SUFFIX,
+  currentFormOf,
+  hasLegacyForm,
   isBoardSource,
   LEGACY_SUFFIX,
+  legacyFormOf,
   listBoards,
 } from '../src/lib/board-file.mjs'
 
 const BOARD = '<x-dc><div>board</div></x-dc>'
+
+const LEGACY_BOARD = `<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><title>Leads</title>
+<script src="./support.js"></script></head><body>
+<x-dc><table><tr><td><dc-import name="Row" a="1"></dc-import></td></tr></table></x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":800,"height":600}}'>
+class Component extends DCLogic { renderVals() { return {} } }
+</script></body></html>`
+
+const CURRENT_BOARD = `<!doctype html>
+<html lang="en" dir="ltr"><head><meta charset="utf-8"><title>Leads</title>
+<script src="./support.js"></script></head><body>
+<board><table><tr><td><import name="Row" a="1"></import></td></tr></table></board>
+<script type="text/x-board" data-props='{"$preview":{"width":800,"height":600}}'>
+class Component extends BoardLogic { renderVals() { return {} } }
+</script></body></html>`
 
 describe('suffixes and names', () => {
   it('exposes both suffixes', () => {
@@ -29,6 +48,49 @@ describe('suffixes and names', () => {
     expect(isBoardSource('<x-dc>a</x-dc>')).toBe(true)
     expect(isBoardSource('<script type="text/x-dc" data-props="{}"></script>')).toBe(true)
     expect(isBoardSource('<html><body>plain page</body></html>')).toBe(false)
+  })
+
+  it('recognises both current-form markers', () => {
+    expect(isBoardSource('<board>a</board>')).toBe(true)
+    expect(isBoardSource('<script type="text/x-board" data-props="{}"></script>')).toBe(true)
+    expect(isBoardSource("<script type='text/x-board'></script>")).toBe(true)
+  })
+})
+
+describe('board formats', () => {
+  it('currentFormOf rewrites a full legacy board in place', () => {
+    const result = currentFormOf(LEGACY_BOARD)
+    expect(result).toBe(CURRENT_BOARD)
+    expect(result.split('\n')).toHaveLength(LEGACY_BOARD.split('\n').length)
+  })
+
+  it('currentFormOf is idempotent', () => {
+    expect(currentFormOf(currentFormOf(LEGACY_BOARD))).toBe(CURRENT_BOARD)
+  })
+
+  it('legacyFormOf reverses currentFormOf and leaves a legacy source alone', () => {
+    expect(legacyFormOf(currentFormOf(LEGACY_BOARD))).toBe(LEGACY_BOARD)
+    expect(legacyFormOf(LEGACY_BOARD)).toBe(LEGACY_BOARD)
+  })
+
+  it('legacyFormOf handles single-quoted type and scopes script rewrites to script tags', () => {
+    const single = `<board></board><script type='text/x-board' data-props="{}"></script>`
+    expect(legacyFormOf(single)).toBe(
+      `<x-dc></x-dc><script type="text/x-dc" data-dc-script data-props="{}"></script>`,
+    )
+    const prose = `<board><pre> type="text/x-board"</pre></board><script type="text/x-board" data-props="{}"></script>`
+    expect(legacyFormOf(prose)).toBe(
+      `<x-dc><pre> type="text/x-board"</pre></x-dc><script type="text/x-dc" data-dc-script data-props="{}"></script>`,
+    )
+  })
+
+  it('hasLegacyForm finds every legacy token and accepts the current form', () => {
+    expect(hasLegacyForm(LEGACY_BOARD)).toBe(true)
+    expect(hasLegacyForm(CURRENT_BOARD)).toBe(false)
+    for (const token of ['<dc-import', '<x-dc', 'text/x-dc', 'data-dc-script', 'extends DCLogic']) {
+      expect(hasLegacyForm(`<html>${token}</html>`)).toBe(true)
+    }
+    expect(hasLegacyForm('<board><import name="A"></import></board>')).toBe(false)
   })
 })
 

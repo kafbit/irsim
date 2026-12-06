@@ -6,7 +6,7 @@
 <script src="./support.js"></script>
 </head>
 <body>
-<x-dc>
+<board>
 <helmet>
 <style>
 body{margin:0}
@@ -32,9 +32,9 @@ body{margin:0}
 <div role="menuitem" style="display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 38px; padding: 6px 10px; border-radius: 6px; font-size: 14px; color: var(--foreground); background: transparent;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink: 0; color: var(--muted-foreground);"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><path d="m16 17 5-5-5-5"></path><path d="M21 12H9"></path></svg><span style="flex: 1; white-space: nowrap;">Sign out</span></div>
 </div>
 </div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":320,"height":420}}'>
-class Component extends DCLogic {
+</board>
+<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":320,"height":420}}'>
+class Component extends BoardLogic {
   renderVals() {
     const { theme } = this.props
     return {

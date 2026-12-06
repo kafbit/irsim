@@ -6,7 +6,7 @@
 <script src="./support.js"></script>
 </head>
 <body>
-<x-dc>
+<board>
 <helmet>
 <style>
 body{margin:0}
@@ -29,9 +29,9 @@ body{margin:0}
 <div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; flex-shrink: 0; height: 56px; box-sizing: border-box; padding: 0 16px; border-top: 1px solid var(--border);"><button type="button" style="height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Cancel</button><button type="button" style="height: 34px; padding: 0 12px; border: 1px solid var(--primary); border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Create workspace</button></div>
 </div>
 </div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"state":{"editor":"enum","default":"idle","options":["idle","name-taken"]},"$preview":{"width":480,"height":360}}'>
-class Component extends DCLogic {
+</board>
+<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"state":{"editor":"enum","default":"idle","options":["idle","name-taken"]},"$preview":{"width":480,"height":360}}'>
+class Component extends BoardLogic {
   renderVals() {
     const { theme, state } = this.props
     const hasError = state === 'name-taken'
