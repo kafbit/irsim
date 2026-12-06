@@ -803,7 +803,9 @@ const lint = async (args) => {
       const path = join(design, entry.file)
       const source = readFileSync(path, 'utf8')
       if (!hasLegacyForm(source)) continue
-      writeFileSync(path, currentFormOf(source))
+      const next = currentFormOf(source)
+      if (next === source) continue
+      writeFileSync(path, next)
       notes.push(`rewrote ${entry.file} to the current board format`)
     }
     const { buildCanvas } = await loadBuildCanvas()

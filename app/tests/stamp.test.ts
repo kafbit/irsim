@@ -151,6 +151,23 @@ describe('prepareSource', () => {
     expect(parseBoard(importDoc(out)).template[0]).toMatchObject({ type: 'import', name: 'Cell' })
   })
 
+  it('parses a direct import element when prepareSource did not rewrite it', () => {
+    const attrs = [{ name: 'name', value: 'Cell' }]
+    const child = {
+      nodeType: 1,
+      localName: 'import',
+      namespaceURI: 'http://www.w3.org/1999/xhtml',
+      childNodes: [],
+      attributes: attrs,
+      getAttribute: (attr: string) => attrs.find((item) => item.name === attr)?.value ?? null,
+    }
+    const root = { nodeType: 1, localName: 'board', childNodes: [child] }
+    const doc = {
+      querySelector: (selector: string) => (selector === 'board, x-dc' ? root : null),
+    } as unknown as Document
+    expect(parseBoard(doc).template[0]).toMatchObject({ type: 'import', name: 'Cell' })
+  })
+
   it('does not stamp without a board name', () => {
     expect(prepareSource(board)).not.toContain('data-dc-at')
   })

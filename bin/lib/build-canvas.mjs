@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { boardFileName, listBoards } from './board-file.mjs'
+import { readBoardMeta } from './lint-design.mjs'
 
 const GAP = 80
 const ROW_WIDTH = 12000
@@ -24,28 +25,9 @@ const placeAtEnd = (existing, sizes) => {
   })
 }
 
-const DEFAULT_SIZE = { width: 1440, height: 900 }
 const UNSORTED = { id: 'unsorted', title: 'Unsorted' }
 
-const decode = (text) =>
-  text
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&')
-
-export const readBoard = (source) => {
-  const title = decode(/<title>([^<]*)<\/title>/.exec(source)?.[1] ?? '').trim()
-  const attribute = /<script[^>]*type="text\/x-(?:board|dc)"[^>]*data-props=(?:'([^']*)'|"([^"]*)")/.exec(source)
-  const raw = attribute?.[1] ?? attribute?.[2]
-  const props = raw ? JSON.parse(decode(raw)) : {}
-  return {
-    title,
-    width: props.$preview?.width ?? DEFAULT_SIZE.width,
-    height: props.$preview?.height ?? DEFAULT_SIZE.height,
-  }
-}
+export const readBoard = readBoardMeta
 
 export const boardsOnDisk = (designDir) =>
   listBoards(designDir).map((board) => board.name)

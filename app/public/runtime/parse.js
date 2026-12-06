@@ -133,7 +133,7 @@ const convertTagged = (element, tag) => {
       children: innerNodes(element),
     }
   }
-  if (tag === 'dc-import') {
+  if (tag === 'dc-import' || tag === 'import') {
     const name = element.getAttribute('name') ?? ''
     return {
       type: 'import',

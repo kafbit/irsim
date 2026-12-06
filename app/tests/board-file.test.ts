@@ -73,6 +73,17 @@ describe('board formats', () => {
     expect(legacyFormOf(LEGACY_BOARD)).toBe(LEGACY_BOARD)
   })
 
+  it('legacyFormOf handles single-quoted type and scopes script rewrites to script tags', () => {
+    const single = `<board></board><script type='text/x-board' data-props="{}"></script>`
+    expect(legacyFormOf(single)).toBe(
+      `<x-dc></x-dc><script type="text/x-dc" data-dc-script data-props="{}"></script>`,
+    )
+    const prose = `<board><pre> type="text/x-board"</pre></board><script type="text/x-board" data-props="{}"></script>`
+    expect(legacyFormOf(prose)).toBe(
+      `<x-dc><pre> type="text/x-board"</pre></x-dc><script type="text/x-dc" data-dc-script data-props="{}"></script>`,
+    )
+  })
+
   it('hasLegacyForm finds every legacy token and accepts the current form', () => {
     expect(hasLegacyForm(LEGACY_BOARD)).toBe(true)
     expect(hasLegacyForm(CURRENT_BOARD)).toBe(false)

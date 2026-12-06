@@ -67,4 +67,16 @@ describe('irsim lint', () => {
     expect(after).toContain('extends BoardLogic')
     expect(after).not.toContain('data-dc-script')
   })
+
+  it('--fix does not report a rewrite when currentFormOf changes nothing', () => {
+    const source =
+      '<html><head><title>Doc</title></head><body><board><p>migrated from text/x-dc</p></board>' +
+      '<script type="text/x-board" data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>'
+    writeFileSync(join(dir, 'Doc.html'), source)
+    const result = run('--fix', '--json')
+    expect(result.status).toBe(0)
+    const parsed = JSON.parse(result.stdout)
+    expect(parsed.fixed).not.toContain('rewrote Doc.html to the current board format')
+    expect(readFileSync(join(dir, 'Doc.html'), 'utf8')).toBe(source)
+  })
 })

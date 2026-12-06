@@ -33,7 +33,12 @@ export const legacyFormOf = (source) =>
     .replace(/<\/import>/g, '</dc-import>')
     .replace(/<board(?=[\s>])/g, '<x-dc')
     .replace(/<\/board>/g, '</x-dc>')
-    .replace(/(\s)type="text\/x-board"/, (_, space) => `${space}type="text/x-dc" data-dc-script`)
+    .replace(SCRIPT_OPEN, (tag) =>
+      tag.replace(
+        /(\s)type=(?:"text\/x-board"|'text\/x-board')/,
+        (_, space) => `${space}type="text/x-dc" data-dc-script`,
+      ),
+    )
     .replace(/\bextends BoardLogic\b/g, 'extends DCLogic')
 
 export const hasLegacyForm = (source) =>
