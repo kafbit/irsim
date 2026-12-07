@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { boardFileName, hasLegacyForm, listBoards } from './board-file.mjs'
+import { boardFileName, hasLegacyForm, keepsScriptTag, listBoards } from './board-file.mjs'
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/
 const ICON = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -10,38 +10,9 @@ const MIN_HEIGHT = 160
 const MAX_DEPTH = 3
 const DEFAULT_SIZE = { width: 1440, height: 900 }
 const FIX_BUILD = 'run irsim build'
-const RESERVED_PROPS = new Set([
-  'name',
-  'accesskey',
-  'autocapitalize',
-  'autofocus',
-  'class',
-  'contenteditable',
-  'dir',
-  'draggable',
-  'enterkeyhint',
-  'hidden',
-  'id',
-  'inert',
-  'inputmode',
-  'is',
-  'itemid',
-  'itemprop',
-  'itemref',
-  'itemscope',
-  'itemtype',
-  'lang',
-  'nonce',
-  'part',
-  'popover',
-  'slot',
-  'spellcheck',
-  'style',
-  'tabindex',
-  'title',
-  'translate',
-  'writingsuggestions',
-])
+const KEPT_SCRIPT_FIX = 'irsim lint --fix rewrites only type="text/x-dc" data-dc-script: write type="text/x-board" in this <script> by hand, then approve the board again'
+const IMPORT_ATTRIBUTES = /^(name$|hint-size$|hint-placeholder-)/
+const attributeOf = (key) => key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)
 
 const NAMED = { quot: '"', apos: "'", lt: '<', gt: '>', amp: '&' }
 
@@ -344,15 +315,15 @@ const lintBoardFiles = (designDir, boards, add) => {
       add('error', file, '', 'board-template', `${file} has no <board> element`, 'wrap the board markup in <board>...</board>')
     }
     if (hasLegacyForm(source)) {
-      add('warning', file, '', 'board-legacy-format', `${file} uses the legacy board format (dc-import, x-dc, text/x-dc, data-dc-script or DCLogic)`, 'irsim lint --fix rewrites it')
+      add('warning', file, '', 'board-legacy-format', `${file} uses the legacy board format (dc-import, x-dc, text/x-dc, data-dc-script or DCLogic)`, keepsScriptTag(source) ? KEPT_SCRIPT_FIX : 'irsim lint --fix rewrites it')
     }
     const raw = dataProps(source)
     if (raw !== undefined) {
       try {
         const props = JSON.parse(decode(raw))
         for (const key of isObject(props) ? Object.keys(props) : []) {
-          if (key.startsWith('$') || !RESERVED_PROPS.has(key)) continue
-          add('error', file, '', 'board-prop-reserved', `prop "${key}" of ${file} is an HTML attribute name and collides with the attribute on <import>`, `rename the prop, for example to ${key}Value`)
+          if (key.startsWith('$') || !IMPORT_ATTRIBUTES.test(attributeOf(key))) continue
+          add('error', file, '', 'board-prop-reserved', `prop "${key}" of ${file} is an attribute <import> reads itself, so the imported board never receives it`, `rename the prop, for example to custom${key[0].toUpperCase()}${key.slice(1)}`)
         }
         const preview = props?.$preview
         if (!isNumber(preview?.width) || !isNumber(preview?.height)) {

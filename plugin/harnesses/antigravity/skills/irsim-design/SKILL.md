@@ -19,7 +19,7 @@ Load this before you write a board file or `design/canvas.json`. For the order o
 
 - The file name is `<Name>.html`. `Name` matches `^[A-Za-z][A-Za-z0-9]*$`, for example `LeadsTable`.
 - A legacy `<Name>.dc.html` is still read. Do not create new ones. When both exist, `<Name>.html` wins.
-- A `.html` file is a board only when it contains `<board>` or a `<script type="text/x-board">`. Any other `.html` file in the folder is ignored. The legacy forms `dc-import`, `x-dc`, `text/x-dc`, `DCLogic` and `.dc.html` are still read and `irsim lint --fix` rewrites them.
+- A `.html` file is a board only when it contains `<board>` or a `<script type="text/x-board">`. Any other `.html` file in the folder is ignored. The legacy forms `dc-import`, `x-dc`, `text/x-dc`, `DCLogic` and `.dc.html` are still read and `irsim lint --fix` rewrites them. `--fix` rewrites a script type only when it is spelled `type="text/x-dc" data-dc-script`, and keeps any other spelling, because a rewrite would change the board hash.
 - Parts of a board file:
   - `<title>`: the board title shown on the canvas.
   - `<script src="./support.js">` in the head. Leave it as written, the canvas serves the runtime under that name.
@@ -27,8 +27,8 @@ Load this before you write a board file or `design/canvas.json`. For the order o
   - `<script type="text/x-board" data-props='...'>`: the props as JSON in single quotes, then `class Component extends BoardLogic` with `renderVals()` returning the values the template uses.
   - `$preview` inside `data-props` is the board size `{ "width": n, "height": n }`. It is not a prop. Without it the size is 1440 by 900.
 - A hole is `{{a.b.c}}`, a dotted lookup in what `renderVals()` returns. There are no operators or calls. `<sc-if value="{{x}}">` and `<sc-for list="{{xs}}" as="item">` are the only control tags.
-- `<import name="Other" prop="value" ...>` mounts the board `Other` of the same folder. Every other attribute is a prop of it. `hint-size` and `hint-placeholder-*` are dropped. Write it as a pair with no content.
-- `data-props` entries are `{ "editor": "text", "enum" or "number", "default": ..., "options": [...] }`, or `{ "editor": null }` for a prop only a parent passes. Do not name a prop after an HTML attribute (`style`, `class`, `id`, `title`, `hidden`, `lang`, `dir`, `name`): `irsim lint` reports `board-prop-reserved` as an error.
+- `<import name="Other" prop="value" ...>` mounts the board `Other` of the same folder. Every other attribute is a prop of it, and hyphens become camelCase: `empty-text` is the prop `emptyText`. `hint-size` and `hint-placeholder-*` are dropped. Write it as a pair with no content.
+- `data-props` entries are `{ "editor": "text", "enum" or "number", "default": ..., "options": [...] }`, or `{ "editor": null }` for a prop only a parent passes. Do not name a prop `name`, `hintSize` or `hintPlaceholder<Something>`: `<import>` reads those attributes itself, and `irsim lint` reports `board-prop-reserved` as an error. Every other name works, HTML attribute names such as `title`, `style`, `class`, `id`, `dir` and `lang` included.
 
 A complete minimal board:
 
@@ -147,7 +147,7 @@ A complete 2-page example (the fields marked filled are left out on purpose):
 
 ## Finish
 
-1. Run `irsim lint`. Fix every error and read every warning. `board-legacy-format` warns when a board uses a legacy form and `board-prop-reserved` errors when a prop is named `name` or an HTML global attribute. `design_canvas {action: "lint"}` returns the same list.
+1. Run `irsim lint`. Fix every error and read every warning. `board-legacy-format` warns when a board uses a legacy form and `board-prop-reserved` errors when a prop is named `name`, `hintSize` or `hintPlaceholder<Something>`. `design_canvas {action: "lint"}` returns the same list.
 2. Run `irsim build` to fill `canvas.json`. Never hand-write `title`, `width` or `height`. `irsim lint --fix` runs the build too, renames legacy `.dc.html` files to `.html`, and rewrites the legacy markup forms.
 3. Run `design_canvas {action: "check", page: "<id>"}` and look at the screenshots. `check` also lists every lint error first, under `Format problems:`, and the warnings of the checked boards. It counts the other warnings, and `design_canvas {action: "lint"}` lists them.
 4. Report the board routes `/p/<page>?board=<Board>`.

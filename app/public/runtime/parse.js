@@ -23,7 +23,7 @@ import { stampLines } from './stamp.js'
  */
 
 const HOLE = /\{\{([^{}]+)\}\}/g
-const HINTS = /^hint-/
+const IMPORT_ATTRIBUTES = /^(name$|hint-size$|hint-placeholder-)/
 
 let nextImportId = 1
 
@@ -138,9 +138,7 @@ const convertTagged = (element, tag) => {
     return {
       type: 'import',
       name,
-      props: attributesOf(element, { skip: /^(name|hint-)/ }).filter(
-        (attr) => !HINTS.test(attr.name),
-      ),
+      props: attributesOf(element, { skip: IMPORT_ATTRIBUTES }),
       id: nextImportId++,
     }
   }

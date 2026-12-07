@@ -73,10 +73,29 @@ describe('board formats', () => {
     expect(legacyFormOf(LEGACY_BOARD)).toBe(LEGACY_BOARD)
   })
 
-  it('legacyFormOf handles single-quoted type and scopes script rewrites to script tags', () => {
+  it.each([
+    `<script type="text/x-dc" data-dc-script data-props='{}'>`,
+    `<script type='text/x-dc' data-dc-script data-props='{}'>`,
+    `<script type="text/x-dc" data-dc-script>`,
+    `<script type="text/x-dc" data-props='{}'>`,
+    `<script data-dc-script type="text/x-dc">`,
+    `<script type="text/x-dc"\n  data-dc-script>`,
+    `<script type="text/x-dc"\tdata-dc-script>`,
+    `<script type="text/x-dc" data-dc-script="">`,
+  ])('maps the rewrite of %s back to the same bytes', (tag) => {
+    const source = `<x-dc></x-dc>${tag}</script>`
+    expect(legacyFormOf(currentFormOf(source))).toBe(source)
+  })
+
+  it('currentFormOf keeps the quotes and leaves a spelling it cannot map back', () => {
+    expect(currentFormOf(`<script type='text/x-dc' data-dc-script>`)).toBe(`<script type='text/x-board'>`)
+    expect(currentFormOf(`<script type="text/x-dc">`)).toBe(`<script type="text/x-dc">`)
+  })
+
+  it('legacyFormOf keeps single quotes and scopes script rewrites to script tags', () => {
     const single = `<board></board><script type='text/x-board' data-props="{}"></script>`
     expect(legacyFormOf(single)).toBe(
-      `<x-dc></x-dc><script type="text/x-dc" data-dc-script data-props="{}"></script>`,
+      `<x-dc></x-dc><script type='text/x-dc' data-dc-script data-props="{}"></script>`,
     )
     const prose = `<board><pre> type="text/x-board"</pre></board><script type="text/x-board" data-props="{}"></script>`
     expect(legacyFormOf(prose)).toBe(

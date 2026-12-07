@@ -1,5 +1,7 @@
 # 2026-11-07 · Design canvas
 
+The reference for import props, CLI commands, lint rules and `design_canvas` is [04-reference.md](04-reference.md).
+
 ## Goal
 
 `bun run canvas` opens a local, Figma-like canvas at `:3200` that draws all 181 boards in
