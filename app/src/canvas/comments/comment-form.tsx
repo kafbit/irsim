@@ -57,6 +57,11 @@ export function CommentForm({
   const text = body.trim()
   const generating = variants && onGenerate !== undefined
   const ready = text !== '' && pasted.uploading === 0 && (!generating || canGenerate)
+  const saveLabel = generating
+    ? `Generate ${count}`
+    : sending
+      ? 'Send (Ctrl+Enter)'
+      : 'Save (Ctrl+Enter)'
 
   const save = async () => {
     if (!ready || pending) return
@@ -158,7 +163,7 @@ export function CommentForm({
         </section>
       ) : null}
       {error ? <p className="m-0 text-xs text-destructive">{error}</p> : null}
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         {onGenerate ? (
           <button
             type="button"
@@ -177,11 +182,28 @@ export function CommentForm({
           </button>
         ) : null}
         <span className="flex-1" />
-        <Button variant="secondary" size="sm" onClick={onCancel}>
-          Cancel (Esc)
+        <Button
+          variant="secondary"
+          size="sm"
+          className="min-w-0"
+          title="Cancel (Esc)"
+          onClick={onCancel}
+        >
+          <span className="@max-[315px]:hidden">Cancel (Esc)</span>
+          <span className="hidden @max-[315px]:inline">Cancel</span>
         </Button>
-        <Button size="sm" disabled={!ready} pending={pending} onClick={save}>
-          {generating ? `Generate ${count}` : sending ? 'Send (Ctrl+Enter)' : 'Save (Ctrl+Enter)'}
+        <Button
+          size="sm"
+          className="min-w-0"
+          disabled={!ready}
+          pending={pending}
+          title={saveLabel}
+          onClick={save}
+        >
+          <span className="@max-[315px]:hidden">{saveLabel}</span>
+          <span className="hidden @max-[315px]:inline">
+            {generating ? 'Generate' : sending ? 'Send' : 'Save'}
+          </span>
         </Button>
       </div>
       {variants ? null : (

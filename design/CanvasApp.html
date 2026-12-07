@@ -28,7 +28,7 @@ body{margin:0}
 </sc-if>
 <div role="application" aria-label="Design canvas" style="position: relative; flex: 1; min-width: 0; align-self: stretch; overflow: hidden; background-color: var(--surface); background-image: radial-gradient(circle, color-mix(in srgb, var(--border-strong) 100%, transparent) 1px, transparent 1.5px); background-size: {{gridSize}}px {{gridSize}}px; background-position: {{gridPos}};">
 <sc-for list="{{sections}}" as="sec">
-<div style="position: absolute; left: {{sec.x}}px; top: {{sec.y}}px; width: {{sec.w}}px; height: {{sec.h}}px; box-sizing: border-box; border: 1px solid var(--border-strong); border-radius: {{sec.r}}px; background: {{sec.bg}};">
+<div style="position: absolute; left: {{sec.x}}px; top: {{sec.y}}px; width: {{sec.w}}px; height: {{sec.h}}px; box-sizing: border-box; border: 1px solid {{sec.border}}; border-radius: {{sec.r}}px; background: {{sec.bg}};">
 <div style="position: absolute; left: 0; bottom: 100%; display: flex; align-items: center; max-width: 100%; margin-bottom: 6px;"><span style="display: inline-flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; height: 26px; box-sizing: border-box; padding: 0 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--card); white-space: nowrap;"><span style="min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 600; color: {{sec.pillText}};">{{sec.title}}</span><span style="flex-shrink: 0; font-size: 12px; color: var(--muted-foreground);">{{sec.count}}</span></span></div>
 </div>
 </sc-for>
@@ -79,10 +79,14 @@ body{margin:0}
 <div aria-hidden="true" style="position: absolute; left: 32px; top: 162px; width: 720px; height: 636px; box-sizing: border-box; border: 1px dashed var(--ring); pointer-events: none;"></div>
 </sc-if>
 <sc-if value="{{canvasMenu}}" hint-placeholder-val="{{false}}">
-<div style="position: absolute; left: 860px; top: 120px; z-index: 40;"><import name="CanvasContextMenu" target="canvas" session="one" submenu="{{canvasSubmenu}}" theme="{{theme}}" hint-size="268px,230px"></import></div>
+<div style="position: absolute; left: 324px; top: 120px; z-index: 40;"><import name="CanvasContextMenu" target="canvas" session="one" submenu="{{canvasSubmenu}}" theme="{{theme}}" hint-size="268px,230px"></import></div>
 </sc-if>
 <sc-if value="{{snapping}}" hint-placeholder-val="{{false}}">
-<div aria-hidden="true" style="position: absolute; left: 16px; top: 490px; width: 952px; height: 1px; background: var(--ring); pointer-events: none;"></div>
+<div aria-hidden="true" style="position: absolute; left: 16px; top: 490px; width: 832px; height: 1px; background: var(--ring); pointer-events: none;"></div>
+</sc-if>
+<sc-if value="{{snappingSection}}" hint-placeholder-val="{{false}}">
+<div aria-hidden="true" style="position: absolute; left: 20px; top: 496px; width: 772px; height: 1px; background: var(--ring); pointer-events: none;"></div>
+<div aria-hidden="true" style="position: absolute; left: 356px; top: 110px; width: 1px; height: 618px; background: var(--ring); pointer-events: none;"></div>
 </sc-if>
 <sc-if value="{{marquee}}" hint-placeholder-val="{{false}}">
 <div aria-hidden="true" style="position: absolute; left: 250px; top: 140px; width: 270px; height: 160px; box-sizing: border-box; border: 1px solid var(--ring); background: color-mix(in srgb, var(--ring) 8%, transparent); pointer-events: none;"></div>
@@ -105,8 +109,8 @@ body{margin:0}
 </div>
 </div>
 <sc-if value="{{showInspector}}" hint-placeholder-val="{{false}}">
-<div style="display: flex; flex-shrink: 0; align-self: stretch; box-sizing: border-box; width: 288px; overflow: hidden; border-left: 1px solid var(--border);">
-<import name="CanvasInspector" theme="{{theme}}" approval="none" imports="3" mode="{{inspectorMode}}" hint-size="288px,820px"></import>
+<div style="display: flex; flex-shrink: 0; align-self: stretch; box-sizing: border-box; width: {{inspectorWidth}}px; overflow: hidden; border-left: 1px solid var(--border); --cv-h: 900px;">
+<import name="CanvasInspector" theme="{{theme}}" approval="none" imports="3" mode="{{inspectorMode}}" collapsed="{{inspectorCollapsed}}" hint-size="288px,820px"></import>
 </div>
 </sc-if>
 <sc-if value="{{showThread}}" hint-placeholder-val="{{false}}">
@@ -129,7 +133,7 @@ body{margin:0}
 </div>
 </div>
 </board>
-<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"state":{"editor":"enum","default":"overview","options":["overview","selected","zoomedOut","thumbnailsLoading","playing","commenting","toast","emptyPage","marquee","snapping","multi","undoToast","search","sections","settings","canvasMenu"]},"update":{"editor":"enum","default":"none","options":["none","available"]},"sidebar":{"editor":"enum","default":"shown","options":["shown","hidden"]},"submenu":{"editor":"enum","default":"none","options":["none","page","view"]},"$preview":{"width":1440,"height":948}}'>
+<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"state":{"editor":"enum","default":"overview","options":["overview","selected","zoomedOut","thumbnailsLoading","playing","commenting","toast","emptyPage","marquee","snapping","snappingSection","multi","undoToast","search","sections","settings","canvasMenu","inspectorEmpty","inspectorCollapsed"]},"update":{"editor":"enum","default":"none","options":["none","available"]},"sidebar":{"editor":"enum","default":"shown","options":["shown","hidden"]},"submenu":{"editor":"enum","default":"none","options":["none","page","view"]},"$preview":{"width":1440,"height":948}}'>
 class Component extends BoardLogic {
   renderVals() {
     const { theme, state, update, sidebar } = this.props
@@ -155,7 +159,7 @@ class Component extends BoardLogic {
     })
     let frames = []
     let sections = []
-    const ox = ['selected', 'commenting', 'marquee', 'snapping', 'multi'].includes(state) ? 40 : 96
+    const ox = state === 'snapping' ? 24 : sidebar === 'hidden' || state === 'inspectorCollapsed' ? 96 : 40
     let grid = { size: 24, pos: '-12px -12px' }
     if (zoomedOut) {
       const names = [
@@ -178,22 +182,25 @@ class Component extends BoardLogic {
         const row = Math.floor(index / 6)
         const loading = state === 'thumbnailsLoading'
         const mode = loading && pending.includes(index) ? 'pending' : loading && index === 5 ? 'failed' : 'thumbnail'
-        return frame(210 + col * 124, 360 + row * 126, 96, 64, title, name, mode, false, false)
+        return frame(74 + col * 124, 360 + row * 126, 96, 64, title, name, mode, false, false)
       })
       grid = { size: 19.2, pos: '-9.6px -9.6px' }
-    } else if (state === 'sections') {
+    } else if (state === 'sections' || state === 'snappingSection') {
+      const dragging = state === 'snappingSection'
+      const ry = dragging ? 496 : 460
       sections = [
-        { x: 400, y: 110, w: 624, h: 328, title: 'Checkout flow', count: '2 boards', r: 12, bg: 'var(--secondary)', pillText: 'var(--foreground)' },
-        { x: 704, y: 158, w: 288, h: 248, title: 'Details', count: '1 board', r: 10, bg: 'var(--info)', pillText: 'var(--info-foreground)' },
-        { x: 400, y: 486, w: 480, h: 248, title: 'Reports', count: '2 boards', r: 12, bg: 'var(--success)', pillText: 'var(--success-foreground)' },
+        { x: 356, y: 110, w: 488, h: 300, title: 'Checkout flow', count: '2 boards', r: 12, bg: 'var(--secondary)', pillText: 'var(--foreground)', border: 'var(--border-strong)' },
+        { x: 596, y: 162, w: 228, h: 224, title: 'Details', count: '1 board', r: 10, bg: 'var(--info)', pillText: 'var(--info-foreground)', border: 'var(--border-strong)' },
+        { x: 356, y: ry, w: 436, h: 232, title: 'Reports', count: '2 boards', r: 12, bg: 'var(--success)', pillText: 'var(--success-foreground)', border: dragging ? 'var(--ring)' : 'var(--border-strong)' },
       ]
+      const member = dragging ? 'selectedMany' : 'live'
       frames = [
-        frame(40, 190, 240, 140, 'Button', 'Button', 'live', false, false),
-        frame(40, 390, 320, 300, 'Data table', 'Table', 'live', false, true),
-        frame(432, 186, 240, 140, 'Confirmation dialog', 'Dialog', 'live', true, false),
-        frame(728, 234, 240, 140, 'Profile card', 'Card', 'live', false, false),
-        frame(432, 562, 192, 140, 'Status badge', 'Badge', 'live', false, false),
-        frame(656, 562, 192, 140, 'Tab bar', 'Tabs', 'live', false, false),
+        frame(20, 166, 220, 132, 'Button', 'Button', 'live', false, false),
+        dragging ? frame(20, 496, 312, 260, 'Data table', 'Table', 'live', false, true) : frame(20, 370, 312, 300, 'Data table', 'Table', 'live', false, true),
+        frame(376, 176, 204, 140, 'Confirmation dialog', 'Dialog', 'live', true, false),
+        frame(612, 222, 196, 140, 'Profile card', 'Card', 'live', false, false),
+        frame(376, ry + 64, 188, 140, 'Status badge', 'Badge', member, false, false),
+        frame(584, ry + 64, 188, 140, 'Tab bar', 'Tabs', member, false, false),
       ]
     } else if (state !== 'emptyPage') {
       const dialogMode = { selected: 'selected', snapping: 'selected', playing: 'playing', commenting: 'commenting', marquee: 'selectedMany', multi: 'selectedMany' }[state] || 'live'
@@ -201,8 +208,8 @@ class Component extends BoardLogic {
       const tableMode = state === 'multi' ? 'selectedMany' : 'live'
       frames = [
         frame(ox, 170, 280, 160, 'Button', 'Button', buttonMode, false, false),
-        state === 'snapping' ? frame(584, 490, 360, 240, 'Confirmation dialog', 'Dialog', dialogMode, true, false) : frame(ox + 344, 170, 360, 240, 'Confirmation dialog', 'Dialog', dialogMode, true, false),
-        frame(ox, 490, 480, 300, 'Data table', 'Table', tableMode, false, true),
+        state === 'snapping' ? frame(480, 490, 360, 240, 'Confirmation dialog', 'Dialog', dialogMode, true, false) : frame(ox + 344, 170, 360, 240, 'Confirmation dialog', 'Dialog', dialogMode, true, false),
+        frame(ox, 490, state === 'snapping' ? 420 : 480, 300, 'Data table', 'Table', tableMode, false, true),
       ]
     }
     const tableRowsRaw = [
@@ -220,7 +227,7 @@ class Component extends BoardLogic {
       update,
       sidebar: sidebar === 'hidden' ? 'hidden' : 'shown',
       showSidebar: sidebar !== 'hidden',
-      sidebarSelected: state === 'selected' ? 'Dialog' : 'none',
+      sidebarSelected: ['selected', 'playing', 'snapping'].includes(state) ? 'Dialog' : 'none',
       gridSize: grid.size,
       gridPos: grid.pos,
       frames,
@@ -229,9 +236,12 @@ class Component extends BoardLogic {
       canvasSubmenu: this.props.submenu || 'none',
       marquee: state === 'marquee',
       snapping: state === 'snapping',
+      snappingSection: state === 'snappingSection',
       multi: state === 'multi',
-      sidebarSections: state === 'sections' ? 'yes' : 'no',
-      inspectorMode: state === 'multi' ? 'multi' : 'single',
+      sidebarSections: state === 'sections' || state === 'snappingSection' ? 'yes' : 'no',
+      inspectorMode: ['multi', 'marquee', 'snappingSection'].includes(state) ? 'multi' : ['selected', 'playing', 'snapping'].includes(state) ? 'single' : 'none',
+      inspectorCollapsed: state === 'inspectorCollapsed' ? 'yes' : 'no',
+      inspectorWidth: state === 'inspectorCollapsed' ? 44 : 288,
       showSearch: state === 'search',
       showSettings: state === 'settings',
       queued: state === 'thumbnailsLoading' ? 5 : 0,
@@ -244,7 +254,7 @@ class Component extends BoardLogic {
       zoomH: minimap ? 174 : 46,
       playing: state === 'playing',
       toast: state === 'toast' || state === 'undoToast',
-      showInspector: state === 'selected' || state === 'multi',
+      showInspector: state !== 'commenting',
       showThread: state === 'commenting',
     }
   }

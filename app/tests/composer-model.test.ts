@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import { askScope, canGenerate, canSend, hintFor, scopeLabel } from '../src/canvas/composer-model'
+import {
+  askScope,
+  canGenerate,
+  canSend,
+  composerScopeFor,
+  hintFor,
+  scopeLabel,
+} from '../src/canvas/composer-model'
 
 describe('composer scope', () => {
   test('chip text per scope', () => {
@@ -25,6 +32,43 @@ describe('composer scope', () => {
       scope: 'section',
       section: 's1',
     })
+  })
+
+  test('picks section scope over boards or board when a whole section is selected', () => {
+    expect(
+      composerScopeFor({
+        pageTitle: 'Components',
+        selectedNames: ['Badge', 'Tabs'],
+        section: { id: 'reports', title: 'Reports' },
+      }),
+    ).toEqual({ kind: 'section', id: 'reports', title: 'Reports' })
+    expect(
+      composerScopeFor({
+        pageTitle: 'Components',
+        selectedNames: ['Card'],
+        board: { name: 'Card', title: 'Profile card' },
+        section: { id: 'details', title: 'Details' },
+      }),
+    ).toEqual({ kind: 'section', id: 'details', title: 'Details' })
+    expect(
+      composerScopeFor({
+        pageTitle: 'Components',
+        selectedNames: ['Badge', 'Tabs'],
+      }),
+    ).toEqual({ kind: 'boards', names: ['Badge', 'Tabs'] })
+    expect(
+      composerScopeFor({
+        pageTitle: 'Components',
+        selectedNames: ['Card'],
+        board: { name: 'Card', title: 'Profile card' },
+      }),
+    ).toEqual({ kind: 'board', name: 'Card', title: 'Profile card' })
+    expect(
+      composerScopeFor({
+        pageTitle: 'Components',
+        selectedNames: [],
+      }),
+    ).toEqual({ kind: 'page', title: 'Components' })
   })
 })
 
