@@ -79,14 +79,14 @@ body{margin:0}
 <div aria-hidden="true" style="position: absolute; left: 32px; top: 162px; width: 720px; height: 636px; box-sizing: border-box; border: 1px dashed var(--ring); pointer-events: none;"></div>
 </sc-if>
 <sc-if value="{{canvasMenu}}" hint-placeholder-val="{{false}}">
-<div style="position: absolute; left: 860px; top: 120px; z-index: 40;"><import name="CanvasContextMenu" target="canvas" session="one" submenu="{{canvasSubmenu}}" theme="{{theme}}" hint-size="268px,230px"></import></div>
+<div style="position: absolute; left: 324px; top: 120px; z-index: 40;"><import name="CanvasContextMenu" target="canvas" session="one" submenu="{{canvasSubmenu}}" theme="{{theme}}" hint-size="268px,230px"></import></div>
 </sc-if>
 <sc-if value="{{snapping}}" hint-placeholder-val="{{false}}">
-<div aria-hidden="true" style="position: absolute; left: 16px; top: 490px; width: 952px; height: 1px; background: var(--ring); pointer-events: none;"></div>
+<div aria-hidden="true" style="position: absolute; left: 16px; top: 490px; width: 832px; height: 1px; background: var(--ring); pointer-events: none;"></div>
 </sc-if>
 <sc-if value="{{snappingSection}}" hint-placeholder-val="{{false}}">
-<div aria-hidden="true" style="position: absolute; left: 40px; top: 520px; width: 840px; height: 1px; background: var(--ring); pointer-events: none;"></div>
-<div aria-hidden="true" style="position: absolute; left: 400px; top: 110px; width: 1px; height: 658px; background: var(--ring); pointer-events: none;"></div>
+<div aria-hidden="true" style="position: absolute; left: 20px; top: 496px; width: 772px; height: 1px; background: var(--ring); pointer-events: none;"></div>
+<div aria-hidden="true" style="position: absolute; left: 356px; top: 110px; width: 1px; height: 618px; background: var(--ring); pointer-events: none;"></div>
 </sc-if>
 <sc-if value="{{marquee}}" hint-placeholder-val="{{false}}">
 <div aria-hidden="true" style="position: absolute; left: 250px; top: 140px; width: 270px; height: 160px; box-sizing: border-box; border: 1px solid var(--ring); background: color-mix(in srgb, var(--ring) 8%, transparent); pointer-events: none;"></div>
@@ -159,7 +159,7 @@ class Component extends BoardLogic {
     })
     let frames = []
     let sections = []
-    const ox = ['selected', 'commenting', 'marquee', 'snapping', 'multi'].includes(state) ? 40 : 96
+    const ox = state === 'snapping' ? 24 : sidebar === 'hidden' || state === 'inspectorCollapsed' ? 96 : 40
     let grid = { size: 24, pos: '-12px -12px' }
     if (zoomedOut) {
       const names = [
@@ -182,25 +182,25 @@ class Component extends BoardLogic {
         const row = Math.floor(index / 6)
         const loading = state === 'thumbnailsLoading'
         const mode = loading && pending.includes(index) ? 'pending' : loading && index === 5 ? 'failed' : 'thumbnail'
-        return frame(210 + col * 124, 360 + row * 126, 96, 64, title, name, mode, false, false)
+        return frame(74 + col * 124, 360 + row * 126, 96, 64, title, name, mode, false, false)
       })
       grid = { size: 19.2, pos: '-9.6px -9.6px' }
     } else if (state === 'sections' || state === 'snappingSection') {
       const dragging = state === 'snappingSection'
-      const ry = dragging ? 520 : 486
+      const ry = dragging ? 496 : 460
       sections = [
-        { x: 400, y: 110, w: 624, h: 328, title: 'Checkout flow', count: '2 boards', r: 12, bg: 'var(--secondary)', pillText: 'var(--foreground)', border: 'var(--border-strong)' },
-        { x: 704, y: 158, w: 288, h: 248, title: 'Details', count: '1 board', r: 10, bg: 'var(--info)', pillText: 'var(--info-foreground)', border: 'var(--border-strong)' },
-        { x: 400, y: ry, w: 480, h: 248, title: 'Reports', count: '2 boards', r: 12, bg: 'var(--success)', pillText: 'var(--success-foreground)', border: dragging ? 'var(--ring)' : 'var(--border-strong)' },
+        { x: 356, y: 110, w: 488, h: 300, title: 'Checkout flow', count: '2 boards', r: 12, bg: 'var(--secondary)', pillText: 'var(--foreground)', border: 'var(--border-strong)' },
+        { x: 596, y: 162, w: 228, h: 224, title: 'Details', count: '1 board', r: 10, bg: 'var(--info)', pillText: 'var(--info-foreground)', border: 'var(--border-strong)' },
+        { x: 356, y: ry, w: 436, h: 232, title: 'Reports', count: '2 boards', r: 12, bg: 'var(--success)', pillText: 'var(--success-foreground)', border: dragging ? 'var(--ring)' : 'var(--border-strong)' },
       ]
       const member = dragging ? 'selectedMany' : 'live'
       frames = [
-        frame(40, 190, 240, 140, 'Button', 'Button', 'live', false, false),
-        dragging ? frame(40, 520, 320, 260, 'Data table', 'Table', 'live', false, true) : frame(40, 390, 320, 300, 'Data table', 'Table', 'live', false, true),
-        frame(432, 186, 240, 140, 'Confirmation dialog', 'Dialog', 'live', true, false),
-        frame(728, 234, 240, 140, 'Profile card', 'Card', 'live', false, false),
-        frame(432, ry + 76, 192, 140, 'Status badge', 'Badge', member, false, false),
-        frame(656, ry + 76, 192, 140, 'Tab bar', 'Tabs', member, false, false),
+        frame(20, 166, 220, 132, 'Button', 'Button', 'live', false, false),
+        dragging ? frame(20, 496, 312, 260, 'Data table', 'Table', 'live', false, true) : frame(20, 370, 312, 300, 'Data table', 'Table', 'live', false, true),
+        frame(376, 176, 204, 140, 'Confirmation dialog', 'Dialog', 'live', true, false),
+        frame(612, 222, 196, 140, 'Profile card', 'Card', 'live', false, false),
+        frame(376, ry + 64, 188, 140, 'Status badge', 'Badge', member, false, false),
+        frame(584, ry + 64, 188, 140, 'Tab bar', 'Tabs', member, false, false),
       ]
     } else if (state !== 'emptyPage') {
       const dialogMode = { selected: 'selected', snapping: 'selected', playing: 'playing', commenting: 'commenting', marquee: 'selectedMany', multi: 'selectedMany' }[state] || 'live'
@@ -208,8 +208,8 @@ class Component extends BoardLogic {
       const tableMode = state === 'multi' ? 'selectedMany' : 'live'
       frames = [
         frame(ox, 170, 280, 160, 'Button', 'Button', buttonMode, false, false),
-        state === 'snapping' ? frame(584, 490, 360, 240, 'Confirmation dialog', 'Dialog', dialogMode, true, false) : frame(ox + 344, 170, 360, 240, 'Confirmation dialog', 'Dialog', dialogMode, true, false),
-        frame(ox, 490, 480, 300, 'Data table', 'Table', tableMode, false, true),
+        state === 'snapping' ? frame(480, 490, 360, 240, 'Confirmation dialog', 'Dialog', dialogMode, true, false) : frame(ox + 344, 170, 360, 240, 'Confirmation dialog', 'Dialog', dialogMode, true, false),
+        frame(ox, 490, state === 'snapping' ? 420 : 480, 300, 'Data table', 'Table', tableMode, false, true),
       ]
     }
     const tableRowsRaw = [
@@ -227,7 +227,7 @@ class Component extends BoardLogic {
       update,
       sidebar: sidebar === 'hidden' ? 'hidden' : 'shown',
       showSidebar: sidebar !== 'hidden',
-      sidebarSelected: state === 'selected' ? 'Dialog' : 'none',
+      sidebarSelected: ['selected', 'playing', 'snapping'].includes(state) ? 'Dialog' : 'none',
       gridSize: grid.size,
       gridPos: grid.pos,
       frames,
@@ -239,7 +239,7 @@ class Component extends BoardLogic {
       snappingSection: state === 'snappingSection',
       multi: state === 'multi',
       sidebarSections: state === 'sections' || state === 'snappingSection' ? 'yes' : 'no',
-      inspectorMode: state === 'multi' ? 'multi' : state === 'inspectorEmpty' ? 'none' : 'single',
+      inspectorMode: ['multi', 'marquee', 'snappingSection'].includes(state) ? 'multi' : ['selected', 'playing', 'snapping'].includes(state) ? 'single' : 'none',
       inspectorCollapsed: state === 'inspectorCollapsed' ? 'yes' : 'no',
       inspectorWidth: state === 'inspectorCollapsed' ? 44 : 288,
       showSearch: state === 'search',
@@ -254,11 +254,7 @@ class Component extends BoardLogic {
       zoomH: minimap ? 174 : 46,
       playing: state === 'playing',
       toast: state === 'toast' || state === 'undoToast',
-      showInspector:
-        state === 'selected' ||
-        state === 'multi' ||
-        state === 'inspectorEmpty' ||
-        state === 'inspectorCollapsed',
+      showInspector: state !== 'commenting',
       showThread: state === 'commenting',
     }
   }
