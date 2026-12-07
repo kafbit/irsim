@@ -1,0 +1,199 @@
+# 04 · Reference: import props, CLI commands, lint rules and `design_canvas`
+
+## Import props
+
+`<import name="Card" empty-text="No leads" count="{{total}}"></import>` mounts `design/Card.html`. The legacy `<dc-import>` works the same way.
+
+### Attribute names and prop keys
+
+`name` is the board to mount. Every other attribute is a prop of that board.
+
+HTML lowercases attribute names, so write a camelCase prop key with hyphens. The runtime turns each `-x` into `X`.
+
+| Attribute on `<import>` | Prop key in the imported board |
+| --- | --- |
+| `title="Leads"` | `title` |
+| `empty-text="No leads"` | `emptyText` |
+| `on-change="{{save}}"` | `onChange` |
+| `emptyText="No leads"` | `emptytext`, which is not `emptyText` |
+
+### Values
+
+The imported board's `data-props` defaults apply first, and the attributes override them.
+
+An attribute that is exactly one hole, such as `rows="{{leads}}"`, passes the value with its type. Any other attribute passes a string.
+
+When the prop has a boolean default, `"true"` and an empty value become `true`, and `"false"` becomes `false`. When the prop has a number default, a numeric string becomes a number.
+
+### Reserved prop keys
+
+`<import>` reads these attributes itself. The imported board never receives them, and `irsim lint` reports `board-prop-reserved` as an error when `data-props` declares one.
+
+| Attribute | Prop key that never arrives |
+| --- | --- |
+| `name` | `name` |
+| `hint-size` | `hintSize` |
+| `hint-placeholder-*` | `hintPlaceholder<Something>`, such as `hintPlaceholderVal` |
+
+Every other key arrives. That includes keys that only start like a reserved one, such as `nameValue`, `hint`, `hintText` and `hintPlaceholder`.
+
+### HTML attribute names
+
+HTML attribute names are allowed as prop keys, with no lint warning: `title`, `id`, `class`, `style`, `dir`, `lang`, `hidden` and the rest. The runtime does not render the `<import>` tag, so none of them is applied to an element.
+
+## CLI
+
+`irsim <command> [options]`. `irsim --help`, `irsim -h` and `irsim help` print the list, and so does `irsim` with no command. A value option also accepts `--option=value`.
+
+The project root is the nearest folder with `.irsim.json`, else the git work tree, else the current folder. The design folder is `--design-dir`, else `IRSIM_DESIGN_DIR` (or `CANVAS_DESIGN_DIR`), else `designDir` in `.irsim.json`, else `./design`.
+
+### `irsim serve [--design-dir <path>] [--port <n>] [--fresh]`
+
+Starts the canvas for this project, after adding the boards that `canvas.json` does not list. When a canvas already runs on the port, it prints the URL and starts no second one. A release install restarts that canvas when it runs another build.
+
+| Option | Effect |
+| --- | --- |
+| `--design-dir <path>` | Serve the boards of this folder |
+| `--port <n>` | Use this port instead of the one `irsim port` prints |
+| `--fresh` | In a git checkout of irsim, clear the dev cache before the start |
+
+| Variable | Effect |
+| --- | --- |
+| `IRSIM_HOST` | The address the canvas binds to. A release install binds to `127.0.0.1` without it. Set `0.0.0.0` to reach the canvas from another machine |
+| `IRSIM_PUBLIC_HOST` | The host name in printed links, `localhost` without it. `auto` detects the SSH server address or the Tailscale name when the canvas does not bind to loopback |
+| `IRSIM_PORT` (or `DESIGN_PORT`) | The port, when `--port` is not given |
+| `IRSIM_BROWSER` | The Chromium-family browser for checks and thumbnails |
+
+### `irsim port`
+
+Prints the port `serve` uses for this project. Each project root gets its own port, recorded in `.irsim/port`.
+
+### `irsim build [--design-dir <path>]`
+
+Creates or updates `canvas.json` from the board files. It keeps pages, sections, positions, overrides and bindings. It takes `title`, `width` and `height` from each board file, adds unlisted boards to the `unsorted` page, and drops boards whose file is gone.
+
+### `irsim lint [--fix] [--json] [--design-dir <path>]`
+
+Checks the board files and `canvas.json`. Each line is `<severity> <file> <path> <rule>: <message> (fix: <fix>)`. The exit code is 1 when there is an error.
+
+| Option | Effect |
+| --- | --- |
+| `--fix` | Renames `Name.dc.html` to `Name.html` when `Name.html` does not exist, rewrites the legacy markup, runs `build`, then lints |
+| `--json` | Prints `{"ok", "problems"}`, with `fixed` when `--fix` is given |
+| `--design-dir <path>` | Lint this folder |
+
+`--fix` rewrites a script type only when it is spelled `type="text/x-dc" data-dc-script`, in double or single quotes. It keeps any other spelling, because a rewrite would change the board hash and make its approval stale.
+
+#### Rules for board files
+
+| Rule | Severity | Reported when | Fix |
+| --- | --- | --- | --- |
+| `board-title-tag` | error | The board has no non-empty `<title>` | Add `<title>Board title</title>` to the head |
+| `board-template` | error | The board has no `<board>` element | Wrap the markup in `<board>...</board>` |
+| `board-script` | error | The file cannot be read, or `data-props` is not valid JSON | Fix the file permissions or the JSON |
+| `board-prop-reserved` | error | `data-props` declares `name`, `hintSize` or `hintPlaceholder<Something>` | Rename the prop |
+| `board-import-missing` | error | The board imports a board that has no file | Create the file or remove the import |
+| `board-preview` | warning | `$preview.width` or `$preview.height` is missing, so 1440x900 is used | Add `$preview` to `data-props` |
+| `board-root-lang` | warning | `.irsim.json` sets `boardLanguage` to `en` and `<html>` lacks `lang="en" dir="ltr"` | Write `<html lang="en" dir="ltr">` |
+| `board-legacy-name` | warning | The file is named `Name.dc.html` | `irsim lint --fix` |
+| `board-both-forms` | warning | `Name.html` and `Name.dc.html` both exist | Delete `Name.dc.html` |
+| `board-legacy-format` | warning | The board uses `dc-import`, `x-dc`, `text/x-dc`, `data-dc-script` or `DCLogic` | `irsim lint --fix`. For a script tag that `--fix` keeps, write `type="text/x-board"` by hand and approve the board again |
+
+#### Rules for `canvas.json`
+
+| Rule | Severity | Reported when | Fix |
+| --- | --- | --- | --- |
+| `canvas-json-missing` | warning | Boards exist and `canvas.json` does not | `irsim build` |
+| `canvas-json-invalid` | error | The file is not valid JSON, is not an object, `pages` is not an array, or a page is not an object | Fix the JSON, or delete the file and run `irsim build` |
+| `canvas-version` | warning | `version` is not 1 | Set `"version": 1` |
+| `canvas-overrides` | error | `overrides` does not hold the `colors`, `radius` and `type` string maps | `irsim build` when `overrides` is absent, else set the three maps |
+| `canvas-bindings` | error | `bindings` is not a string map | `irsim build` when `bindings` is absent, else set a string map |
+| `page-id-duplicate` | error | A page id is empty or used twice | Give every page its own id |
+| `page-title` | error | A page title is empty | Set a title |
+| `page-icon` | warning | A page icon is not a kebab-case Lucide name | Use a name such as `layout-dashboard`, or remove `icon` |
+| `page-boards` | error | `boards` is not an array | Set `"boards": []` or list the boards |
+| `board-name` | error | A board entry is not an object, or its name does not match `^[A-Za-z][A-Za-z0-9]*$` | Use letters and digits, starting with a letter |
+| `board-file-missing` | error | A listed board has no file | Create the file or remove the entry |
+| `board-duplicate` | error | A board is listed twice | List each board once |
+| `board-title` | error | A board entry has no title | `irsim build` |
+| `board-rect` | error | `x`, `y`, `width` or `height` is not a finite number, or a size is 0 or less | `irsim build` |
+| `board-rect` | warning | `width` is under 240 or `height` is under 160 | Enlarge the board, unless it is a small part |
+| `board-overlap` | warning | Two boards of a page cover part of each other | Use the page's Arrange, or move one of them |
+| `board-unlisted` | warning | A board file is on no page | `irsim build` |
+| `section-id-duplicate` | error | `sections` is not an array, or a section id is empty or used twice | Give every section its own id |
+| `section-title` | error | A section is not an object or has no title | Set a title |
+| `section-color` | error | The color is not `gray`, `blue`, `green`, `amber`, `purple` or `red` | Use one of those |
+| `section-area` | error | Some but not all of `x`, `y`, `width` and `height` are numbers | Set all four or remove them |
+| `section-missing` | error | A board names a section its page does not have | Add the section or remove the board's `section` |
+| `section-parent-missing` | error | `parent` is not a section of the page | Use an existing id or remove `parent` |
+| `section-cycle` | error | A section is its own ancestor | Remove one parent link |
+| `section-depth` | error | Sections nest more than 3 levels | Flatten the sections |
+
+### `irsim init [--design-dir <path>] [--refresh-block]`
+
+Sets up the current folder. It writes `.irsim.json` when it does not exist, adds `.irsim/` to `.gitignore`, and adds or updates the managed block in `AGENTS.md` and `CLAUDE.md` when those files exist.
+
+| Option | Effect |
+| --- | --- |
+| `--design-dir <path>` | The `designDir` written to a new `.irsim.json`, `design` without it |
+| `--refresh-block` | Only replace a managed block that already exists. No other file changes |
+
+### `irsim doctor [--json]`
+
+Checks the project and prints one line per check, with a fix under each check that has one. The exit code is 1 when a check fails. `--json` prints the report as JSON.
+
+| Group | Checks |
+| --- | --- |
+| Config | `.irsim.json`, the design folder, `canvas.json`, the board files, `.gitignore` |
+| Rules | The managed block in `AGENTS.md` and `CLAUDE.md`, collapsed board diffs in `.gitattributes`, the Copilot and CodeRabbit review settings |
+| Git | `git`, the repository, the branch, the `origin` remote, `gh` authentication |
+| Runtime | The running canvas and the browser |
+
+### Other commands
+
+| Command | Effect |
+| --- | --- |
+| `irsim export [--design-dir <path>] [--out <dir>] [--title <text>]` | Builds a static preview of the boards, in `dist/preview` without `--out`. Serve it over HTTP, not from `file://`. See [03](03-preview-site.md) |
+| `irsim thumbs [--page <id>] [--board <name>] [--force]` | Queues board thumbnails on the running canvas. `--force` renders them again |
+| `irsim update [--check]` | Installs the latest release with `gh`. `--check` only reports whether one exists |
+| `irsim connect antigravity [--uninstall]` | Installs or removes the Antigravity plugin. `agy` is accepted for `antigravity` |
+| `irsim uninstall [--purge] [--yes] [--dry-run]` | Removes the install. `--purge` also removes the cache, `--yes` skips the question, `--dry-run` only lists the paths |
+| `irsim version`, `irsim --version` | Prints the installed version |
+| `irsim bridge <command>` | Connects an agent harness to the canvas, see below |
+
+### `irsim bridge`
+
+The agent connectors call these. `--cwd <dir>` selects the project.
+
+| Command | Effect |
+| --- | --- |
+| `register --session <id> [--agent <id>]` | Registers a session |
+| `claim --session <id> [--json]` | Takes the queued comments |
+| `release --session <id> --claim <json>` | Returns comments that were not delivered |
+| `leave --session <id>` | Unregisters a session |
+| `tool --action <name> [--page] [--board] [--id] [--body] [--status]` | Runs a `design_canvas` action, plus `stop`, which stops listening for comments |
+| `hook codex <Event>`, `hook antigravity <Event>` | Serves one harness hook, with JSON on stdin |
+| `mcp [--agent <id>]` | Serves `design_canvas` over MCP on stdio |
+| `doctor` | Prints the doctor report as JSON |
+| `url` | Prints the canvas URL |
+
+`register`, `claim`, `release`, `leave` and `url` need a running canvas. `--session` can come from `IRSIM_SESSION`.
+
+## `design_canvas`
+
+The tool an agent uses from its session. `action` is required.
+
+| Action | Arguments | Effect |
+| --- | --- | --- |
+| `open` | `page`, `board` (optional) | Opens the canvas in a browser, starts the server when needed, and registers the session for comments |
+| `page` | `page` | Lists the sections and boards of a page, with sizes, imports and variants |
+| `comments` | `status`, `page` (optional) | Lists comments. Without `status` it leaves out resolved ones. `status` is `draft`, `queued`, `delivered` or `resolved` |
+| `reply` | `id`, `body` | Replies to a comment |
+| `resolve` | `id`, `body` (optional) | Resolves a comment, after replying with `body` when given |
+| `check` | `board` or `page`, not both | Renders the boards in headless Chromium and reports errors, warnings and a screenshot path. The lint problems of the design folder come first |
+| `lint` | none | Lists the same problems as `irsim lint` |
+| `doctor` | none | Runs the same checks as `irsim doctor` |
+
+There is no `irsim check` command. From a shell, use `irsim bridge tool --action check --board <name>` with the canvas running.
+
+A board passes `check` with no error and no warning. Errors are board runtime errors, page errors, console errors and failed requests. The warnings are an empty board and `layout: the content is ... px are cut off`, which means the board renders larger than its frame.
