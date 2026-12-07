@@ -7,7 +7,7 @@
 - [x] `page-canvas.tsx` passes `statusOf={approvals.stateOf}`
 - [x] `AGENTS.md` sidebar row
 - [x] Boards checked after the change: `CanvasSidebar`, `CanvasSidebarChanged`, `CanvasSidebarChangedNone` all ok
-- [x] Compared the board and the app at 288 px through the checkout's dev server, by rendered DOM and computed styles. One difference found and fixed: the chip radius was 8 px against the board's 6 px. Screenshots are in `screenshots/`.
+- [x] Compared the board and the app at 288 px through the checkout's dev server, by rendered DOM and computed styles. One difference found and fixed: the chip radius was 8 px against the board's 6 px. Screenshots are in the pull request description.
 - [ ] A person looks at the screenshots and the canvas
 
 ## Section snapping

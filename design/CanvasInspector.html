@@ -14,14 +14,14 @@ body{margin:0}
 .cv-root.dark{--pick:#14161a;--background:#111214;--foreground:#ecece8;--card:#1a1b1e;--secondary:#26272b;--muted:#26272b;--muted-foreground:#a3a7ae;--accent:#26272b;--border:#2d2e33;--border-strong:#3b3c42;--device:#14161a;--device-edge:#3b3c42;--primary:#ecece8;--primary-foreground:#14161a;--destructive:#ff8f80;--destructive-tint:#3b1814;--rented:#281f3b;--rented-foreground:#bda7ec;--success:#15301f;--success-foreground:#86d6a6;--warning:#3b2a14;--warning-foreground:#f3b66f;--info:#14263e;--info-foreground:#93bcf0;--highlight:#f2a33a;--shell:#0b0c0d;--surface:#121315;--input:#666b74;--ring:#ecece8}
 </style>
 </helmet>
-<div dir="ltr" lang="en" class="cv-root {{themeClass}}" style="display: flex; width: 100%; min-height: 100vh; background: var(--card); font-family: system-ui, sans-serif; color: var(--foreground); font-size: 14px;">
+<div dir="ltr" lang="en" class="cv-root {{themeClass}}" style="display: flex; width: 100%; min-height: var(--cv-h, 100vh); background: var(--card); font-family: system-ui, sans-serif; color: var(--foreground); font-size: 14px;">
 <sc-if value="{{collapsed}}" hint-placeholder-val="{{false}}">
-<aside aria-label="Inspector" style="display: flex; flex-direction: column; align-items: center; gap: 8px; width: 44px; flex-shrink: 0; box-sizing: border-box; height: 100vh; padding: 12px 0; background: var(--card); border-left: 1px solid var(--border);">
+<aside aria-label="Inspector" style="display: flex; flex-direction: column; align-items: center; gap: 8px; width: 44px; flex-shrink: 0; box-sizing: border-box; height: var(--cv-h, 100vh); padding: 12px 0; background: var(--card); border-left: 1px solid var(--border);">
 <button type="button" aria-label="Show inspector" title="Show inspector" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted-foreground); cursor: pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"></path></svg></button>
 </aside>
 </sc-if>
 <sc-if value="{{expanded}}" hint-placeholder-val="{{true}}">
-<aside aria-label="Inspector" style="display: flex; flex-direction: column; width: 288px; flex-shrink: 0; box-sizing: border-box; height: 100vh; background: var(--card); border-left: 1px solid var(--border);">
+<aside aria-label="Inspector" style="display: flex; flex-direction: column; width: 288px; flex-shrink: 0; box-sizing: border-box; height: var(--cv-h, 100vh); background: var(--card); border-left: 1px solid var(--border);">
 <div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 16px 12px 12px 16px;">
 <header style="display: flex; flex-direction: column; gap: 4px; min-width: 0;">
 <h2 style="margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; line-height: 24px; font-weight: 600;">{{title}}</h2>

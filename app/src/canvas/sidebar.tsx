@@ -12,6 +12,7 @@ import {
   type Ref,
   useCallback,
   useEffect,
+  useRef,
   useState,
 } from "react";
 import { CHROME_FORMAT } from "./chrome-format";
@@ -124,6 +125,7 @@ function SectionHeader({
   onSelect,
   onFocus,
   onArrange,
+  canArrange,
   onMenu,
 }: {
   title: string;
@@ -135,6 +137,8 @@ function SectionHeader({
   onSelect: () => void;
   onFocus: () => void;
   onArrange: () => void;
+  /** False for a section whose boards all live in sub-sections: there is nothing to lay out. */
+  canArrange: boolean;
   onMenu: (point: Point) => void;
 }) {
   return (
@@ -193,8 +197,9 @@ function SectionHeader({
         type="button"
         aria-label={`Arrange ${title}`}
         title={`Arrange ${title}`}
+        disabled={!canArrange}
         onClick={onArrange}
-        className="me-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring group-hover:opacity-100"
+        className="me-1 inline-flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring group-hover:opacity-100 disabled:cursor-default disabled:opacity-0 group-hover:disabled:opacity-40"
       >
         <LayoutGrid aria-hidden="true" className="size-3.5" />
       </button>
@@ -454,6 +459,10 @@ export function Sidebar({
 }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<BoardFilter>("all");
+  const tabRefs = useRef<Record<BoardFilter, HTMLButtonElement | null>>({
+    all: null,
+    changed: null,
+  });
   const [collapsed, setCollapsed] = useState<string[]>([]);
   useEffect(() => {
     setCollapsed(readCollapsedSections(pageId));
@@ -498,7 +507,9 @@ export function Sidebar({
     const own = shown
       .filter((board) => board.section === section.id)
       .sort(byTitle);
-    const closed = needle === "" && collapsed.includes(section.id);
+    // A collapsed section could hide the changed boards the Changed tab counts, so the filter opens all.
+    const closed =
+      needle === "" && filter === "all" && collapsed.includes(section.id);
     const subtree = membersOf(section.id, shown, sections);
     if (subtree.length === 0) return null;
     return (
@@ -513,6 +524,7 @@ export function Sidebar({
           onSelect={() => onSelectBoards(subtree)}
           onFocus={() => onFocusSection(section.id)}
           onArrange={() => onArrangeSection(section.id)}
+          canArrange={boards.some((board) => board.section === section.id)}
           onMenu={(point) => onSectionMenu(section.id, point)}
         />
         {closed ? null : own.map((board) => renderBoard(board, depth + 1))}
@@ -545,40 +557,56 @@ export function Sidebar({
         dir="ltr"
         lang="en"
       />
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground">
-          {countLabel(shown.length, boards.length, filter)}
-        </p>
-        <div
-          role="tablist"
-          aria-label="Show boards"
-          className="inline-flex items-center gap-0.5 rounded-[10px] border border-border p-0.5"
-        >
-          {(
-            [
-              ["all", "All", boards.length],
-              ["changed", "Changed", reviewCount],
-            ] as const
-          ).map(([value, text, count]) => (
-            <button
-              key={value}
-              type="button"
-              role="tab"
-              aria-selected={filter === value}
-              onClick={() => setFilter(value)}
-              className={`inline-flex h-[26px] cursor-pointer items-center gap-1.5 rounded-[6px] border-0 px-2.5 text-xs focus-visible:outline-2 focus-visible:outline-ring ${
-                filter === value
-                  ? "bg-secondary font-semibold text-foreground"
-                  : "bg-transparent font-medium text-muted-foreground"
-              }`}
-            >
-              {text}
-              <span className="font-normal text-muted-foreground tabular-nums">{count}</span>
-            </button>
-          ))}
-        </div>
+      <div
+        role="tablist"
+        aria-label="Show boards"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
+          event.preventDefault()
+          const next = filter === "all" ? "changed" : "all"
+          setFilter(next)
+          tabRefs.current[next]?.focus()
+        }}
+        className="flex items-center gap-0.5 rounded-[10px] border border-border p-0.5"
+      >
+        {(
+          [
+            ["all", "All", boards.length],
+            ["changed", "Changed", reviewCount],
+          ] as const
+        ).map(([value, text, count]) => (
+          <button
+            key={value}
+            ref={(node) => {
+              tabRefs.current[value] = node
+            }}
+            type="button"
+            role="tab"
+            id={`boards-tab-${value}`}
+            aria-selected={filter === value}
+            aria-controls="boards-list"
+            tabIndex={filter === value ? 0 : -1}
+            onClick={() => setFilter(value)}
+            className={`inline-flex h-[26px] flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-[6px] border-0 px-2 text-xs focus-visible:outline-2 focus-visible:outline-ring ${
+              filter === value
+                ? "bg-secondary font-semibold text-foreground"
+                : "bg-transparent font-medium text-muted-foreground"
+            }`}
+          >
+            {text}
+            <span className="font-normal text-muted-foreground tabular-nums">{count}</span>
+          </button>
+        ))}
       </div>
-      <ul className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <p className="text-xs text-muted-foreground">
+        {countLabel(shown.length, boards.length, filter)}
+      </p>
+      <ul
+        id="boards-list"
+        role="tabpanel"
+        aria-labelledby={`boards-tab-${filter}`}
+        className="-mx-1 flex min-h-0 flex-1 flex-col overflow-y-auto"
+      >
         {loose.map((board) => renderBoard(board, 0))}
         {roots.map((section) => renderSection(section, 0, []))}
         {shown.length === 0 ? (

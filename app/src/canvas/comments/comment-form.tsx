@@ -57,6 +57,11 @@ export function CommentForm({
   const text = body.trim()
   const generating = variants && onGenerate !== undefined
   const ready = text !== '' && pasted.uploading === 0 && (!generating || canGenerate)
+  const saveLabel = generating
+    ? `Generate ${count}`
+    : sending
+      ? 'Send (Ctrl+Enter)'
+      : 'Save (Ctrl+Enter)'
 
   const save = async () => {
     if (!ready || pending) return
@@ -184,17 +189,21 @@ export function CommentForm({
           title="Cancel (Esc)"
           onClick={onCancel}
         >
-          Cancel
+          <span className="@max-[315px]:hidden">Cancel (Esc)</span>
+          <span className="hidden @max-[315px]:inline">Cancel</span>
         </Button>
         <Button
           size="sm"
           className="min-w-0"
           disabled={!ready}
           pending={pending}
-          title={generating ? `Generate ${count}` : sending ? 'Send (Ctrl+Enter)' : 'Save (Ctrl+Enter)'}
+          title={saveLabel}
           onClick={save}
         >
-          {generating ? `Generate ${count}` : sending ? 'Send' : 'Save'}
+          <span className="@max-[315px]:hidden">{saveLabel}</span>
+          <span className="hidden @max-[315px]:inline">
+            {generating ? 'Generate' : sending ? 'Send' : 'Save'}
+          </span>
         </Button>
       </div>
       {variants ? null : (

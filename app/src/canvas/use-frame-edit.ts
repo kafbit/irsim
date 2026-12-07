@@ -6,7 +6,7 @@ import { type Handle, type Move, moveRect, resizeRect } from './frame-edit'
 import type { PlacedBoard, Rect } from './geometry'
 import { readMovePrefs } from './move-prefs'
 import { type PlacedSection, sectionAt } from './sections'
-import { type Guide, SNAP_DISTANCE, tuneMove, tuneResize } from './snap'
+import { frameSnapTargets, type Guide, SNAP_DISTANCE, tuneMove, tuneResize } from './snap'
 
 const DRAG_THRESHOLD = 3
 const CLICK_GUARD_MS = 50
@@ -19,7 +19,7 @@ type Options = {
   onSelect: (name: string) => void
   onPreview: (rects: Record<string, Rect> | null) => void
   onCommit: (moves: Move[], kind: 'move' | 'resize', drop?: { section: string | null }) => void
-  /** The sections as they were when a drag started, to find the one a frame is dropped into. */
+  /** The sections as they were when a drag started: snap targets, and the one a frame is dropped into. */
   dropAreas?: () => PlacedSection[]
   /** The section a dragged frame is over, `null` for none; `null` again when the drag ends. */
   onTarget?: (id: string | null) => void
@@ -80,10 +80,10 @@ export function useFrameEdit({
       const k = camera.view.k || 1
       const prefs = readMovePrefs()
       const moving = new Set(items.map(({ name }) => name))
-      const others = boards.filter(({ name }) => !moving.has(name)).map(rectOf)
+      const sections = dropAreas?.() ?? []
+      const others = frameSnapTargets(moving, boards, sections)
       const tuning = { step: prefs.step, snap: prefs.snap, threshold: SNAP_DISTANCE / k }
       let guides: Guide[] = []
-      const areas = drops !== null ? (dropAreas?.() ?? []) : []
       let target: string | null = null
       let dragging = threshold === 0
       let current: Move[] = items.map(({ name, start }) => ({ name, rect: start, before: start }))
@@ -148,7 +148,7 @@ export function useFrameEdit({
         }
         const lead = current.find((item) => item.name === drops)
         if (lead && dropAreas) {
-          const next = sectionAt(lead.rect, areas)
+          const next = sectionAt(lead.rect, sections)
           if (next !== target) {
             target = next
             onTarget?.(next)

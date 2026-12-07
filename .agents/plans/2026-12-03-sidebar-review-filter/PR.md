@@ -6,11 +6,13 @@ The left sidebar gains two tabs, `All` and `Changed`, with their counts. Changed
 
 The agent composer left the left sidebar and is docked at the bottom of the right sidebar, in every mode, including nothing selected. The right sidebar has a Hide inspector button and collapses to a 44 px rail with a Show inspector button. Arrange moved from the inspector to the section row in the sidebar, and the Device select and the Size line moved out of the Details accordion to stay visible.
 
-A section now snaps the way a frame does: a label drag tunes the member boards with `tuneMove`, a handle drag tunes the section box with `tuneResize`, against every frame the section does not carry and every section outside its subtree, with the lines painted by `SnapGuides`. The setting reads `Snap to frames and sections`.
+Sections snap the way frames do. A section label drag puts the carried boards on the grid step and snaps the section box (`tuneSectionMove`). A handle drag snaps the dragged edges and then applies the section's fit (`tuneSectionResize`). A frame drag or resize also snaps to every section that holds none of the moving frames. The setting reads `Snap to frames and sections`.
 
-The comment form responds to its width: a flexible card up to 344 px, a wrapping footer, and short button labels with the shortcut in the tooltip.
+The comment card is 344 px wide, narrower on a narrow canvas. Its buttons show `Cancel (Esc)` and `Save (Ctrl+Enter)`, and the short labels when the card content is narrower than 315 px.
 
-Files: `app/src/canvas/sidebar.tsx`, `sidebar-filter.ts` and its test, `section-layer.tsx`, `settings-dialog.tsx`, `inspector.tsx`, `page-canvas.tsx`, `comments/comment-form.tsx`, `tests/snap.test.ts`; `design/CanvasSidebar.dc.html`, `CanvasInspector.dc.html`, `CanvasApp.dc.html`, `CanvasSettings.dc.html`, `CanvasCommentForm.dc.html`, the new state boards below, `design/canvas.json`, `AGENTS.md`, and `.agents/plans/2026-12-03-sidebar-review-filter/`.
+Ask the agent and Generate variants open the right sidebar, including from a collapsed inspector or an open thread panel. A half typed message stays in the composer when the selection changes. The sidebar Arrange button is disabled for a section that has no direct board.
+
+Files: `app/src/canvas/` (`sidebar.tsx`, `sidebar-filter.ts`, `section-layer.tsx`, `snap.ts`, `use-frame-edit.ts`, `settings-dialog.tsx`, `inspector.tsx`, `page-canvas.tsx`, `composer-model.ts`, `comments/`), their tests, the boards below, `design/canvas.json`, `AGENTS.md`, and `.agents/plans/2026-12-03-sidebar-review-filter/`.
 
 ## Canvas boards
 
@@ -19,17 +21,36 @@ The boards in `design/` (page `canvas-app`) must match the canvas app in `app/sr
 - [x] ~~This pull request changes nothing a person sees, so no board changes. Reason:~~ Not applicable: the sidebar tabs, the row actions, the right sidebar and its composer, the inspector's groups, the comment form and the settings copy all change.
 - [x] Every changed screen, part or state has its board changed in this pull request. Boards: `CanvasSidebar` (All and Changed tabs, row status, empty line, hover focus button, no docked composer), `CanvasSidebarChanged` and `CanvasSidebarChangedNone` (new), `CanvasSidebarHoverFrame` and `CanvasSidebarHoverSection` (new), `CanvasInspector` (Device and Size above Details, composer docked, collapse), `CanvasInspectorNone` (new), `CanvasInspectorMulti` (no Arrange button), `CanvasApp` (the `inspectorEmpty` and `inspectorCollapsed` states, `snappingSection`), `CanvasAppInspectorEmpty` and `CanvasAppInspectorCollapsed` (new), `CanvasAppSnappingSection` (new), `CanvasSettings` (the copy), `CanvasCommentForm` (responsive) and `CanvasCommentFormNarrow` (new).
 - [x] A new part, state or prop has a board or a board prop, a row in the `AGENTS.md` table, and a position in `design/canvas.json`. The `AGENTS.md` rows for the sidebar, the inspector, the composer, the app and the comment form name the new boards and props, and every new board has a spot in its section with no shared area.
-- [x] ~~`design_canvas check` on `canvas-app` reports no errors and no warnings.~~ Not applicable as written: the folder keeps 175 `board-legacy-name` and small `board-rect` warnings that exist on `main` and that this branch does not touch. The page check reports 0 failed boards, and no board reports an error, a `board-overlap` or a `layout:` cut-off.
-- [x] I compared the board and the running canvas at the same width, light and dark, and listed the differences I fixed. The sidebar comparison used the rendered DOM and its computed styles at 288 px: the tab group, both tabs, the count and the empty line match the board, and the one difference found, the chip corner radius 8 px against 6 px, is fixed. The comment form was measured at 420, 392, 368, 340, 300 and 260 px: the footer never leaves the card and wraps at the narrowest width. The snapping and inspector boards were checked with `design_canvas check`.
+- [x] `design_canvas check` on `canvas-app` reports no errors and no warnings. `canvas-app`: 156 boards, 0 failed. `canvas-system`: 15 boards, 0 failed.
+- [x] I compared the board and the running canvas at the same width, light and dark, and listed the differences I fixed. Fixed: the review tabs are full width above the count, the comment card is 344 px with the shortcut labels, the nothing-selected hint appears once, and the docked composer was cut off by 48 px on the `CanvasApp` boards that show the inspector. Boards render in the light theme in the view route, so the dark comparison covers the app only.
 - [x] ~~A removed or renamed part has its boards and table row removed or renamed.~~ Not applicable: the Play link is replaced by the focus button on the same row, and the boards and table rows follow that change.
 
 ## Screenshots
 
-`.agents/plans/2026-12-03-sidebar-review-filter/screenshots/`: the sidebar boards and the app sidebar at 288 px light and dark, the inspector boards, the two app states, the comment form at its narrow state, and the snapping board. A board renders in its light theme in the view route, so the dark comparison covers the app only.
+Board `CanvasAppSelected`:
+
+![CanvasAppSelected board](https://github.com/user-attachments/assets/52e33520-40ac-4f0d-ba1a-12967b410c99)
+
+Running canvas, light:
+
+![Running canvas, light](https://github.com/user-attachments/assets/f09e60b1-2bd8-4402-b690-cf87709f2bc0)
+
+Running canvas, dark:
+
+![Running canvas, dark](https://github.com/user-attachments/assets/b7390e6c-6f16-497b-9206-ce10be3a0986)
+
+Board `CanvasSidebarHoverSection`:
+
+![CanvasSidebarHoverSection board](https://github.com/user-attachments/assets/29218cc7-5dfe-4df1-8c67-f2cbb650a3e2)
+
+Comment card in the running canvas:
+
+![Comment card](https://github.com/user-attachments/assets/682d073b-6d23-4368-9aca-0135477494bf)
 
 ## Checks
 
-- [x] Affected tests pass: `tests/sidebar-filter.test.ts`, `tests/snap.test.ts`, `tests/sections.test.ts`, `tests/tidy-section.test.ts`, `tests/selection-keymap.test.ts`, `tests/canvas-page-edit.test.ts`, 84 tests; `tests/arrange-request.test.ts` runs under `bun test`, 3 tests.
-- [x] New tests that only catch a regression or prevent a bug, no testing for constants or how the UI should look like, this is a visual test and review not a code test. `sidebar-filter.test.ts` covers the filter, the count and the empty line; the new `snap.test.ts` cases cover a section box against a frame and a section.
-- [x] Lint and typecheck pass: `tsc --noEmit` clean, `oxlint` 0 warnings and 0 errors, `irsim lint` 0 errors, no `board-overlap` and no `layout:`.
-- [x] `design_canvas check` on `CanvasSidebar`, `CanvasSidebarChanged`, `CanvasSidebarChangedNone`, `CanvasSidebarHoverFrame`, `CanvasInspector`, `CanvasInspectorMulti`, `CanvasInspectorNone`, `CanvasApp`, `CanvasAppSnappingSection`, `CanvasSettings` and the comment form boards: ok.
+- [x] Affected tests pass: `bun test --isolate` on `snap`, `composer-model`, `sidebar-filter`, `sections`, `tidy-section`, `selection-keymap`, `canvas-page-edit`, `arrange-request`, `frame-edit`, `comments`, `context-menu-model` and `canvas-layout`: 212 passed, 0 failed.
+- [x] New tests that only catch a regression or prevent a bug, no testing for constants or how the UI should look like, this is a visual test and review not a code test. They cover the section composer scope, the snap targets of sections and frames, a section move that stops at its neighbour, the grid step on a section move, and the dropped guide of a clamped resize.
+- [x] Lint and typecheck pass: `tsc --noEmit` clean, `oxlint` 0 warnings and 0 errors, `irsim lint` 0 errors, 17 small `board-rect` warnings, no `board-overlap` and no `layout:`.
+- [x] Checked in a browser against the running canvas: Ask the agent and Generate variants with the inspector shown, collapsed and replaced by the thread panel; the draft after a selection change; a section drag and a frame drag onto a section edge.
+

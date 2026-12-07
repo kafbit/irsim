@@ -154,6 +154,52 @@ export function tuneResize(
 
 const rectOf = ({ x, y, width, height }: Rect): Rect => ({ x, y, width, height })
 
+export function frameSnapTargets(
+  moving: ReadonlySet<string>,
+  boards: readonly (Rect & { name: string })[],
+  sections: readonly { members: readonly string[]; bounds: Rect }[],
+): Rect[] {
+  return [
+    ...boards.filter((board) => !moving.has(board.name)).map(rectOf),
+    ...sections
+      .filter((entry) => !entry.members.some((name) => moving.has(name)))
+      .map((entry) => rectOf(entry.bounds)),
+  ]
+}
+
+/** The grid step applies to the boards, whose positions are saved. Snapping applies to the section box, which is what is drawn. */
+export function tuneSectionMove(
+  box: Rect,
+  boards: Rect[],
+  others: Rect[],
+  options: TuneOptions,
+): { dx: number; dy: number; guides: Guide[] } {
+  const stepped = tuneMove(boards, [], { ...options, snap: false })
+  const snapped = tuneMove([{ ...box, x: box.x + stepped.dx, y: box.y + stepped.dy }], others, {
+    ...options,
+    step: 0,
+  })
+  return { dx: stepped.dx + snapped.dx, dy: stepped.dy + snapped.dy, guides: snapped.guides }
+}
+
+/** `tuneResize` followed by the clamp to `fit`. A guide is dropped when the clamp moved its edge. */
+export function tuneSectionResize(
+  resized: Rect,
+  handle: Handle,
+  others: Rect[],
+  options: TuneOptions,
+  fit: Rect | null,
+): { rect: Rect; guides: Guide[] } {
+  const tuned = tuneResize(resized, handle, others, options)
+  const rect = fit ? rectOf(boundsOf([tuned.rect, fit]) ?? tuned.rect) : tuned.rect
+  const guides = tuned.guides.filter(({ axis, at }) =>
+    [start(rect, axis), start(rect, axis) + length(rect, axis)].some(
+      (edge) => Math.abs(edge - at) <= MATCH,
+    ),
+  )
+  return { rect, guides }
+}
+
 export function sectionSnapTargets(
   id: string,
   carried: readonly string[],

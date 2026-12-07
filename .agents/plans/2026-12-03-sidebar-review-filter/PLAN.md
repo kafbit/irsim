@@ -24,7 +24,7 @@ The branch is rebased onto `origin/main` (`ac58ed0`, release 0.11.0). The layout
 - `AGENTS.md`: the snapping row lists `canvas/section-layer.tsx` and `CanvasAppSnappingSection`.
 
 ### App
-- `app/src/canvas/section-layer.tsx`: a label drag tunes the carried members with `tuneMove`; a handle drag tunes the section box with `tuneResize`, after the fit clamp. The targets are every frame the section does not carry and every section outside its subtree. The guides go out through the new `onGuides` prop and are cleared when the gesture ends. `Ctrl` or `Cmd` frees a gesture, and a step with snapping off skips both, as a frame drag does.
+- `app/src/canvas/section-layer.tsx`: a label drag uses `tuneSectionMove` (grid step on the carried boards, snapping on the section box); a handle drag uses `tuneSectionResize` (`tuneResize`, then the fit clamp). The targets are every frame the section does not carry and every section that is not the section, a descendant or an ancestor. The guides go out through the new `onGuides` prop and are cleared when the gesture ends. `Ctrl` or `Cmd` frees a gesture, and a step with snapping off skips both, as a frame drag does.
 - `app/src/canvas/page-canvas.tsx`: passes `onGuides={showGuides}` to `SectionLayer`, so `SnapGuides` paints the lines.
 - `app/src/canvas/settings-dialog.tsx`: the copy the board shows.
 - `app/tests/snap.test.ts`: a section box against a frame and against a section, a move on each axis, a resize on two handles, no self snap, and the minimum width.
@@ -34,7 +34,8 @@ The branch is rebased onto `origin/main` (`ac58ed0`, release 0.11.0). The layout
 - A section snaps by the box the canvas draws, title bar included, which is what a person sees.
 - A sub-section is not a target for its own parent and the other way round.
 - A resize is clamped to the section's fit before and after the tune, so a snap cannot cut a board out.
-- A snapped guide that the fit clamp then moves is still reported for the gesture; the line shows where the pointer tried to land.
+- A guide is dropped when the fit clamp moves its edge.
+- A dragged or resized frame also snaps to every section that holds none of the moving frames.
 
 ## Decisions
 - A board is in the review when its state is Changed or New. An approved board, and one that is as it was first seen, is not.

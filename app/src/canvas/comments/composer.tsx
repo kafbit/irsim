@@ -9,9 +9,9 @@ import { useGenerate } from './use-generate'
 import { placedRect, placePanel, toScreen } from './model'
 import type { PickedElement } from './types'
 
-export const PANEL = { width: 320, height: 200 }
+export const PANEL = { width: 344, height: 200 }
 export const FLOATING = 'shadow-[0_14px_36px_rgba(20,22,26,0.14)]'
-export const PANEL_CLASS = `absolute start-0 top-0 flex w-80 flex-col gap-2 rounded-xl border border-border bg-card p-3 ${FLOATING}`
+export const PANEL_CLASS = `absolute start-0 top-0 flex w-[344px] max-w-[calc(100%-24px)] flex-col gap-2 rounded-xl border border-border bg-card p-3 @container ${FLOATING}`
 
 /**
  * Highlights the picked rect and opens a comment box below it (above when there is no room). Both
@@ -52,7 +52,7 @@ export function Composer({
       box.current.style.height = `${rect.height}px`
       box.current.style.transform = `translate(${rect.x}px, ${rect.y}px)`
       const at = placePanel(rect, latest.size, {
-        width: PANEL.width,
+        width: panel.current.offsetWidth || PANEL.width,
         height: panel.current.offsetHeight || PANEL.height,
       })
       panel.current.style.transform = `translate(${at.x}px, ${at.y}px)`

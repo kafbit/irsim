@@ -32,15 +32,20 @@ export function FrameComposer({
 }) {
   const variants = useGenerate({ page, pick, onSent })
   const dialog = useRef<HTMLDivElement>(null)
-  const [height, setHeight] = useState(PANEL.height)
+  const [box, setBox] = useState(PANEL)
   useEffect(() => {
     const element = dialog.current
     if (!element) return
-    const observer = new ResizeObserver(() => setHeight(element.offsetHeight || PANEL.height))
+    const observer = new ResizeObserver(() =>
+      setBox({
+        width: element.offsetWidth || PANEL.width,
+        height: element.offsetHeight || PANEL.height,
+      }),
+    )
     observer.observe(element)
     return () => observer.disconnect()
   }, [])
-  const at = placePanel(pick.rect, size, { width: PANEL.width, height })
+  const at = placePanel(pick.rect, size, box)
   return (
     <>
       <div

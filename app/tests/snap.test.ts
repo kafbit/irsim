@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { MIN_W } from '../src/canvas/frame-edit'
-import { sectionSnapTargets, tuneMove, tuneResize } from '../src/canvas/snap'
+import {
+  frameSnapTargets,
+  sectionSnapTargets,
+  tuneMove,
+  tuneResize,
+  tuneSectionMove,
+  tuneSectionResize,
+} from '../src/canvas/snap'
 
 const options = { step: 0, snap: true, threshold: 6 }
 const other = { x: 1000, y: 0, width: 400, height: 300 }
@@ -151,12 +158,59 @@ describe('a section among frames and sections', () => {
       siblingBounds,
     ])
   })
+})
 
-  it('snaps a dragged section by its outer box rather than its inset member boards', () => {
-    const table = { x: 40, y: 520, width: 320, height: 260 }
-    const sectionBox = { x: 400, y: 523, width: 480, height: 248 }
-    const result = tuneMove([sectionBox], [table], options)
-    expect({ dx: result.dx, dy: result.dy }).toEqual({ dx: 0, dy: -3 })
-    expect(result.guides).toEqual([{ axis: 'y', at: 520, from: 40, to: 880 }])
+describe('tuneSectionMove', () => {
+  const neighbour = { x: 0, y: 0, width: 600, height: 400 }
+  const member = { x: 667, y: 90, width: 320, height: 240 }
+  const box = { x: 603, y: 0, width: 448, height: 400 }
+
+  it('stops the section box at the neighbour, so the two do not overlap', () => {
+    const result = tuneSectionMove(box, [member], [neighbour], options)
+    expect(box.x + result.dx).toBe(neighbour.x + neighbour.width)
+    expect(result.dx).toBe(-3)
+  })
+
+  it('puts the boards on the grid step and not the section box', () => {
+    const result = tuneSectionMove(box, [member], [], { ...options, step: 24 })
+    expect(member.x + result.dx).toBe(672)
+    expect(member.y + result.dy).toBe(96)
+  })
+
+  it('lets a snapped section edge win over the step', () => {
+    const result = tuneSectionMove(box, [member], [neighbour], { ...options, step: 8 })
+    expect(box.x + result.dx).toBe(600)
+  })
+})
+
+describe('tuneSectionResize', () => {
+  const target = { x: 500, y: 0, width: 200, height: 100 }
+  const resized = { x: 0, y: 300, width: 497, height: 200 }
+
+  it('keeps the guide of an edge that the fit leaves in place', () => {
+    const fit = { x: 0, y: 300, width: 400, height: 200 }
+    const result = tuneSectionResize(resized, 'e', [target], options, fit)
+    expect(result.rect.width).toBe(500)
+    expect(result.guides.map((guide) => guide.at)).toEqual([500])
+  })
+
+  it('drops the guide of an edge that the fit moves', () => {
+    const fit = { x: 0, y: 300, width: 640, height: 200 }
+    const result = tuneSectionResize(resized, 'e', [target], options, fit)
+    expect(result.rect.width).toBe(640)
+    expect(result.guides).toEqual([])
+  })
+})
+
+describe('frameSnapTargets', () => {
+  it('adds the sections that hold none of the moving frames', () => {
+    const card = { name: 'Card', x: 164, y: 184, width: 192, height: 140 }
+    const loose = { name: 'Loose', x: 1200, y: 100, width: 200, height: 160 }
+    const own = { members: ['Card'], bounds: { x: 100, y: 100, width: 600, height: 400 } }
+    const reports = { members: ['Report'], bounds: { x: 800, y: 100, width: 300, height: 240 } }
+    expect(frameSnapTargets(new Set(['Card']), [card, loose], [own, reports])).toEqual([
+      { x: 1200, y: 100, width: 200, height: 160 },
+      reports.bounds,
+    ])
   })
 })

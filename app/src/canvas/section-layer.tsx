@@ -12,7 +12,13 @@ import { readMovePrefs } from './move-prefs'
 import { SECTION_TONES } from './section-colors'
 import { type LiveSection, type LiveSections } from './section-paint'
 import { type PlacedSection, SECTION_LABEL } from './sections'
-import { type Guide, sectionSnapTargets, SNAP_DISTANCE, tuneMove, tuneResize } from './snap'
+import {
+  type Guide,
+  sectionSnapTargets,
+  SNAP_DISTANCE,
+  tuneSectionMove,
+  tuneSectionResize,
+} from './snap'
 
 const DRAG_THRESHOLD = 3
 const LABEL_Z_BASE = 50
@@ -186,7 +192,12 @@ export const SectionLayer = memo(function SectionLayer({
       let guides: Guide[] = []
       let shift = { dx: 0, dy: 0 }
       if (!(free || (!prefs.snap && prefs.step === 0))) {
-        const tuned = tuneMove([moveRect(placed.bounds, dx / k, dy / k)], others, tuning)
+        const tuned = tuneSectionMove(
+          moveRect(placed.bounds, dx / k, dy / k),
+          raw.map(({ rect }) => rect),
+          others,
+          tuning,
+        )
         shift = { dx: tuned.dx, dy: tuned.dy }
         guides = tuned.guides
       }
@@ -256,10 +267,8 @@ export const SectionLayer = memo(function SectionLayer({
       const tuned =
         free || (!prefs.snap && prefs.step === 0)
           ? { rect: held, guides: [] }
-          : tuneResize(held, handle, others, tuning)
-      rect = placed.section.layout
-        ? tuned.rect
-        : rectOf(boundsOf([tuned.rect, placed.fit]) ?? tuned.rect)
+          : tuneSectionResize(held, handle, others, tuning, placed.section.layout ? null : placed.fit)
+      rect = tuned.rect
       setLiveRect({ id: placed.section.id, rect })
       onGuides?.(tuned.guides)
     }

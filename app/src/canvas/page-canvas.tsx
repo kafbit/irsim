@@ -807,6 +807,15 @@ export function PageCanvas({
         : [],
     [menu, boards, variantOf, sections, sidebarShown, sourceLoading],
   )
+  // A composer mounts with the current signal value, so a bump for one that is not on screen yet has to run after the render that mounts it.
+  const showComposer = (bump: () => void) => {
+    const mounted = !panelOpen && !inspectorCollapsed
+    setPanelOpen(false)
+    setInspectorCollapsed(false)
+    if (mounted) bump()
+    else window.setTimeout(bump, 0)
+  }
+
   const runMenuItem = (id: MenuItemId, sessionId: string | null) => {
     if (!menu) return
     const { names, wholeSection, x, y } = menu
@@ -842,14 +851,8 @@ export function PageCanvas({
     else if (id === 'toggle-sidebar') toggleSidebar()
     else if (id === 'rename-page') setPagePopover({ kind: 'rename', x, y })
     else if (id === 'change-icon') setPagePopover({ kind: 'icon', x, y })
-    else if (id === 'ask-agent') {
-      if (!panelOpen && !inspectorCollapsed) setAskFocus((count) => count + 1)
-      else {
-        setPanelOpen(false)
-        setInspectorCollapsed(false)
-        window.setTimeout(() => setAskFocus((count) => count + 1), 0)
-      }
-    } else if (id === 'arrange' && wholeSection) setArrangeFor(wholeSection)
+    else if (id === 'ask-agent') showComposer(() => setAskFocus((count) => count + 1))
+    else if (id === 'arrange' && wholeSection) setArrangeFor(wholeSection)
     else if (id === 'reorganize' && wholeSection && sessionId) {
       sendAsk({
         sessionId,
@@ -884,18 +887,9 @@ export function PageCanvas({
       changeTool('comment')
       commentOnBoard(first)
     } else if (id === 'variants' && first) {
-      const mounted =
-        !panelOpen &&
-        !inspectorCollapsed &&
-        sectionSelected === null &&
-        selection.names.length === 1 &&
-        selection.names[0] === first
       dispatch({ type: 'select', name: first })
       setSelectedSection(null)
-      setPanelOpen(false)
-      setInspectorCollapsed(false)
-      if (mounted) setVariantsOpen((count) => count + 1)
-      else window.setTimeout(() => setVariantsOpen((count) => count + 1), 0)
+      showComposer(() => setVariantsOpen((count) => count + 1))
     } else if (id === 'create-section') createSection(names, false)
     else if (id === 'create-sub-section') createSection(direct, true)
     else if (id === 'rename-section' && wholeSection) setRenaming(wholeSection)
@@ -1142,7 +1136,6 @@ export function PageCanvas({
           }
           composer={
             <AgentComposer
-              key={`composer:${composerScope.kind}:${composerScope.kind === 'section' ? composerScope.id : selection.names.join(',')}`}
               page={manifest.id}
               scope={composerScope}
               narrow
