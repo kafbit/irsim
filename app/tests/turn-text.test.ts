@@ -340,6 +340,7 @@ describe('buildPageRequestText', () => {
     expect(page).not.toContain('i_gone')
     expect(page).toContain('create or change boards and pages yourself')
     expect(page).toContain('design/canvas.json')
+    expect(page).toContain('If asked for variants of a board, generate them in a comparable way')
     expect(buildPageRequestText([{ ...base, scope: 'board', board: 'Leads' }])).toContain('the board Leads')
     expect(buildPageRequestText([{ ...base, scope: 'boards', boards: ['A', 'B'] }])).toContain('the boards A, B')
     expect(buildPageRequestText([{ ...base, scope: 'section', section: 'Flow' }])).toContain('the section Flow of the page sales')

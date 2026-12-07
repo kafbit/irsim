@@ -45,4 +45,15 @@ describe('GET /b/[board] with a shared folder', () => {
     expect(html).toContain('<\\/style>')
     expect(html).toContain('"shared":["table-sort.js"]')
   })
+
+  it('keeps the <board> root of a current-form board in the shell', async () => {
+    writeFileSync(
+      join(dir, 'Modern.html'),
+      '<!doctype html><html><head><meta charset="utf-8"></head><body><board>hi</board></body></html>',
+    )
+    const html = await frame('Modern')
+    expect(html).toContain('<board></board>')
+    expect(html).not.toContain('<x-dc></x-dc>')
+    expect(html).toContain('&lt;board>hi&lt;/board>')
+  })
 })

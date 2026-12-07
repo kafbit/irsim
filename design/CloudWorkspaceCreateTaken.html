@@ -6,14 +6,14 @@
 <script src="./support.js"></script>
 </head>
 <body>
-<x-dc>
+<board>
 <helmet>
 <style>body{margin:0}</style>
 </helmet>
-<dc-import name="CloudWorkspaceCreate" state="name-taken" theme="{{theme}}" hint-size="480px,360px"></dc-import>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":480,"height":360}}'>
-class Component extends DCLogic {
+<import name="CloudWorkspaceCreate" state="name-taken" theme="{{theme}}" hint-size="480px,360px"></import>
+</board>
+<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":480,"height":360}}'>
+class Component extends BoardLogic {
   renderVals() {
     return { theme: this.props.theme }
   }

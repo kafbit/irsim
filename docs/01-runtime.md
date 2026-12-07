@@ -10,23 +10,25 @@ the `./support.js` Claude's canvas serves; that file is not in this repository.
 <html lang="ar" dir="rtl"><head>
   <title>…</title><script src="./support.js"></script>
 </head><body>
-<x-dc>
+<board>
   <helmet><!-- <link>, <style> that belong in the head --></helmet>
   <!-- template -->
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"label":{"editor":"text","default":"…"},"$preview":{"width":1440,"height":900}}'>
-class Component extends DCLogic { renderVals() { … } }
+</board>
+<script type="text/x-board" data-props='{"label":{"editor":"text","default":"…"},"$preview":{"width":1440,"height":900}}'>
+class Component extends BoardLogic { renderVals() { … } }
 </script>
 </body></html>
 ```
 
-- `x-dc` and `helmet` are wrappers, not elements: their children move to the body and the
+The legacy forms `x-dc`, `dc-import`, `text/x-dc`, `DCLogic` and `.dc.html` are still read and `irsim lint --fix` rewrites them to the current form.
+
+- `board` and `helmet` are wrappers, not elements: their children move to the body and the
   head. Everything else in the template is rendered as written.
 - `data-props` describes the props. An entry is either `{editor, default, options}` or
   `{editor: null}`, which means the prop has no default and is only ever passed by a parent.
   `$preview` (`{width, height}`) is the frame size, not a prop. `editor` is design-time
   metadata: it is not part of the value.
-- The script always declares `class Component extends DCLogic` and returns an object from
+- The script always declares `class Component extends BoardLogic` and returns an object from
   `renderVals()`. Template holes resolve against that object only.
 - The board's own `data-props` defaults are the root props. `?` overrides come from the
   canvas env (none in v1).
@@ -48,9 +50,9 @@ dotted lookup is the whole language.
 | --- | --- |
 | `sc-if value="{{x}}"` | Renders children when `x` is truthy. No `else`. 767 uses |
 | `sc-for list="{{xs}}" as="a"` | Renders children per item, `a` in scope; also `{{$index}}`. 442 uses |
-| `dc-import name="Sidebar" …` | Mounts `design/Sidebar.html` as a child component. Every other attribute is a prop; `hint-size` and `hint-placeholder-*` are canvas hints and are dropped. 640 uses, always a paired tag, always empty content |
+| `import name="Sidebar" …` | Mounts `design/Sidebar.html` as a child component. Every other attribute is a prop; `hint-size` and `hint-placeholder-*` are canvas hints and are dropped. 640 uses, always a paired tag, always empty content |
 
-`dc-import` resolves a sibling file: `name` → `<name>.html`, whatever the importer. The legacy name
+`import` resolves a sibling file: `name` → `<name>.html`, whatever the importer. The legacy name
 `<name>.dc.html` is still read when no `<name>.html` board exists. The import graph has a maximum depth of 18 (`UIKit`). A missing target renders a visible marker
 and reports the board and the name.
 
@@ -60,11 +62,12 @@ The child's `data-props` defaults are applied first, then the attributes from th
 override them. A raw value keeps its type. A string is coerced by the declared type: a
 boolean default parses `"true"`/`"false"`, a numeric default goes through `Number`, anything
 else stays a string. This is what keeps `disabled="{{no}}"` from becoming the string
-`"false"`.
+`"false"`. A prop named `name` or an HTML global attribute such as `style`, `class`, `id` or
+`title` is rejected by `board-prop-reserved`; rename it.
 
 ## Logic
 
-`DCLogic` provides exactly three members: `this.props`, `this.state`, `this.setState(next)`.
+`BoardLogic` provides exactly three members: `this.props`, `this.state`, `this.setState(next)`.
 The boards add their own fields (`this.raf`, `this.embla`, `this.audio`) and their own helper
 methods; nothing else is inherited.
 

@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -28,7 +28,7 @@ describe('irsim lint', () => {
   it('exits 0 with warnings only and prints a summary line', () => {
     writeFileSync(
       join(dir, 'A.html'),
-      '<html lang="en"><head><title>A</title></head><body><x-dc></x-dc><script type="text/x-dc" data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>',
+      '<html lang="en"><head><title>A</title></head><body><board></board><script type="text/x-board" data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>',
     )
     writeFileSync(
       join(dir, 'canvas.json'),
@@ -48,5 +48,35 @@ describe('irsim lint', () => {
     run('--fix')
     expect(existsSync(join(dir, 'Old.html'))).toBe(true)
     expect(existsSync(join(dir, 'Old.dc.html'))).toBe(false)
+  })
+
+  it('--fix rewrites a legacy board in place and notes it', () => {
+    writeFileSync(
+      join(dir, 'Old.html'),
+      '<html><head><title>Old</title></head><body><x-dc>hi</x-dc>' +
+        '<script type="text/x-dc" data-dc-script data-props=\'{}\'>' +
+        'class Component extends DCLogic { renderVals() { return {} } }</script></body></html>',
+    )
+    const result = run('--fix', '--json')
+    expect(result.status).toBe(0)
+    const parsed = JSON.parse(result.stdout)
+    expect(parsed.fixed).toContain('rewrote Old.html to the current board format')
+    const after = readFileSync(join(dir, 'Old.html'), 'utf8')
+    expect(after).toContain('<board>hi</board>')
+    expect(after).toContain('type="text/x-board"')
+    expect(after).toContain('extends BoardLogic')
+    expect(after).not.toContain('data-dc-script')
+  })
+
+  it('--fix does not report a rewrite when currentFormOf changes nothing', () => {
+    const source =
+      '<html><head><title>Doc</title></head><body><board><p>migrated from text/x-dc</p></board>' +
+      '<script type="text/x-board" data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>'
+    writeFileSync(join(dir, 'Doc.html'), source)
+    const result = run('--fix', '--json')
+    expect(result.status).toBe(0)
+    const parsed = JSON.parse(result.stdout)
+    expect(parsed.fixed).not.toContain('rewrote Doc.html to the current board format')
+    expect(readFileSync(join(dir, 'Doc.html'), 'utf8')).toBe(source)
   })
 })

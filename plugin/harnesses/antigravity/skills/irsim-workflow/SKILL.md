@@ -18,7 +18,7 @@ It does not apply to a change that alters nothing a person sees (a refactor, a s
 ## The order
 
 1. Plan. Name the boards that change, what changes in each, and the app files that would follow. List open choices, do not decide them. Put the board change in the plan as its own step, before the implementation steps.
-2. Change the board. Edit the board file, `<Name>.html` (`.dc.html` is a legacy form that is still read). Draw the new states: disabled and locked controls, confirmation dialogs, empty, loading and error states, and every language and width the screen has. The canvas has no prop switcher: the user sees only the boards placed on a page. Draw each state, and each option of a choice the user must make, as its own state board: a `dc-import` wrapper of the base board with fixed props, named `<Board><State>`, with a title, placed on the page. Group the states of one screen in a section (see Sections).
+2. Change the board. Edit the board file, `<Name>.html` (`.dc.html` is a legacy form that is still read, and `irsim lint --fix` rewrites legacy forms). Draw the new states: disabled and locked controls, confirmation dialogs, empty, loading and error states, and every language and width the screen has. The canvas has no prop switcher: the user sees only the boards placed on a page. Draw each state, and each option of a choice the user must make, as its own state board: an `import` wrapper of the base board with fixed props, named `<Board><State>`, with a title, placed on the page. Group the states of one screen in a section (see Sections).
 3. Check the board. Run `design_canvas {action: "check", board: "<Board>"}` (or `page` for every board of a page). Fix every error and warning it lists, then open the screenshot it returns and look at it. Check again until it reports `ok`.
 4. Report and stop. Give the board name and its route (`/p/<page>?board=<Board>`), the plan and the open choices. Give the route of each state board. Never ask the user to set a prop value to see a state. Write no app code until the user confirms in a separate message. A request is not a confirmation: "implement", "make it", "move X" and a pasted screenshot all ask for the board change. The user can also confirm with the Approve button in irsim: a turn that starts with "Design canvas: the user approved board X" is the confirmation for that board. If that turn says the board changed after the approval, it is not a confirmation; ask again.
 5. Implement. Read the board file again first, because the user may have edited it. A board the user edited is the source of truth over your last copy and over the plan.
@@ -34,6 +34,20 @@ It does not apply to a change that alters nothing a person sees (a refactor, a s
 - Place boards 80 units apart so frame titles and section labels have room.
 - A new board without x and y is placed under all existing boards of its page, and the canvas pushes apart the boards that your write to `canvas.json` crowds, so do not place boards by hand. A drag on the canvas moves only the frames in it.
 
+## Variants
+
+When asked to generate variants of a board from the agent session, generate them in a comparable way, not as separate frames:
+
+- A variant is an alternative version of a base board to compare side by side. Do not draw it as a state board (`dc-import` wrapper) or an isolated separate frame.
+- Copy the base board file to `<Base>Variant<Label>.html` (for example `LeadsVariantSimpler.html` or `LeadsVariantOption1.html`). `<Label>` in the file name follows the board name rule: letters and digits only, starts with a letter, no spaces. `variantLabel` itself can be any text, such as `Option 1`. Edit each copy in its requested direction, keeping the board preview size and board conventions.
+- Place the base board and its variants in a dedicated variants section on the page in `design/canvas.json`:
+  - Section entry: `{ "id": "<base>-variants", "title": "<Base> variants", "variantOf": "<Base>" }`. Write `<base>` in lowercase because the app lowercases the section id (`Leads` gives `leads-variants`). If the base board was already in a section, include `"baseSection": "<previous-section>"` with that section's id.
+  - Base board entry: `"section": "<base>-variants"` (the same lowercase id).
+  - Each variant board entry: `"section": "<base>-variants"` (the same lowercase id), `"variantOf": "<Base>"`, `"variantLabel": "<Label>"`.
+- Run `irsim build` (or `irsim lint --fix`) to place the boards and fill `canvas.json`.
+- Run `design_canvas {action: "check", board: "<VariantBoard>"}` on each variant board.
+- Report the compare route `/p/<page>/compare/<Base>` so the user can open Compare, view the base and variants side by side, and choose one or discard them.
+
 ## Rules
 
 - A board that shrinks by more than 30% in `git diff --stat` needs the user's yes in chat before you keep it.
@@ -42,4 +56,4 @@ It does not apply to a change that alters nothing a person sees (a refactor, a s
 - Read only the boards you change, with `rg` or `sed -n`, never a whole large board.
 - A pull request that changes UI source without a board change is incomplete, unless the change alters nothing visible and says so.
 - Replies to canvas comments: Reply in at most three short sentences. Put long detail in the board or a file and link to it, not in the reply.
-- Styles that many boards share go in `design/shared/*.css`, helpers in `design/shared/*.js` (the exports reach a board script as `shared.<name>`, for example `design/shared/table-sort.js` as `shared.tableSort`), and images and fonts in `design/shared/`, referenced as `./shared/<path>`. Keep components as `dc-import` boards.
+- Styles that many boards share go in `design/shared/*.css`, helpers in `design/shared/*.js` (the exports reach a board script as `shared.<name>`, for example `design/shared/table-sort.js` as `shared.tableSort`), and images and fonts in `design/shared/`, referenced as `./shared/<path>`. Keep components as `import` boards.

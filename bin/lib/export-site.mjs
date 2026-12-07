@@ -60,7 +60,7 @@ export const readClosure = (sources, board) => {
       continue
     }
     boards[name] = source
-    for (const match of source.matchAll(/<dc-import\s+name=(?:"([^"]*)"|'([^']*)')/g)) {
+    for (const match of source.matchAll(/<(?:dc-import|import)\s+name=(?:"([^"]*)"|'([^']*)')/g)) {
       const imported = match[1] ?? match[2]
       if (imported) queue.push(imported)
     }
@@ -95,7 +95,7 @@ export const readSharedSync = (designDir) => {
 
 /**
  * One board as a frame the runtime can boot: the board's own head (with `./support.js` pointed at
- * the exported runtime), an empty `<x-dc>`, the canvas env, the root source once in
+ * the exported runtime), an empty `<board>` or `<x-dc>` matching the source, the canvas env, the root source once in
  * `<template id="dc-root">` and every imported board in `#dc-bundle`, so the frame fetches nothing
  * else. Mirrors `app/src/app/b/[board]/route.ts`.
  */
@@ -116,8 +116,9 @@ export const frameDocument = (
     shared: shared.modules,
   })
   const env = { board, locale: 'ar', rev: 0, tokens: {}, strings: {}, values: {} }
-  const open = source.search(/<x-dc[\s>]/)
-  const shell = open < 0 ? source : `${source.slice(0, open)}<x-dc></x-dc>\n</body>\n</html>\n`
+  const root = /<(x-dc|board)[\s>]/.exec(source)?.[1] ?? 'board'
+  const open = source.search(/<(?:x-dc|board)[\s>]/)
+  const shell = open < 0 ? source : `${source.slice(0, open)}<${root}></${root}>\n</body>\n</html>\n`
   const style = shared.css
     ? `<style data-irsim-shared>${shared.css.replace(/<\/style/gi, '<\\/style')}</style>`
     : ''

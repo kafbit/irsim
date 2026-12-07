@@ -52,7 +52,7 @@ commands:
   update [--check]                           install the latest release (needs gh)
   doctor [--json]                            check the project rules, git setup and config
   lint [--fix] [--json] [--design-dir <path>]
-                                             check the design folder format and layout (--fix renames legacy boards and runs build)
+                                             check the design folder format and layout (--fix renames legacy boards, rewrites the legacy format and runs build)
   connect <agent> [--uninstall]              install or remove a bundled harness plugin (antigravity)
   bridge <command>                           connect an agent harness to the canvas (bridge --help)
   uninstall [--purge] [--yes] [--dry-run]    remove this install (--purge also removes the cache)
@@ -415,7 +415,9 @@ const serve = async (args) => {
   let active = null
   let pidFile = null
   let movedTo = null
-  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'])
+  const detached = process.env.IRSIM_DETACHED === '1'
+  if (detached) process.on('SIGHUP', () => {})
+  for (const signal of detached ? ['SIGINT', 'SIGTERM'] : ['SIGINT', 'SIGTERM', 'SIGHUP'])
     process.on(signal, () => {
       movedTo = null
       active?.kill(signal)
@@ -795,6 +797,18 @@ const lint = async (args) => {
       if (existsSync(join(design, target))) continue
       renameSync(join(design, file), join(design, target))
       notes.push(`renamed ${file} to ${target}`)
+    }
+    const { currentFormOf, hasLegacyForm, listBoards } = await import(
+      pathToFileURL(join(ROOT, 'bin', 'lib', 'board-file.mjs')).href
+    )
+    for (const entry of listBoards(design)) {
+      const path = join(design, entry.file)
+      const source = readFileSync(path, 'utf8')
+      if (!hasLegacyForm(source)) continue
+      const next = currentFormOf(source)
+      if (next === source) continue
+      writeFileSync(path, next)
+      notes.push(`rewrote ${entry.file} to the current board format`)
     }
     const { buildCanvas } = await loadBuildCanvas()
     try {

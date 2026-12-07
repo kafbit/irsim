@@ -19,16 +19,16 @@ Load this before you write a board file or `design/canvas.json`. For the order o
 
 - The file name is `<Name>.html`. `Name` matches `^[A-Za-z][A-Za-z0-9]*$`, for example `LeadsTable`.
 - A legacy `<Name>.dc.html` is still read. Do not create new ones. When both exist, `<Name>.html` wins.
-- A `.html` file is a board only when it contains `<x-dc>` or a `<script type="text/x-dc">`. Any other `.html` file in the folder is ignored.
+- A `.html` file is a board only when it contains `<board>` or a `<script type="text/x-board">`. Any other `.html` file in the folder is ignored. The legacy forms `dc-import`, `x-dc`, `text/x-dc`, `DCLogic` and `.dc.html` are still read and `irsim lint --fix` rewrites them.
 - Parts of a board file:
   - `<title>`: the board title shown on the canvas.
   - `<script src="./support.js">` in the head. Leave it as written, the canvas serves the runtime under that name.
-  - `<x-dc>`: the template. Its children are rendered as written. `<helmet>` inside it holds the `<link>` and `<style>` elements that belong in the head.
-  - `<script type="text/x-dc" data-dc-script data-props='...'>`: the props as JSON in single quotes, then `class Component extends DCLogic` with `renderVals()` returning the values the template uses.
+  - `<board>`: the template. Its children are rendered as written. `<helmet>` inside it holds the `<link>` and `<style>` elements that belong in the head.
+  - `<script type="text/x-board" data-props='...'>`: the props as JSON in single quotes, then `class Component extends BoardLogic` with `renderVals()` returning the values the template uses.
   - `$preview` inside `data-props` is the board size `{ "width": n, "height": n }`. It is not a prop. Without it the size is 1440 by 900.
 - A hole is `{{a.b.c}}`, a dotted lookup in what `renderVals()` returns. There are no operators or calls. `<sc-if value="{{x}}">` and `<sc-for list="{{xs}}" as="item">` are the only control tags.
-- `<dc-import name="Other" prop="value" ...>` mounts the board `Other` of the same folder. Every other attribute is a prop of it. `hint-size` and `hint-placeholder-*` are dropped. Write it as a pair with no content.
-- `data-props` entries are `{ "editor": "text", "enum" or "number", "default": ..., "options": [...] }`, or `{ "editor": null }` for a prop only a parent passes.
+- `<import name="Other" prop="value" ...>` mounts the board `Other` of the same folder. Every other attribute is a prop of it. `hint-size` and `hint-placeholder-*` are dropped. Write it as a pair with no content.
+- `data-props` entries are `{ "editor": "text", "enum" or "number", "default": ..., "options": [...] }`, or `{ "editor": null }` for a prop only a parent passes. Do not name a prop after an HTML attribute (`style`, `class`, `id`, `title`, `hidden`, `lang`, `dir`, `name`): `irsim lint` reports `board-prop-reserved` as an error.
 
 A complete minimal board:
 
@@ -41,14 +41,14 @@ A complete minimal board:
 <script src="./support.js"></script>
 </head>
 <body>
-<x-dc>
+<board>
 <helmet>
 <style>body{margin:0}</style>
 </helmet>
-<dc-import name="Greeting" theme="{{theme}}" hint-size="480px,240px"></dc-import>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"dark","options":["light","dark"]},"$preview":{"width":480,"height":240}}'>
-class Component extends DCLogic {
+<import name="Greeting" theme="{{theme}}" hint-size="480px,240px"></import>
+</board>
+<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"dark","options":["light","dark"]},"$preview":{"width":480,"height":240}}'>
+class Component extends BoardLogic {
   renderVals() {
     return { theme: this.props.theme }
   }
@@ -61,7 +61,7 @@ class Component extends DCLogic {
 ## Props and state boards
 
 - The canvas has no prop switcher. Draw each state as its own board: a wrapper of the base board with fixed props, named `<Board><State>` (`GreetingDark`), with its own title, placed on a page.
-- A wrapper is the example above: one `<dc-import>` with the fixed props, the `theme` prop passed down as `theme="{{theme}}"`, and the same `$preview` size as the base.
+- A wrapper is the example above: one `<import>` with the fixed props, the `theme` prop passed down as `theme="{{theme}}"`, and the same `$preview` size as the base.
 - Do not copy the base markup into a state board.
 - Every board has a `theme` prop, `light` or `dark`, when the project has both themes.
 
@@ -97,7 +97,7 @@ Board entry:
 | `interactive` | boolean | no | Overrides the guess whether the board is a prototype. |
 | `expand` | string | no | `"fill"` makes it a web page in full screen play. |
 | `device` | string | no | `"phone"`, `"tablet"` or `"none"`. Draws a device body outside the board size; guessed from size when omitted. |
-| `variantOf`, `variantLabel` | string | no | Written by the Variants feature. Do not write them. |
+| `variantOf`, `variantLabel` | string | no | Names the base board and the variant's label. Set when generating variants of a board so they are comparable in irsim. |
 | `baseHash` | string | no | Written by the canvas. Do not write it. |
 
 Section entry:
@@ -110,7 +110,7 @@ Section entry:
 | `color` | string | no | `gray` (default), `blue`, `green`, `amber`, `purple` or `red`. |
 | `x`, `y`, `width`, `height` | number | no | A stored area. All four or none. Written by the canvas. |
 | `layout` | object | no | `{ "mode": "wrap", "gap": 0 to 400 }`. Written by the canvas. |
-| `variantOf`, `baseSection` | string | no | Written by the Variants feature. Do not write them. |
+| `variantOf`, `baseSection` | string | no | `variantOf` names the base board when this section holds variants; `baseSection` preserves the base board's previous section. |
 
 A complete 2-page example (the fields marked filled are left out on purpose):
 
@@ -147,7 +147,7 @@ A complete 2-page example (the fields marked filled are left out on purpose):
 
 ## Finish
 
-1. Run `irsim lint`. Fix every error and read every warning. `design_canvas {action: "lint"}` returns the same list.
-2. Run `irsim build` to fill `canvas.json`. Never hand-write `title`, `width` or `height`. `irsim lint --fix` runs the build too and also renames legacy `.dc.html` files to `.html`.
+1. Run `irsim lint`. Fix every error and read every warning. `board-legacy-format` warns when a board uses a legacy form and `board-prop-reserved` errors when a prop is named `name` or an HTML global attribute. `design_canvas {action: "lint"}` returns the same list.
+2. Run `irsim build` to fill `canvas.json`. Never hand-write `title`, `width` or `height`. `irsim lint --fix` runs the build too, renames legacy `.dc.html` files to `.html`, and rewrites the legacy markup forms.
 3. Run `design_canvas {action: "check", page: "<id>"}` and look at the screenshots. `check` also lists every lint error first, under `Format problems:`, and the warnings of the checked boards. It counts the other warnings, and `design_canvas {action: "lint"}` lists them.
 4. Report the board routes `/p/<page>?board=<Board>`.

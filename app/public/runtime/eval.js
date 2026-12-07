@@ -58,8 +58,8 @@ export const interpolate = (parts, scope) =>
   parts.map((part) => (typeof part === 'string' ? part : textOf(lookup(scope, part.path)))).join('')
 
 /**
- * Coerce an attribute written on a `dc-import` to the type its target declares. Without this,
- * `disabled="{{no}}"` arrives at the child as the string `"false"`, which is truthy.
+ * Coerce an attribute written on an `import` (legacy `dc-import`) to the type its target declares.
+ * Without this, `disabled="{{no}}"` arrives at the child as the string `"false"`, which is truthy.
  *
  * @param {'boolean' | 'number' | 'text'} type
  * @param {unknown} value

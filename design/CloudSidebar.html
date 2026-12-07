@@ -6,7 +6,7 @@
 <script src="./support.js"></script>
 </head>
 <body>
-<x-dc>
+<board>
 <helmet>
 <style>
 body{margin:0}
@@ -74,9 +74,9 @@ body{margin:0}
 </sc-if>
 </aside>
 </div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"collapsed":{"editor":"enum","default":"false","options":["false","true"]},"storage":{"editor":"enum","default":"low","options":["low","near","full"]},"active":{"editor":"enum","default":"pages","options":["pages","design","settings"]},"$preview":{"width":264,"height":800}}'>
-class Component extends DCLogic {
+</board>
+<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"collapsed":{"editor":"enum","default":"false","options":["false","true"]},"storage":{"editor":"enum","default":"low","options":["low","near","full"]},"active":{"editor":"enum","default":"pages","options":["pages","design","settings"]},"$preview":{"width":264,"height":800}}'>
+class Component extends BoardLogic {
   renderVals() {
     const { theme, collapsed, storage, active } = this.props
     const isCollapsed = collapsed === 'true'

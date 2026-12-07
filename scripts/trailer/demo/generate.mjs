@@ -54,16 +54,16 @@ const wrap = (title, width, height, body, extraCss = '', cls = '') => `<!doctype
 <script src="./support.js"></script>
 </head>
 <body>
-<x-dc>
+<board>
 <helmet>
 <style>${CSS}${extraCss}</style>
 </helmet>
 <div dir="ltr" lang="en" class="app ${cls}">
 ${body}
 </div>
-</x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":${width},"height":${height}}}'>
-class Component extends DCLogic {
+</board>
+<script type="text/x-board" data-props='{"$preview":{"width":${width},"height":${height}}}'>
+class Component extends BoardLogic {
   renderVals() {
     return {}
   }
@@ -205,7 +205,7 @@ const positions = {
 
 export async function writeDemo(dir) {
   await mkdir(dir, { recursive: true })
-  for (const board of boards) await writeFile(join(dir, `${board.name}.dc.html`), board.html)
+  for (const board of boards) await writeFile(join(dir, `${board.name}.html`), board.html)
   const pages = [
     {
       id: 'app',
