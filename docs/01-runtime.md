@@ -62,8 +62,10 @@ The child's `data-props` defaults are applied first, then the attributes from th
 override them. A raw value keeps its type. A string is coerced by the declared type: a
 boolean default parses `"true"`/`"false"`, a numeric default goes through `Number`, anything
 else stays a string. This is what keeps `disabled="{{no}}"` from becoming the string
-`"false"`. A prop named `name` or an HTML global attribute such as `style`, `class`, `id` or
-`title` is rejected by `board-prop-reserved`; rename it.
+`"false"`. HTML lowercases attribute names, so a camelCase prop is written with hyphens:
+`empty-text="x"` is the prop `emptyText`. `<import>` reads `name`, `hint-size` and
+`hint-placeholder-*` itself, so `board-prop-reserved` rejects the props `name`, `hintSize` and
+`hintPlaceholder<Something>`. Every other name reaches the child, HTML attribute names included.
 
 ## Logic
 

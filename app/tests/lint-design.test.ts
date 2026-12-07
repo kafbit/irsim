@@ -4,6 +4,7 @@ import { join, resolve } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { findOverlaps, type PlacementRect } from '../src/lib/board-placement.mjs'
 import { lintDesign, readBoardMeta } from '../src/lib/lint-design.mjs'
+import { parseBoard } from '../public/runtime/parse.js'
 
 let base = ''
 let dir = ''
@@ -320,25 +321,44 @@ describe('lintDesign board files', () => {
     ])
   })
 
-  it('reports reserved prop names but allows width and $-prefixed names', () => {
-    const source = (props: object) =>
-      `<html lang="en" dir="ltr"><head><title>A</title></head><body><board></board>` +
-      `<script type="text/x-board" data-props='${JSON.stringify(props)}'></script></body></html>`
+  it('reports exactly the props that <import> drops, with a name that arrives', () => {
+    const attributeOf = (key: string) => key.replace(/[A-Z]/g, (char) => `-${char.toLowerCase()}`)
+    const keys = [
+      'name', 'hintSize', 'hintPlaceholderVal',
+      'nameValue', 'names', 'hint', 'hintText', 'hintPlaceholder', 'style', 'class', 'id', 'title', 'dir',
+    ]
+    const received = (props: string[]) => {
+      const attributes = [{ name: 'name', value: 'A' }]
+      for (const key of props) if (key !== 'name') attributes.push({ name: attributeOf(key), value: 'x' })
+      const node = {
+        nodeType: 1,
+        localName: 'import',
+        childNodes: [],
+        attributes,
+        getAttribute: (attr: string) => attributes.find((item) => item.name === attr)?.value ?? null,
+      }
+      const root = { nodeType: 1, localName: 'board', childNodes: [node] }
+      const doc = { querySelector: (selector: string) => (selector === 'board, x-dc' ? root : null) }
+      const [parsed] = parseBoard(doc as unknown as Document).template
+      const names = parsed?.type === 'import' ? parsed.props.map((prop) => prop.name) : []
+      return props.filter((key) => names.includes(attributeOf(key)))
+    }
+    const dropped = keys.filter((key) => !received(keys).includes(key))
+    expect(dropped).toEqual(['name', 'hintSize', 'hintPlaceholderVal'])
+
+    const declared = Object.fromEntries(keys.map((key) => [key, { editor: 'text' }]))
     board(
       'A',
-      source({ $preview: { width: 800, height: 600 }, style: 'x', title: 'y', width: 1, $other: 2 }),
+      `<html lang="en" dir="ltr"><head><title>A</title></head><body><board></board>` +
+        `<script type="text/x-board" data-props='${JSON.stringify({ $preview: { width: 800, height: 600 }, ...declared })}'></script></body></html>`,
     )
     canvas({ version: 1, pages: [page([entry('A')])] })
     const found = lintDesign(dir).problems.filter((p) => p.rule === 'board-prop-reserved')
-    expect(found.every((p) => p.severity === 'error')).toBe(true)
-    expect(found.map((p) => p.message)).toEqual([
-      'prop "style" of A.html is an HTML attribute name and collides with the attribute on <import>',
-      'prop "title" of A.html is an HTML attribute name and collides with the attribute on <import>',
-    ])
-    expect(found.map((p) => p.fix)).toEqual([
-      'rename the prop, for example to styleValue',
-      'rename the prop, for example to titleValue',
-    ])
+    expect(found.map((p) => [p.severity, /prop "([^"]+)"/.exec(p.message)?.[1]])).toEqual(
+      dropped.map((key) => ['error', key]),
+    )
+    const suggested = found.map((p) => /for example to (\w+)/.exec(p.fix ?? '')?.[1] ?? '')
+    expect(received(suggested)).toEqual(suggested)
   })
 
   it('checks the root language only when boardLanguage is en', () => {
