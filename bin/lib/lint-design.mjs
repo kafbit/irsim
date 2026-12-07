@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
-import { boardFileName, hasLegacyForm, listBoards } from './board-file.mjs'
+import { boardFileName, hasLegacyForm, keepsScriptTag, listBoards } from './board-file.mjs'
 
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/
 const ICON = /^[a-z0-9]+(-[a-z0-9]+)*$/
@@ -10,6 +10,7 @@ const MIN_HEIGHT = 160
 const MAX_DEPTH = 3
 const DEFAULT_SIZE = { width: 1440, height: 900 }
 const FIX_BUILD = 'run irsim build'
+const KEPT_SCRIPT_FIX = 'irsim lint --fix rewrites only type="text/x-dc" data-dc-script: write type="text/x-board" in this <script> by hand, then approve the board again'
 const RESERVED_PROPS = new Set([
   'name',
   'accesskey',
@@ -344,7 +345,7 @@ const lintBoardFiles = (designDir, boards, add) => {
       add('error', file, '', 'board-template', `${file} has no <board> element`, 'wrap the board markup in <board>...</board>')
     }
     if (hasLegacyForm(source)) {
-      add('warning', file, '', 'board-legacy-format', `${file} uses the legacy board format (dc-import, x-dc, text/x-dc, data-dc-script or DCLogic)`, 'irsim lint --fix rewrites it')
+      add('warning', file, '', 'board-legacy-format', `${file} uses the legacy board format (dc-import, x-dc, text/x-dc, data-dc-script or DCLogic)`, keepsScriptTag(source) ? KEPT_SCRIPT_FIX : 'irsim lint --fix rewrites it')
     }
     const raw = dataProps(source)
     if (raw !== undefined) {

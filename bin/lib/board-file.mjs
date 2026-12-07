@@ -7,6 +7,10 @@ export const LEGACY_SUFFIX = '.dc.html'
 const NAME = /^[A-Za-z][A-Za-z0-9]*$/
 const MARKER = /<x-dc[\s>]|<board[\s>]|type=["']text\/x-dc["']|type=["']text\/x-board["']/
 const SCRIPT_OPEN = /<script\b((?:"[^"]*"|'[^']*'|[^>"'])*)>/g
+// Only this spelling is rewritten: legacyFormOf must restore the exact bytes, because closure.ts hashes them.
+const LEGACY_TYPE = /(\s)type=(["'])text\/x-dc\2 data-dc-script(?=[\s/>])/
+const PLAIN_TYPE = /(\s)type=(["'])text\/x-board\2(?! data-dc-script)/
+const PROPS_ATTRIBUTE = /\sdata-props=(?:"[^"]*"|'[^']*')/
 
 /** `Leads.html`, `Leads.dc.html` and `Leads` all name the board `Leads`. */
 export const boardNameOf = (value) => value.replace(/\.dc\.html$/, '').replace(/\.html$/, '')
@@ -20,11 +24,7 @@ export const currentFormOf = (source) =>
     .replace(/<\/dc-import>/g, '</import>')
     .replace(/<x-dc(?=[\s>])/g, '<board')
     .replace(/<\/x-dc>/g, '</board>')
-    .replace(SCRIPT_OPEN, (tag) =>
-      tag
-        .replace(/(\s)type=(?:"text\/x-dc"|'text\/x-dc')/, (_, space) => `${space}type="text/x-board"`)
-        .replace(/ data-dc-script/g, ''),
-    )
+    .replace(SCRIPT_OPEN, (tag) => tag.replace(LEGACY_TYPE, '$1type=$2text/x-board$2'))
     .replace(/\bextends DCLogic\b/g, 'extends BoardLogic')
 
 export const legacyFormOf = (source) =>
@@ -33,17 +33,17 @@ export const legacyFormOf = (source) =>
     .replace(/<\/import>/g, '</dc-import>')
     .replace(/<board(?=[\s>])/g, '<x-dc')
     .replace(/<\/board>/g, '</x-dc>')
-    .replace(SCRIPT_OPEN, (tag) =>
-      tag.replace(
-        /(\s)type=(?:"text\/x-board"|'text\/x-board')/,
-        (_, space) => `${space}type="text/x-dc" data-dc-script`,
-      ),
-    )
+    .replace(SCRIPT_OPEN, (tag) => tag.replace(PLAIN_TYPE, '$1type=$2text/x-dc$2 data-dc-script'))
     .replace(/\bextends BoardLogic\b/g, 'extends DCLogic')
 
 export const hasLegacyForm = (source) =>
   ['<dc-import', '<x-dc', 'text/x-dc', 'data-dc-script', 'extends DCLogic'].some((token) =>
     source.includes(token),
+  )
+
+export const keepsScriptTag = (source) =>
+  (currentFormOf(source).match(SCRIPT_OPEN) ?? []).some((tag) =>
+    /text\/x-dc|data-dc-script/.test(tag.replace(PROPS_ATTRIBUTE, '')),
   )
 
 const readable = (path) => {

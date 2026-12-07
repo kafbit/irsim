@@ -19,7 +19,7 @@ Load this before you write a board file or `design/canvas.json`. For the order o
 
 - The file name is `<Name>.html`. `Name` matches `^[A-Za-z][A-Za-z0-9]*$`, for example `LeadsTable`.
 - A legacy `<Name>.dc.html` is still read. Do not create new ones. When both exist, `<Name>.html` wins.
-- A `.html` file is a board only when it contains `<board>` or a `<script type="text/x-board">`. Any other `.html` file in the folder is ignored. The legacy forms `dc-import`, `x-dc`, `text/x-dc`, `DCLogic` and `.dc.html` are still read and `irsim lint --fix` rewrites them.
+- A `.html` file is a board only when it contains `<board>` or a `<script type="text/x-board">`. Any other `.html` file in the folder is ignored. The legacy forms `dc-import`, `x-dc`, `text/x-dc`, `DCLogic` and `.dc.html` are still read and `irsim lint --fix` rewrites them. `--fix` rewrites a script type only when it is spelled `type="text/x-dc" data-dc-script`, and keeps any other spelling, because a rewrite would change the board hash.
 - Parts of a board file:
   - `<title>`: the board title shown on the canvas.
   - `<script src="./support.js">` in the head. Leave it as written, the canvas serves the runtime under that name.

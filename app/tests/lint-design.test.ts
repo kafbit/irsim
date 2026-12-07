@@ -307,6 +307,19 @@ describe('lintDesign board files', () => {
     })
   })
 
+  it('asks for a hand edit of a script tag that --fix keeps as written', () => {
+    writeFileSync(
+      join(dir, 'Old.html'),
+      '<html lang="en" dir="ltr"><head><title>Old</title></head><body><board></board>' +
+        '<script type="text/x-dc" data-props=\'{"$preview":{"width":800,"height":600}}\'></script></body></html>',
+    )
+    canvas({ version: 1, pages: [page([entry('Old')])] })
+    const found = lintDesign(dir).problems.filter((p) => p.rule === 'board-legacy-format')
+    expect(found.map((p) => p.fix)).toEqual([
+      'irsim lint --fix rewrites only type="text/x-dc" data-dc-script: write type="text/x-board" in this <script> by hand, then approve the board again',
+    ])
+  })
+
   it('reports reserved prop names but allows width and $-prefixed names', () => {
     const source = (props: object) =>
       `<html lang="en" dir="ltr"><head><title>A</title></head><body><board></board>` +

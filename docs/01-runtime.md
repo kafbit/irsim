@@ -20,7 +20,7 @@ class Component extends BoardLogic { renderVals() { … } }
 </body></html>
 ```
 
-The legacy forms `x-dc`, `dc-import`, `text/x-dc`, `DCLogic` and `.dc.html` are still read and `irsim lint --fix` rewrites them to the current form.
+The legacy forms `x-dc`, `dc-import`, `text/x-dc`, `DCLogic` and `.dc.html` are still read and `irsim lint --fix` rewrites them to the current form. `--fix` rewrites a script type only when it is spelled `type="text/x-dc" data-dc-script`, and keeps any other spelling, because a rewrite would change the board hash.
 
 - `board` and `helmet` are wrappers, not elements: their children move to the body and the
   head. Everything else in the template is rendered as written.
