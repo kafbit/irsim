@@ -13,6 +13,7 @@ const PORT_COUNT = 100
 const START_TIMEOUT_MS = 30_000
 const START_STEP_MS = 500
 const PROBE_TIMEOUT_MS = 400
+const FAST_LEAVE_TIMEOUT_MS = 1_000
 const HEARTBEAT_MS = 15_000
 const RECOVERY_MAX_FAILURES = 5
 const RECOVERY_MAX_BACKOFF_MS = 300_000
@@ -313,8 +314,11 @@ const release = async (port, session, claimed) =>
     },
   })
 
-const leave = async (port, session) =>
-  request(port, `/api/sessions/${encodeURIComponent(session)}`, { method: 'DELETE' })
+const leave = async (port, session, { timeout } = {}) =>
+  request(port, `/api/sessions/${encodeURIComponent(session)}`, {
+    method: 'DELETE',
+    ...(timeout === undefined ? {} : { timeout }),
+  })
 
 const pageManifest = async (port, pageId) => {
   const page = await request(port, `/api/pages/${encodeURIComponent(pageId)}`)
@@ -669,6 +673,17 @@ const codexHook = async (event) => {
       ? basename(payload.transcript_path).replace(/\.jsonl$/, '')
       : '') ||
     process.env.IRSIM_SESSION
+  if (event === 'SessionEnd') {
+    if (!session) return {}
+    // Codex caps SessionEnd hooks at 3 s, so skip the port scan and cap DELETE.
+    const forced = forcedPort()
+    const root = forced === null ? projectRoot(cwd) : null
+    const port = forced ?? readRecorded(root)
+    if (port === null) return {}
+    if (forced === null && !(await isPortAlive(root, port, forced))) return {}
+    await leave(port, session, { timeout: FAST_LEAVE_TIMEOUT_MS }).catch(() => undefined)
+    return {}
+  }
   const root = projectRoot(cwd)
   const port = await canvasPort(root)
   const healthy = await health(port)
@@ -682,10 +697,6 @@ const codexHook = async (event) => {
   }
   if (!healthy) return {}
   if (!session) return {}
-  if (event === 'SessionEnd') {
-    await leave(port, session).catch(() => undefined)
-    return {}
-  }
   // A canvas started after the session began has no session yet; register before claiming so
   // the session keeps its label and agent.
   await register(port, { agent: 'codex', session, cwd }).catch(() => undefined)
@@ -1009,12 +1020,9 @@ const mcpServer = async (agent = 'codex') => {
       const { session, root } = readAntigravitySession(rootOf(process.cwd()))
       if (session) {
         if (fast) {
-          const port = validPort(process.env.IRSIM_PORT || process.env.DESIGN_PORT) ?? readRecorded(root)
+          const port = forcedPort() ?? readRecorded(root)
           if (port !== null) {
-            await request(port, `/api/sessions/${encodeURIComponent(session)}`, {
-              method: 'DELETE',
-              timeout: 1_000,
-            }).catch(() => undefined)
+            await leave(port, session, { timeout: FAST_LEAVE_TIMEOUT_MS }).catch(() => undefined)
           }
         } else {
           const port = await canvasPort(root)
