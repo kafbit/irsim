@@ -96,7 +96,7 @@ export const readSharedSync = (designDir) => {
 /**
  * One board as a frame the runtime can boot: the board's own head (with `./support.js` pointed at
  * the exported runtime), an empty `<board>` or `<x-dc>` matching the source, the canvas env, the root source once in
- * `<template id="dc-root">` and every imported board in `#dc-bundle`, so the frame fetches nothing
+ * `<template id="irsim-root">` and every imported board in `#irsim-bundle`, so the frame fetches nothing
  * else. Mirrors `app/src/app/b/[board]/route.ts`.
  */
 export const frameDocument = (
@@ -134,8 +134,8 @@ export const frameDocument = (
   const injected =
     (head ? '' : style) +
     `<script>window.__CANVAS_ENV__=${jsonForScript(env)}</script>` +
-    `<script type="application/json" id="dc-bundle">${bundle}</script>` +
-    `<template id="dc-root">${source.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</template>`
+    `<script type="application/json" id="irsim-bundle">${bundle}</script>` +
+    `<template id="irsim-root">${source.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</template>`
   return document.includes('</head>')
     ? document.replace('</head>', () => `${injected}</head>`)
     : document

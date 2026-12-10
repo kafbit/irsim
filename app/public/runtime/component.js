@@ -38,6 +38,13 @@ export class BoardLogic {
 
 export const DCLogic = BoardLogic
 
+let warnedDCLogic = false
+
+/** @internal */
+export const resetComponentDeprecationWarnings = () => {
+  warnedDCLogic = false
+}
+
 /**
  * Evaluate a board's `text/x-board` script (legacy `text/x-dc`) and hand back its Component class.
  *
@@ -47,6 +54,10 @@ export const DCLogic = BoardLogic
  */
 export const instantiate = (source, shared = {}) => {
   if (source.trim() === '') return class extends BoardLogic {}
+  if (!warnedDCLogic && /\bDCLogic\b/.test(source)) {
+    warnedDCLogic = true
+    console.warn('[irsim] DCLogic is deprecated; use BoardLogic (run "irsim lint --fix").')
+  }
   // eslint-disable-next-line no-new-func -- the board's own code, and only in this local tool
   const factory = new Function('BoardLogic', 'DCLogic', 'shared', `${source}\nreturn Component;`)
   const Component = factory(BoardLogic, BoardLogic, shared)

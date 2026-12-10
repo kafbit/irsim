@@ -94,8 +94,8 @@ const loadShared = async (paths) => {
  * @returns {string}
  */
 const readRoot = () => {
-  const element = document.getElementById('dc-root')
-  if (!(element instanceof HTMLTemplateElement)) throw new Error('the frame has no #dc-root')
+  const element = document.getElementById('irsim-root')
+  if (!(element instanceof HTMLTemplateElement)) throw new Error('the frame has no #irsim-root')
   return element.content.textContent ?? ''
 }
 
@@ -103,8 +103,8 @@ const readRoot = () => {
  * @returns {Bundle}
  */
 const readBundle = () => {
-  const element = document.getElementById('dc-bundle')
-  if (!element) throw new Error('the frame has no #dc-bundle')
+  const element = document.getElementById('irsim-bundle')
+  if (!element) throw new Error('the frame has no #irsim-bundle')
   return /** @type {Bundle} */ (JSON.parse(element.textContent ?? ''))
 }
 
