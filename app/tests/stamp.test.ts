@@ -34,9 +34,9 @@ const stamps = (source: string): [string, string][] =>
   ])
 
 const importDoc = (source: string): Document => {
-  const name = source.match(/<template data-sc="import" name="([^"]+)"/)?.[1] ?? ''
+  const name = source.match(/<template data-irsim-tag="import" name="([^"]+)"/)?.[1] ?? ''
   const attrs = [
-    { name: 'data-sc', value: 'import' },
+    { name: 'data-irsim-tag', value: 'import' },
     { name: 'name', value: name },
   ]
   const template = {
@@ -128,15 +128,15 @@ describe('stampLines', () => {
 describe('prepareSource', () => {
   it('stamps before the control tags become templates', () => {
     const out = prepareSource(board, 'Leads')
-    expect(out).toContain('<template data-sc="for" list="{{rows}}" as="row">')
-    expect(out).toContain('<template data-sc="import" name="Table">')
+    expect(out).toContain('<template data-irsim-tag="for" list="{{rows}}" as="row">')
+    expect(out).toContain('<template data-irsim-tag="import" name="Table">')
     expect(out).toContain('<span data-irsim-at="Leads:11"')
     expect(out.split('\n')).toHaveLength(board.split('\n').length)
   })
 
   it('turns an import into the same template marker as dc-import', () => {
     const out = prepareSource('<board><import name="A" x="1"></import></board>')
-    expect(out).toContain('<template data-sc="import" name="A" x="1">')
+    expect(out).toContain('<template data-irsim-tag="import" name="A" x="1">')
     expect(out).toContain('</template>')
     expect(out).not.toContain('<import')
     expect(prepareSource('<important>keep</important>')).toBe('<important>keep</important>')
@@ -146,7 +146,7 @@ describe('prepareSource', () => {
     const source = '<board><table><tr><import name="Cell"></import></tr></table></board>'
     const out = prepareSource(source)
     expect(out).toContain(
-      '<table><tr><template data-sc="import" name="Cell"></template></tr></table>',
+      '<table><tr><template data-irsim-tag="import" name="Cell"></template></tr></table>',
     )
     expect(parseBoard(importDoc(out)).template[0]).toMatchObject({ type: 'import', name: 'Cell' })
   })

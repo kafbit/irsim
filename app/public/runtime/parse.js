@@ -111,7 +111,7 @@ const convert = (node) => {
   if (node.nodeType === 3) return { type: 'text', parts: splitParts(node.nodeValue ?? '') }
   if (node.nodeType !== 1) return null
   const element = /** @type {Element} */ (node)
-  const marker = element.localName === 'template' ? element.getAttribute('data-sc') : null
+  const marker = element.localName === 'template' ? element.getAttribute('data-irsim-tag') : null
   const tag = marker
     ? marker === 'import'
       ? 'import'
@@ -177,7 +177,7 @@ const convertTagged = (element, tag) => {
  * Boards put `sc-for` and `sc-if` straight inside `<tr>` and `<thead>`. The HTML parser moves
  * unknown elements out of a table, which drops the cells. `<template>` is legal there, so the
  * control tags and both import forms are rewritten to it before parsing and read back through
- * `data-sc`. `dc-import` and `import` share the one internal import tag.
+ * `data-irsim-tag`. `dc-import` and `import` share the one internal import tag.
  *
  * @param {string} source
  * @param {string} [board] when given, every opening tag inside `<board>` or `<x-dc>` is stamped first
@@ -192,7 +192,7 @@ export const prepareSource = (source, board) =>
           '<dc-import> is deprecated; use <import> (run "irsim lint --fix").',
         )
       }
-      return `<template data-sc="${tag === 'dc-import' || tag === 'import' ? 'import' : tag.slice(3)}"`
+      return `<template data-irsim-tag="${tag === 'dc-import' || tag === 'import' ? 'import' : tag.slice(3)}"`
     })
     .replace(/<\/(sc-for|sc-if|dc-import|import)>/g, '</template>')
 

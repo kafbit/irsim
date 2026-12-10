@@ -23,17 +23,16 @@ class FakeElement {
   constructor(
     public stamped = false,
     private box = { left: 10, top: 20, width: 100, height: 40, x: 10, y: 20 },
-    private stampAttr: 'data-irsim-at' | 'data-dc-at' = 'data-irsim-at',
   ) {}
   getAttribute(name: string) {
-    return name === this.stampAttr ? 'Table:142' : null
+    return name === 'data-irsim-at' ? 'Table:142' : null
   }
   localName = 'td'
   classList: string[] = []
   parentElement = null
   textContent = 'Name'
   closest(selector: string) {
-    return selector === '[data-irsim-at], [data-dc-at]' && this.stamped ? this : null
+    return selector === '[data-irsim-at]' && this.stamped ? this : null
   }
   getBoundingClientRect() {
     return this.box
@@ -188,19 +187,6 @@ describe('comment mode click', () => {
         line: 142,
         rect: { x: 22, y: 1220, width: 100, height: 40 },
         scroll: { x: 12, y: 1200 },
-      }),
-    )
-  })
-
-  it('falls back to legacy data-dc-at stamps', () => {
-    const post = vi.fn()
-    const { click } = setup('#123456', { left: 0, top: 0 }, post)
-    click(new FakeElement(true, { left: 10, top: 20, width: 100, height: 40, x: 10, y: 20 }, 'data-dc-at'))
-    expect(post).toHaveBeenCalledWith(
-      'pick',
-      expect.objectContaining({
-        file: 'design/Table.html',
-        line: 142,
       }),
     )
   })

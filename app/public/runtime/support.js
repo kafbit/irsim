@@ -94,9 +94,8 @@ const loadShared = async (paths) => {
  * @returns {string}
  */
 const readRoot = () => {
-  const element = document.getElementById('irsim-root') ?? document.getElementById('dc-root')
+  const element = document.getElementById('irsim-root')
   if (!(element instanceof HTMLTemplateElement)) throw new Error('the frame has no #irsim-root')
-  if (element.id === 'dc-root') console.warn('[irsim] #dc-root is deprecated; use #irsim-root.')
   return element.content.textContent ?? ''
 }
 
@@ -104,10 +103,8 @@ const readRoot = () => {
  * @returns {Bundle}
  */
 const readBundle = () => {
-  const element = document.getElementById('irsim-bundle') ?? document.getElementById('dc-bundle')
+  const element = document.getElementById('irsim-bundle')
   if (!element) throw new Error('the frame has no #irsim-bundle')
-  if (element.id === 'dc-bundle')
-    console.warn('[irsim] #dc-bundle is deprecated; use #irsim-bundle.')
   return /** @type {Bundle} */ (JSON.parse(element.textContent ?? ''))
 }
 
