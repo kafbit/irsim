@@ -50,7 +50,8 @@ const lineWidth = () => {
  * @param {EventTarget | null} target
  * @returns {Element | null}
  */
-const stampedAt = (target) => (target instanceof Element ? target.closest('[data-dc-at]') : null)
+const stampedAt = (target) =>
+  target instanceof Element ? target.closest('[data-irsim-at], [data-dc-at]') : null
 
 /**
  * @param {Element} element
@@ -77,7 +78,7 @@ const pathOf = (element) => {
  * @returns {{ file: string, line: number, element: { tag: string, path: string, text: string }, rect: { x: number, y: number, width: number, height: number }, scroll: { x: number, y: number } }}
  */
 const detailsOf = (element) => {
-  const stamp = element.getAttribute('data-dc-at') ?? ''
+  const stamp = element.getAttribute('data-irsim-at') ?? element.getAttribute('data-dc-at') ?? ''
   const cut = stamp.lastIndexOf(':')
   const name = stamp.slice(0, cut)
   const files = /** @type {Record<string, string> | undefined} */ (/** @type {any} */ (window).__CANVAS_ENV__?.files)

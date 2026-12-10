@@ -42,7 +42,7 @@ canvas (browser)                 canvas server (:3200)              Claude Code 
  thread shows reply          ◄── POST /api/comments/<id>/reply  ◄── tool design_canvas {action: reply}
 ```
 
-- **Comment target.** `prepareSource` stamps every opening tag inside `<board>` with `data-dc-at="<Board>:<line>"`, the line in `design/<Board>.html`. A click in comment mode reads the nearest stamped ancestor, so an element inside an imported `Table` points at `Table.html`, not the page board. The comment stores board, line, a short element path, its trimmed text (80 chars), its rect, and the page.
+- **Comment target.** `prepareSource` stamps every opening tag inside `<board>` with `data-irsim-at="<Board>:<line>"`, the line in `design/<Board>.html`. A click in comment mode reads the nearest stamped ancestor (falling back to the legacy `data-dc-at`), so an element inside an imported `Table` points at `Table.html`, not the page board. The comment stores board, line, a short element path, its trimmed text (80 chars), its rect, and the page.
 - **One turn per send, not per click.** Comments are drafts until the reader presses Send, as in a Plannotator review. The turn lists each comment as `design/Table.html:142 · <td> "خالد الشهري" · <comment text>`, so Claude reads `sed -n 130,155p` of one file instead of the board.
 - **Session targeting.** The mod registers its session id at `session.start` (`POST /api/sessions`). The canvas shows a session picker when more than one is registered, and remembers the choice per tab. A canvas opened by the mod carries `?session=<id>` and needs no pick.
 - **Opening the canvas from Claude.** The local plugin `design-canvas` (`plugins/design-canvas/`, see the contract below) registers the commands `/canvas [page|board]`, `/canvas-stop` and `/canvas-comments`, and a `design_canvas` tool (`open`, `page`, `comments`, `reply`, `resolve`). `/canvas` checks `GET /api/health`, starts `bun run canvas` with `nohup` when it is down (the server outlives the session and serves every session), and opens the browser at the page route with `?session=<id>`.
@@ -54,7 +54,7 @@ canvas (browser)                 canvas server (:3200)              Claude Code 
 
 Ordered by expected gain per change.
 
-1. **One request per frame.** `/b/<board>` resolves the import closure on the server and embeds every source in `<script type="application/json" id="dc-bundle">`. `support.js` parses from it and fetches nothing. The response carries an `ETag` of the closure's mtimes and `Cache-Control: no-cache`, so a revisit is a 304. Removes the double root fetch and the `Avatar` race at the same time.
+1. **One request per frame.** `/b/<board>` resolves the import closure on the server and embeds every source in `<script type="application/json" id="irsim-bundle">`. `support.js` parses from it (falling back to the legacy `#dc-bundle`) and fetches nothing. The response carries an `ETag` of the closure's mtimes and `Cache-Control: no-cache`, so a revisit is a 304. Removes the double root fetch and the `Avatar` race at the same time.
 2. **Pan and zoom outside React.** Pointer and wheel handlers write the transform to the world element's `style` inside `requestAnimationFrame`. React state takes the view only when the gesture settles (100 ms idle), and only then recomputes the visible set.
 3. **Mount queue.** At most 2 frames boot at once, nearest to the viewport centre first.
 4. **Keep-alive with a cap.** A frame that leaves the viewport stays mounted and gets `visibility: hidden`. Past 16 live frames, the least recently visible unmounts. Panning back to a recent frame costs nothing and keeps its state.
@@ -67,7 +67,7 @@ Ordered by expected gain per change.
 | --- | --- | --- |
 | A local plugin with a hooks module, `plugins/design-canvas/`, installed from the repo folder as a marketplace (user's choice, 2026-11-08) | Commands and a tool in one installable unit; read from the folder, so `/reload-plugins` picks up edits; `$.prompt.submit` gives a real turn once idle, which is what Plannotator does | Plannotator Inbox as transport: a second window and its own message format for a single-purpose loop |
 | CLI fallback `canvas:comments --wait` | The previous session of this phase ran in OpenCode, which loads no Claude Code mods | Mod only |
-| `data-dc-at` line stamps added at parse time | Claude gets `file:line` and reads 25 lines instead of a 100 KB board; no board is rewritten | Matching the clicked text back to the source: ambiguous on repeated rows |
+| `data-irsim-at` line stamps added at parse time | Claude gets `file:line` and reads 25 lines instead of a 100 KB board; no board is rewritten | Matching the clicked text back to the source: ambiguous on repeated rows |
 | Batched Send | One turn per review, not per click; fewer tokens and no half-read feedback | Send on every comment |
 | Comments in `apps/design/.data/`, gitignored | Review traffic is per machine and per session | In `design/canvas.json`: would be committed with the boards |
 | Server-side bundle per frame | One request, cacheable, and no client race | HTTP/2 push, service worker: more moving parts for the same result |
@@ -77,7 +77,7 @@ Ordered by expected gain per change.
 
 - **Mods need Claude Code 2.1.287 or later, interactive.** `claude -p` and older builds get the CLI fallback only.
 - **Plugin install** is one-time per machine: `claude plugin marketplace add ./plugins` then `claude plugin install design-canvas@local`. `claude plugin validate plugins/design-canvas` runs in the plugin task.
-- **Line stamps** add one attribute per element. Every `[data-…]` selector in `design/` names a specific attribute (`data-slot`, `data-state`, …), so none matches `data-dc-at`.
+- **Line stamps** add one attribute per element. Every `[data-…]` selector in `design/` names a specific attribute (`data-slot`, `data-state`, …), so none matches `data-irsim-at`.
 - **Thumbnails** are a Playwright run over 181 boards, about 2 to 3 minutes; it runs through `ajq`, on demand, never on canvas start.
 
 ## D · UI and UX
@@ -125,7 +125,7 @@ Added 2026-11-08 at the user's request ("better UI/UX and enhanced rendering"). 
 
 - While a gesture runs the world element has `will-change: transform`. It is removed 150 ms after the gesture settles, so Chrome rasterises the frames again at the new zoom and text is sharp.
 - A board's thumbnail stays under its iframe until the frame posts `ready`, then the iframe fades in over 120 ms. No blank frame between the two.
-- The frame document carries the root board once: `/b/<board>` leaves the root out of `#dc-bundle`, and `support.js` reads the root from a `<template id="dc-root">` holding its raw source.
+- The frame document carries the root board once: `/b/<board>` leaves the root out of `#irsim-bundle`, and `support.js` reads the root from a `<template id="irsim-root">` holding its raw source (falling back to the legacy `#dc-root`).
 - Off-screen live frames get `content-visibility: hidden` in addition to `visibility: hidden`, so Chrome skips their layout and paint (tldraw hides culled shapes with `display: none` for the same reason; `display: none` on an iframe would reset some boards' measured layout).
 
 ### Sources
@@ -142,7 +142,7 @@ All under `http://localhost:${DESIGN_PORT:-3200}`. JSON in and out. Writes go to
 type Comment = {
   id: string                     // c_<base36 time><4 random>
   page: string; board: string    // board = the frame it was made on
-  file: string; line: number     // from data-dc-at: design/Table.html, 142
+  file: string; line: number     // from data-irsim-at: design/Table.html, 142
   element: { tag: string; path: string; text: string }  // path: up to 4 tag[.class] steps; text trimmed to 80
   rect: { x: number; y: number; width: number; height: number }  // in the frame board's coordinates
   body: string
