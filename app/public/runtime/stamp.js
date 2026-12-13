@@ -79,7 +79,7 @@ export const stampLines = (source, board) => {
       for (let i = source.indexOf('\n', counted); i >= 0 && i < lt; i = source.indexOf('\n', i + 1))
         line++
       counted = lt
-      out += `${source.slice(copied, nameEnd)} data-dc-at="${board}:${line}"`
+      out += `${source.slice(copied, nameEnd)} data-irsim-at="${board}:${line}"`
       copied = nameEnd
     }
     const end = tagEnd(source, nameEnd)

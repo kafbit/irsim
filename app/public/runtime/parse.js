@@ -86,6 +86,23 @@ export const childrenOf = (node) => {
   return out
 }
 
+const warned = new Set()
+
+/**
+ * @param {string} key
+ * @param {string} message
+ */
+const warnDeprecated = (key, message) => {
+  if (warned.has(key)) return
+  warned.add(key)
+  console.warn(`[irsim] ${message}`)
+}
+
+/** @internal */
+export const resetDeprecationWarnings = () => {
+  warned.clear()
+}
+
 /**
  * @param {globalThis.Node} node
  * @returns {Node | null}
@@ -94,9 +111,11 @@ const convert = (node) => {
   if (node.nodeType === 3) return { type: 'text', parts: splitParts(node.nodeValue ?? '') }
   if (node.nodeType !== 1) return null
   const element = /** @type {Element} */ (node)
-  const marker = element.localName === 'template' ? element.getAttribute('data-sc') : null
+  const marker = element.localName === 'template' ? element.getAttribute('data-irsim-tag') : null
   const tag = marker
-    ? `sc-${marker}`.replace('sc-import', 'dc-import')
+    ? marker === 'import'
+      ? 'import'
+      : `sc-${marker}`
     : element.localName.toLowerCase()
   return convertTagged(element, tag)
 }
@@ -134,6 +153,9 @@ const convertTagged = (element, tag) => {
     }
   }
   if (tag === 'dc-import' || tag === 'import') {
+    if (tag === 'dc-import') {
+      warnDeprecated('dc-import', '<dc-import> is deprecated; use <import> (run "irsim lint --fix").')
+    }
     const name = element.getAttribute('name') ?? ''
     return {
       type: 'import',
@@ -155,7 +177,7 @@ const convertTagged = (element, tag) => {
  * Boards put `sc-for` and `sc-if` straight inside `<tr>` and `<thead>`. The HTML parser moves
  * unknown elements out of a table, which drops the cells. `<template>` is legal there, so the
  * control tags and both import forms are rewritten to it before parsing and read back through
- * `data-sc`. `dc-import` and `import` share the one internal import tag.
+ * `data-irsim-tag`. `dc-import` and `import` share the one internal import tag.
  *
  * @param {string} source
  * @param {string} [board] when given, every opening tag inside `<board>` or `<x-dc>` is stamped first
@@ -163,11 +185,15 @@ const convertTagged = (element, tag) => {
  */
 export const prepareSource = (source, board) =>
   (board ? stampLines(source, board) : source)
-    .replace(
-      /<(sc-for|sc-if|dc-import|import)(?=[\s>])/g,
-      (_, tag) =>
-        `<template data-sc="${tag === 'dc-import' || tag === 'import' ? 'import' : tag.slice(3)}"`,
-    )
+    .replace(/<(sc-for|sc-if|dc-import|import)(?=[\s>])/g, (_, tag) => {
+      if (tag === 'dc-import') {
+        warnDeprecated(
+          'dc-import',
+          '<dc-import> is deprecated; use <import> (run "irsim lint --fix").',
+        )
+      }
+      return `<template data-irsim-tag="${tag === 'dc-import' || tag === 'import' ? 'import' : tag.slice(3)}"`
+    })
     .replace(/<\/(sc-for|sc-if|dc-import|import)>/g, '</template>')
 
 /**
@@ -180,6 +206,9 @@ export const parseBoard = (doc) => {
   nextImportId = 1
   const root = doc.querySelector('board, x-dc')
   if (!root) throw new Error('board has no <board> template')
+  if (root.localName.toLowerCase() === 'x-dc') {
+    warnDeprecated('x-dc', '<x-dc> is deprecated; use <board> (run "irsim lint --fix").')
+  }
   /** @type {globalThis.Node[]} */
   const head = []
   /** @type {Node[]} */
@@ -196,6 +225,12 @@ export const parseBoard = (doc) => {
     if (converted) template.push(converted)
   }
   const scriptTag = doc.querySelector('script[type="text/x-board"], script[type="text/x-dc"]')
+  if (scriptTag?.getAttribute('type') === 'text/x-dc' || scriptTag?.hasAttribute('data-dc-script')) {
+    warnDeprecated(
+      'text/x-dc',
+      '<script type="text/x-dc"> and data-dc-script are deprecated; use <script type="text/x-board"> (run "irsim lint --fix").',
+    )
+  }
   const rawProps = scriptTag?.getAttribute('data-props') ?? '{}'
   /** @type {Record<string, unknown>} */
   let props = {}

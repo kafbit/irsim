@@ -33,7 +33,7 @@ const envFor = (board: string, names: string[]): CanvasEnv => ({
 
 // Bump when the frame document's shape changes: the closure hash covers the boards, not this
 // route, and a stale 304 hands the new runtime a document it cannot read.
-const FORMAT = 'f5'
+const FORMAT = 'f6'
 
 const ZOOM_GUARD =
   "addEventListener('wheel',function(e){if(!(e.ctrlKey||e.metaKey))return;e.preventDefault();" +
@@ -50,8 +50,8 @@ const matches = (header: string | null, etag: string): boolean =>
 
 /**
  * A board as the frame loads it: the root's head with `./support.js` pointed at our runtime, an
- * empty `<board>` or `<x-dc>` matching the source, the canvas env, the root source once in `<template id="dc-root">` (`&` and `<`
- * escaped, so no board text can end the template) and every imported board in `#dc-bundle`, so the
+ * empty `<board>` or `<x-dc>` matching the source, the canvas env, the root source once in `<template id="irsim-root">` (`&` and `<`
+ * escaped, so no board text can end the template) and every imported board in `#irsim-bundle`, so the
  * frame makes no further request. Tokens reach the source in the runtime, so a colour change also
  * moves hex values inside `<style>` and inside a component's own script.
  */
@@ -104,8 +104,8 @@ export async function GET(
         (head ? '' : style) +
         `<script>window.__CANVAS_ENV__=${escape(envFor(board, Object.keys(boards)))}</script>` +
         `<script>${ZOOM_GUARD}</script>` +
-        `<script type="application/json" id="dc-bundle">${bundle}</script>` +
-        `<template id="dc-root">${source.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</template></head>`,
+        `<script type="application/json" id="irsim-bundle">${bundle}</script>` +
+        `<template id="irsim-root">${source.replace(/&/g, '&amp;').replace(/</g, '&lt;')}</template></head>`,
     )
   return new Response(html, {
     headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },

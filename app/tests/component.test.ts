@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
-import { BoardLogic, DCLogic, instantiate } from '../public/runtime/component.js'
+import {
+  BoardLogic,
+  DCLogic,
+  instantiate,
+  resetComponentDeprecationWarnings,
+} from '../public/runtime/component.js'
 
 const make = (state: Record<string, unknown>) => {
   const board = new BoardLogic({}) as BoardLogic & { __update?: () => void }
@@ -53,10 +58,30 @@ describe('instantiate', () => {
     expect(new Component({}).renderVals()).toEqual({ base: true })
   })
 
-  it('instantiates a script that extends the legacy DCLogic', () => {
-    const Component = instantiate(
-      'class Component extends DCLogic { renderVals() { return { legacy: true } } }',
-    )
-    expect(new Component({}).renderVals()).toEqual({ legacy: true })
+  it('instantiates a script that extends the legacy DCLogic and warns once', () => {
+    resetComponentDeprecationWarnings()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      const Component = instantiate(
+        'class Component extends DCLogic { renderVals() { return { legacy: true } } }',
+      )
+      expect(new Component({}).renderVals()).toEqual({ legacy: true })
+      instantiate('class Component extends DCLogic { renderVals() { return {} } }')
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]?.[0]).toContain('DCLogic is deprecated')
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
+  it('does not warn when extending BoardLogic', () => {
+    resetComponentDeprecationWarnings()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      instantiate('class Component extends BoardLogic { renderVals() { return {} } }')
+      expect(warn).not.toHaveBeenCalled()
+    } finally {
+      warn.mockRestore()
+    }
   })
 })

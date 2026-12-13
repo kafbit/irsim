@@ -35,8 +35,8 @@ export class Mounted {
     this.template = template
     this.inst = new Ctor(props)
     this.inst.__update = () => this.schedule()
-    this.start = ctx.doc.createComment(`dc:${key}:start`)
-    this.end = ctx.doc.createComment(`dc:${key}:end`)
+    this.start = ctx.doc.createComment(`irsim:${key}:start`)
+    this.end = ctx.doc.createComment(`irsim:${key}:end`)
     /** @type {globalThis.Node[]} */
     this.nodes = []
     /** @type {Map<string, Mounted>} */

@@ -25,14 +25,14 @@ class FakeElement {
     private box = { left: 10, top: 20, width: 100, height: 40, x: 10, y: 20 },
   ) {}
   getAttribute(name: string) {
-    return name === 'data-dc-at' ? 'Table:142' : null
+    return name === 'data-irsim-at' ? 'Table:142' : null
   }
   localName = 'td'
   classList: string[] = []
   parentElement = null
   textContent = 'Name'
   closest(selector: string) {
-    return selector === '[data-dc-at]' && this.stamped ? this : null
+    return selector === '[data-irsim-at]' && this.stamped ? this : null
   }
   getBoundingClientRect() {
     return this.box

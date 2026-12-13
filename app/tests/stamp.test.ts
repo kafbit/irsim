@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { parseBoard, prepareSource } from '../public/runtime/parse.js'
+import { describe, expect, it, vi } from 'vitest'
+import { parseBoard, prepareSource, resetDeprecationWarnings } from '../public/runtime/parse.js'
 import { stampLines } from '../public/runtime/stamp.js'
 
 const board = [
@@ -28,15 +28,15 @@ const board = [
 ].join('\n')
 
 const stamps = (source: string): [string, string][] =>
-  [...source.matchAll(/<([a-z0-9-]+)\s[^>]*?data-dc-at="([^"]+)"/gi)].map((m) => [
+  [...source.matchAll(/<([a-z0-9-]+)\s[^>]*?data-irsim-at="([^"]+)"/gi)].map((m) => [
     m[1] ?? '',
     m[2] ?? '',
   ])
 
 const importDoc = (source: string): Document => {
-  const name = source.match(/<template data-sc="import" name="([^"]+)"/)?.[1] ?? ''
+  const name = source.match(/<template data-irsim-tag="import" name="([^"]+)"/)?.[1] ?? ''
   const attrs = [
-    { name: 'data-sc', value: 'import' },
+    { name: 'data-irsim-tag', value: 'import' },
     { name: 'name', value: name },
   ]
   const template = {
@@ -88,8 +88,8 @@ describe('stampLines', () => {
   })
 
   it('puts the stamp right after the tag name and survives a quoted ">"', () => {
-    expect(out).toContain('<span data-dc-at="Leads:11" title="a > b">')
-    expect(out).toContain('<br data-dc-at="Leads:14"/>')
+    expect(out).toContain('<span data-irsim-at="Leads:11" title="a > b">')
+    expect(out).toContain('<br data-irsim-at="Leads:14"/>')
   })
 
   it('stamps inside a board root and leaves the board and import tags unstamped', () => {
@@ -111,8 +111,8 @@ describe('stampLines', () => {
     ])
     expect(out).toContain('<board>')
     expect(out).toContain('<import name="Table">')
-    expect(out).not.toContain('<board data-dc-at')
-    expect(out).not.toContain('<import data-dc-at')
+    expect(out).not.toContain('<board data-irsim-at')
+    expect(out).not.toContain('<import data-irsim-at')
   })
 
   it('returns a source without a board root untouched', () => {
@@ -128,15 +128,15 @@ describe('stampLines', () => {
 describe('prepareSource', () => {
   it('stamps before the control tags become templates', () => {
     const out = prepareSource(board, 'Leads')
-    expect(out).toContain('<template data-sc="for" list="{{rows}}" as="row">')
-    expect(out).toContain('<template data-sc="import" name="Table">')
-    expect(out).toContain('<span data-dc-at="Leads:11"')
+    expect(out).toContain('<template data-irsim-tag="for" list="{{rows}}" as="row">')
+    expect(out).toContain('<template data-irsim-tag="import" name="Table">')
+    expect(out).toContain('<span data-irsim-at="Leads:11"')
     expect(out.split('\n')).toHaveLength(board.split('\n').length)
   })
 
   it('turns an import into the same template marker as dc-import', () => {
     const out = prepareSource('<board><import name="A" x="1"></import></board>')
-    expect(out).toContain('<template data-sc="import" name="A" x="1">')
+    expect(out).toContain('<template data-irsim-tag="import" name="A" x="1">')
     expect(out).toContain('</template>')
     expect(out).not.toContain('<import')
     expect(prepareSource('<important>keep</important>')).toBe('<important>keep</important>')
@@ -146,7 +146,7 @@ describe('prepareSource', () => {
     const source = '<board><table><tr><import name="Cell"></import></tr></table></board>'
     const out = prepareSource(source)
     expect(out).toContain(
-      '<table><tr><template data-sc="import" name="Cell"></template></tr></table>',
+      '<table><tr><template data-irsim-tag="import" name="Cell"></template></tr></table>',
     )
     expect(parseBoard(importDoc(out)).template[0]).toMatchObject({ type: 'import', name: 'Cell' })
   })
@@ -169,6 +169,38 @@ describe('prepareSource', () => {
   })
 
   it('does not stamp without a board name', () => {
-    expect(prepareSource(board)).not.toContain('data-dc-at')
+    expect(prepareSource(board)).not.toContain('data-irsim-at')
+  })
+
+  it('warns once on legacy dc-import, x-dc, and text/x-dc, and stays silent on current forms', () => {
+    resetDeprecationWarnings()
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      prepareSource('<board><import name="A"></import></board>')
+      expect(warn).not.toHaveBeenCalled()
+
+      prepareSource('<x-dc><dc-import name="A"></dc-import></x-dc>')
+      prepareSource('<x-dc><dc-import name="B"></dc-import></x-dc>')
+      expect(warn).toHaveBeenCalledTimes(1)
+      expect(warn.mock.calls[0]?.[0]).toContain('<dc-import> is deprecated')
+
+      const legacyRoot = { nodeType: 1, localName: 'x-dc', childNodes: [] }
+      const legacyScript = {
+        getAttribute: (attr: string) => (attr === 'type' ? 'text/x-dc' : attr === 'data-props' ? '{}' : null),
+        hasAttribute: (attr: string) => attr === 'data-dc-script',
+        textContent: '',
+      }
+      const legacyDoc = {
+        querySelector: (selector: string) =>
+          selector === 'board, x-dc' ? legacyRoot : legacyScript,
+      } as unknown as Document
+      parseBoard(legacyDoc)
+      parseBoard(legacyDoc)
+      expect(warn).toHaveBeenCalledTimes(3)
+      expect(warn.mock.calls[1]?.[0]).toContain('<x-dc> is deprecated')
+      expect(warn.mock.calls[2]?.[0]).toContain('text/x-dc')
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
