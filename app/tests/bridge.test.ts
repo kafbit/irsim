@@ -508,6 +508,21 @@ describe('bridge', () => {
       expect(mock.requests).toEqual(['GET /api/health'])
     })
 
+    it('skips DELETE when .irsim/port answers non-2xx on health', async () => {
+      const mock = await startMockCanvas({
+        healthResponse: { status: 503, body: { ok: true, root: project } },
+      })
+      mkdirSync(join(project, '.irsim'), { recursive: true })
+      writeFileSync(join(project, '.irsim', 'port'), `${mock.port}\n`)
+      const out = await bridge(
+        ['hook', 'codex', 'SessionEnd'],
+        JSON.stringify({ session_id: 'codex-end-503', cwd: project }),
+        { IRSIM_PORT: '', DESIGN_PORT: '' },
+      )
+      expect(JSON.parse(out)).toEqual({})
+      expect(mock.requests).toEqual(['GET /api/health'])
+    })
+
     it('returns {} without requests when .irsim/port does not exist', async () => {
       const started = Date.now()
       const out = await bridge(

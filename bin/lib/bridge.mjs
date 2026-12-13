@@ -113,6 +113,7 @@ const probePort = async (port) => {
     const response = await fetch(`http://localhost:${port}/api/health`, {
       signal: AbortSignal.timeout(800),
     })
+    if (!response.ok) return { state: 'busy' }
     const body = await response.json()
     if (body.ok === true && typeof body.root === 'string')
       return {
