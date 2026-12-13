@@ -55,20 +55,27 @@ const run = (command, args, options = {}) => {
   }
 }
 
-const findConfigDir = (from) => {
+const findAncestor = (from, matches) => {
   let dir = resolve(from)
   for (;;) {
-    if (existsSync(join(dir, CONFIG_FILE))) return dir
+    if (matches(dir)) return dir
     const parent = dirname(dir)
     if (parent === dir) return null
     dir = parent
   }
 }
 
+const findConfigDir = (from) => findAncestor(from, (dir) => existsSync(join(dir, CONFIG_FILE)))
+
 const gitToplevel = (cwd) => run('git', ['rev-parse', '--show-toplevel'], { cwd }) || null
 
 export const projectRoot = (cwd = process.cwd()) =>
   findConfigDir(cwd) ?? gitToplevel(resolve(cwd)) ?? resolve(cwd)
+
+const sessionEndRoot = (cwd) =>
+  findConfigDir(cwd) ??
+  findAncestor(cwd, (dir) => existsSync(join(dir, '.git'))) ??
+  resolve(cwd)
 
 const validPort = (value) => {
   const port = Number(value)
@@ -194,8 +201,9 @@ const health = async (port) => {
     const response = await fetch(`${baseUrl(port)}/api/health`, {
       signal: AbortSignal.timeout(800),
     })
+    if (!response.ok) return false
     const body = await response.json()
-    return body?.ok === true
+    return body?.ok === true && typeof body.root === 'string'
   } catch {
     return false
   }
@@ -675,12 +683,12 @@ const codexHook = async (event) => {
     process.env.IRSIM_SESSION
   if (event === 'SessionEnd') {
     if (!session) return {}
-    // Codex caps SessionEnd hooks at 3 s, so skip the port scan and cap DELETE.
+    // Codex caps SessionEnd hooks at 3 s, so skip git and the port scan and cap DELETE.
     const forced = forcedPort()
-    const root = forced === null ? projectRoot(cwd) : null
+    const root = forced === null ? sessionEndRoot(cwd) : null
     const port = forced ?? readRecorded(root)
     if (port === null) return {}
-    if (forced === null && !(await isPortAlive(root, port, forced))) return {}
+    if (!(await isPortAlive(root, port, forced))) return {}
     await leave(port, session, { timeout: FAST_LEAVE_TIMEOUT_MS }).catch(() => undefined)
     return {}
   }
