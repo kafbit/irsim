@@ -13,6 +13,7 @@ const PORT_COUNT = 100
 const START_TIMEOUT_MS = 30_000
 const START_STEP_MS = 500
 const PROBE_TIMEOUT_MS = 400
+const FAST_LEAVE_TIMEOUT_MS = 1_000
 const HEARTBEAT_MS = 15_000
 const RECOVERY_MAX_FAILURES = 5
 const RECOVERY_MAX_BACKOFF_MS = 300_000
@@ -54,20 +55,27 @@ const run = (command, args, options = {}) => {
   }
 }
 
-const findConfigDir = (from) => {
+const findAncestor = (from, matches) => {
   let dir = resolve(from)
   for (;;) {
-    if (existsSync(join(dir, CONFIG_FILE))) return dir
+    if (matches(dir)) return dir
     const parent = dirname(dir)
     if (parent === dir) return null
     dir = parent
   }
 }
 
+const findConfigDir = (from) => findAncestor(from, (dir) => existsSync(join(dir, CONFIG_FILE)))
+
 const gitToplevel = (cwd) => run('git', ['rev-parse', '--show-toplevel'], { cwd }) || null
 
 export const projectRoot = (cwd = process.cwd()) =>
   findConfigDir(cwd) ?? gitToplevel(resolve(cwd)) ?? resolve(cwd)
+
+const sessionEndRoot = (cwd) =>
+  findConfigDir(cwd) ??
+  findAncestor(cwd, (dir) => existsSync(join(dir, '.git'))) ??
+  resolve(cwd)
 
 const validPort = (value) => {
   const port = Number(value)
@@ -105,6 +113,7 @@ const probePort = async (port) => {
     const response = await fetch(`http://localhost:${port}/api/health`, {
       signal: AbortSignal.timeout(800),
     })
+    if (!response.ok) return { state: 'busy' }
     const body = await response.json()
     if (body.ok === true && typeof body.root === 'string')
       return {
@@ -193,8 +202,9 @@ const health = async (port) => {
     const response = await fetch(`${baseUrl(port)}/api/health`, {
       signal: AbortSignal.timeout(800),
     })
+    if (!response.ok) return false
     const body = await response.json()
-    return body?.ok === true
+    return body?.ok === true && typeof body.root === 'string'
   } catch {
     return false
   }
@@ -313,8 +323,11 @@ const release = async (port, session, claimed) =>
     },
   })
 
-const leave = async (port, session) =>
-  request(port, `/api/sessions/${encodeURIComponent(session)}`, { method: 'DELETE' })
+const leave = async (port, session, { timeout } = {}) =>
+  request(port, `/api/sessions/${encodeURIComponent(session)}`, {
+    method: 'DELETE',
+    ...(timeout === undefined ? {} : { timeout }),
+  })
 
 const pageManifest = async (port, pageId) => {
   const page = await request(port, `/api/pages/${encodeURIComponent(pageId)}`)
@@ -669,6 +682,17 @@ const codexHook = async (event) => {
       ? basename(payload.transcript_path).replace(/\.jsonl$/, '')
       : '') ||
     process.env.IRSIM_SESSION
+  if (event === 'SessionEnd') {
+    if (!session) return {}
+    // Codex caps SessionEnd hooks at 3 s, so skip git and the port scan and cap DELETE.
+    const forced = forcedPort()
+    const root = forced === null ? sessionEndRoot(cwd) : null
+    const port = forced ?? readRecorded(root)
+    if (port === null) return {}
+    if (!(await isPortAlive(root, port, forced))) return {}
+    await leave(port, session, { timeout: FAST_LEAVE_TIMEOUT_MS }).catch(() => undefined)
+    return {}
+  }
   const root = projectRoot(cwd)
   const port = await canvasPort(root)
   const healthy = await health(port)
@@ -682,10 +706,6 @@ const codexHook = async (event) => {
   }
   if (!healthy) return {}
   if (!session) return {}
-  if (event === 'SessionEnd') {
-    await leave(port, session).catch(() => undefined)
-    return {}
-  }
   // A canvas started after the session began has no session yet; register before claiming so
   // the session keeps its label and agent.
   await register(port, { agent: 'codex', session, cwd }).catch(() => undefined)
@@ -1009,12 +1029,9 @@ const mcpServer = async (agent = 'codex') => {
       const { session, root } = readAntigravitySession(rootOf(process.cwd()))
       if (session) {
         if (fast) {
-          const port = validPort(process.env.IRSIM_PORT || process.env.DESIGN_PORT) ?? readRecorded(root)
+          const port = forcedPort() ?? readRecorded(root)
           if (port !== null) {
-            await request(port, `/api/sessions/${encodeURIComponent(session)}`, {
-              method: 'DELETE',
-              timeout: 1_000,
-            }).catch(() => undefined)
+            await leave(port, session, { timeout: FAST_LEAVE_TIMEOUT_MS }).catch(() => undefined)
           }
         } else {
           const port = await canvasPort(root)

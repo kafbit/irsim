@@ -7,6 +7,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   utimesSync,
   writeFileSync,
@@ -14,7 +15,7 @@ import {
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer, type Server } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import type { AddressInfo, Socket } from 'node:net'
 
 import { fileURLToPath } from 'node:url'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
@@ -375,6 +376,221 @@ describe('bridge', () => {
     } finally {
       rmSync(project, { recursive: true, force: true })
     }
+  })
+
+  describe('Codex SessionEnd', () => {
+    let project = ''
+    const cleanupServers: Array<() => Promise<void>> = []
+
+    const startMockCanvas = async ({
+      root = project,
+      stallDelete = false,
+      healthResponse,
+    }: {
+      root?: string
+      stallDelete?: boolean
+      healthResponse?: { status?: number; body: unknown }
+    } = {}) => {
+      const requests: string[] = []
+      const sockets = new Set<Socket>()
+      const mock = createServer((req, res) => {
+        requests.push(`${req.method ?? ''} ${req.url ?? ''}`)
+        if (req.url === '/api/health') {
+          const status = healthResponse?.status ?? 200
+          const body = healthResponse ? healthResponse.body : { ok: true, root }
+          res.writeHead(status, { 'content-type': 'application/json' })
+          res.end(JSON.stringify(body))
+          return
+        }
+        if (req.url?.startsWith('/api/sessions/') && req.method === 'DELETE') {
+          if (stallDelete) return
+          res.writeHead(200, { 'content-type': 'application/json' })
+          res.end(JSON.stringify({ ok: true }))
+          return
+        }
+        res.writeHead(404)
+        res.end()
+      })
+      mock.on('connection', (socket) => {
+        sockets.add(socket)
+        socket.on('close', () => sockets.delete(socket))
+      })
+      await new Promise<void>((done) => mock.listen(0, '127.0.0.1', done))
+      const mockPort = (mock.address() as AddressInfo).port
+      const close = () => {
+        for (const socket of sockets) socket.destroy()
+        return new Promise<void>((done) => mock.close(() => done()))
+      }
+      cleanupServers.push(close)
+      return { port: mockPort, requests }
+    }
+
+    beforeEach(() => {
+      project = realpathSync(mkdtempSync(join(tmpdir(), 'irsim-codex-end-')))
+      writeFileSync(join(project, '.irsim.json'), '{}')
+    })
+
+    afterEach(async () => {
+      while (cleanupServers.length > 0) {
+        const close = cleanupServers.pop()
+        if (close) await close()
+      }
+      rmSync(project, { recursive: true, force: true })
+    })
+
+    it('checks health before unregistering a session via IRSIM_PORT', async () => {
+      const out = await bridge(
+        ['hook', 'codex', 'SessionEnd'],
+        JSON.stringify({ session_id: 'codex-end-1', cwd: ROOT }),
+      )
+      expect(JSON.parse(out)).toEqual({})
+      expect(received.map(({ method, path }) => `${method} ${path}`)).toEqual([
+        'GET /api/health',
+        'DELETE /api/sessions/codex-end-1',
+      ])
+    })
+
+    it('skips DELETE when IRSIM_PORT or DESIGN_PORT points to a non-irsim service', async () => {
+      const nonCanvas = await startMockCanvas({ healthResponse: { status: 200, body: { ok: true } } })
+      const out1 = await bridge(
+        ['hook', 'codex', 'SessionEnd'],
+        JSON.stringify({ session_id: 'codex-end-nonirsim-1', cwd: ROOT }),
+        { IRSIM_PORT: String(nonCanvas.port), DESIGN_PORT: '' },
+      )
+      expect(JSON.parse(out1)).toEqual({})
+      expect(nonCanvas.requests).toEqual(['GET /api/health'])
+
+      const failingHealth = await startMockCanvas({
+        healthResponse: { status: 404, body: { error: 'not found' } },
+      })
+      const out2 = await bridge(
+        ['hook', 'codex', 'SessionEnd'],
+        JSON.stringify({ session_id: 'codex-end-nonirsim-2', cwd: ROOT }),
+        { IRSIM_PORT: '', DESIGN_PORT: String(failingHealth.port) },
+      )
+      expect(JSON.parse(out2)).toEqual({})
+      expect(failingHealth.requests).toEqual(['GET /api/health'])
+    })
+
+    it('returns {} without requests when session id is missing', async () => {
+      const out = await bridge(
+        ['hook', 'codex', 'SessionEnd'],
+        JSON.stringify({ cwd: ROOT }),
+        { IRSIM_SESSION: '' },
+      )
+      expect(JSON.parse(out)).toEqual({})
+      expect(received).toEqual([])
+    })
+
+    it('uses .irsim/port when it serves the project root', async () => {
+      const mock = await startMockCanvas({ root: project })
+      mkdirSync(join(project, '.irsim'), { recursive: true })
+      writeFileSync(join(project, '.irsim', 'port'), `${mock.port}\n`)
+      const out = await bridge(
+        ['hook', 'codex', 'SessionEnd'],
+        JSON.stringify({ session_id: 'codex-end-2', cwd: project }),
+        { IRSIM_PORT: '', DESIGN_PORT: '' },
+      )
+      expect(JSON.parse(out)).toEqual({})
+      expect(mock.requests).toEqual(['GET /api/health', 'DELETE /api/sessions/codex-end-2'])
+    })
+
+    it('skips DELETE when .irsim/port points to another project root', async () => {
+      const mock = await startMockCanvas({ root: join(project, 'other') })
+      mkdirSync(join(project, '.irsim'), { recursive: true })
+      writeFileSync(join(project, '.irsim', 'port'), `${mock.port}\n`)
+      const out = await bridge(
+        ['hook', 'codex', 'SessionEnd'],
+        JSON.stringify({ session_id: 'codex-end-3', cwd: project }),
+        { IRSIM_PORT: '', DESIGN_PORT: '' },
+      )
+      expect(JSON.parse(out)).toEqual({})
+      expect(mock.requests).toEqual(['GET /api/health'])
+    })
+
+    it('skips DELETE when .irsim/port answers non-2xx on health', async () => {
+      const mock = await startMockCanvas({
+        healthResponse: { status: 503, body: { ok: true, root: project } },
+      })
+      mkdirSync(join(project, '.irsim'), { recursive: true })
+      writeFileSync(join(project, '.irsim', 'port'), `${mock.port}\n`)
+      const out = await bridge(
+        ['hook', 'codex', 'SessionEnd'],
+        JSON.stringify({ session_id: 'codex-end-503', cwd: project }),
+        { IRSIM_PORT: '', DESIGN_PORT: '' },
+      )
+      expect(JSON.parse(out)).toEqual({})
+      expect(mock.requests).toEqual(['GET /api/health'])
+    })
+
+    it('returns {} without requests when .irsim/port does not exist', async () => {
+      const started = Date.now()
+      const out = await bridge(
+        ['hook', 'codex', 'SessionEnd'],
+        JSON.stringify({ session_id: 'codex-end-4', cwd: project }),
+        { IRSIM_PORT: '', DESIGN_PORT: '' },
+      )
+      expect(Date.now() - started).toBeLessThan(2_500)
+      expect(JSON.parse(out)).toEqual({})
+      expect(received).toEqual([])
+    })
+
+    it('skips git rev-parse in a directory without .irsim.json and resolves a .git ancestor port', async () => {
+      const bare = realpathSync(mkdtempSync(join(tmpdir(), 'irsim-codex-nogit-')))
+      try {
+        const fakeBin = join(bare, 'fake-bin')
+        mkdirSync(fakeBin)
+        writeFileSync(join(fakeBin, 'git'), `#!${process.execPath}\nsetTimeout(() => {}, 5000)\n`)
+        chmodSync(join(fakeBin, 'git'), 0o755)
+        const hookEnv = {
+          IRSIM_PORT: '',
+          DESIGN_PORT: '',
+          PATH: `${fakeBin}:${process.env.PATH ?? ''}`,
+        }
+
+        const startedNoGit = Date.now()
+        const outNoGit = await bridge(
+          ['hook', 'codex', 'SessionEnd'],
+          JSON.stringify({ session_id: 'codex-end-bare', cwd: bare }),
+          hookEnv,
+        )
+        expect(Date.now() - startedNoGit).toBeLessThan(2_500)
+        expect(JSON.parse(outNoGit)).toEqual({})
+
+        mkdirSync(join(bare, '.git'))
+        mkdirSync(join(bare, 'sub'), { recursive: true })
+        const mock = await startMockCanvas({ root: bare })
+        mkdirSync(join(bare, '.irsim'), { recursive: true })
+        writeFileSync(join(bare, '.irsim', 'port'), `${mock.port}\n`)
+
+        const startedGit = Date.now()
+        const outGit = await bridge(
+          ['hook', 'codex', 'SessionEnd'],
+          JSON.stringify({ session_id: 'codex-end-nogit', cwd: join(bare, 'sub') }),
+          hookEnv,
+        )
+        expect(Date.now() - startedGit).toBeLessThan(2_500)
+        expect(JSON.parse(outGit)).toEqual({})
+        expect(mock.requests).toEqual(['GET /api/health', 'DELETE /api/sessions/codex-end-nogit'])
+      } finally {
+        rmSync(bare, { recursive: true, force: true })
+      }
+    })
+
+    it('aborts a stalled DELETE within the fast timeout and returns {}', async () => {
+      const mock = await startMockCanvas({ root: project, stallDelete: true })
+      mkdirSync(join(project, '.irsim'), { recursive: true })
+      writeFileSync(join(project, '.irsim', 'port'), `${mock.port}\n`)
+      const started = Date.now()
+      const out = await bridge(
+        ['hook', 'codex', 'SessionEnd'],
+        JSON.stringify({ session_id: 'codex-end-hang', cwd: project }),
+        { IRSIM_PORT: '', DESIGN_PORT: '' },
+      )
+      expect(Date.now() - started).toBeLessThan(2_500)
+      expect(JSON.parse(out)).toEqual({})
+      expect(mock.requests).toEqual(['GET /api/health', 'DELETE /api/sessions/codex-end-hang'])
+    })
   })
 
   const mcp = (

@@ -51,7 +51,7 @@
           {
             "type": "command",
             "command": "irsim bridge hook codex SessionEnd",
-            "timeout": 5
+            "timeout": 3
           }
         ]
       }
