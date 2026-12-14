@@ -335,4 +335,36 @@ process.exit(0)
       await new Promise<void>((done) => mock.close(() => done()))
     }
   })
+
+  it('probes IRSIM_PORT and rejects --host 127.0.0.1 when a 0.0.0.0 listener is already running', async () => {
+    makeVersion(prefix, '1.0.0', 'process.exit(0)\n')
+    symlinkSync('1.0.0', join(prefix, 'current'))
+    const mock = createHttpServer((req, res) => {
+      if (req.url === '/api/health') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ok: true, version: 1, root: project, host: '0.0.0.0', publicHost: 'localhost' }))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise<void>((done) => mock.listen(0, '0.0.0.0', () => done()))
+    const { port } = mock.address() as { port: number }
+    const envWithPort = { ...process.env, IRSIM_PORT: String(port) }
+    delete envWithPort.IRSIM_HOST
+    const bin = join(prefix, '1.0.0', 'bin', 'irsim')
+    try {
+      const conflict = await runCapture(
+        'node',
+        [bin, 'serve', '--host', '127.0.0.1', '--design-dir', join(project, 'design')],
+        { cwd: project, env: envWithPort },
+      )
+      expect(conflict.status).toBe(1)
+      expect(conflict.stderr).toContain(`already running on 0.0.0.0:${port}`)
+      expect(conflict.stderr).toContain('requested 127.0.0.1')
+      expect(conflict.stderr).toContain('stop the running server')
+    } finally {
+      await new Promise<void>((done) => mock.close(() => done()))
+    }
+  })
 })

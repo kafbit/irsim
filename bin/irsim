@@ -375,8 +375,9 @@ const serve = async (args) => {
   let serving = false
   let runningHost = ''
   let runningPublicHost = ''
-  if (opts.port !== undefined) {
-    port = validPort(opts.port)
+  const forcedEnvPort = validPort(process.env.IRSIM_PORT || process.env.DESIGN_PORT)
+  if (opts.port !== undefined || forcedEnvPort !== null) {
+    port = opts.port !== undefined ? validPort(opts.port) : forcedEnvPort
     if (port === null) fail(`invalid port ${opts.port}`, 2)
     const probed = await probePort(port)
     serving = probed.state === 'canvas'
