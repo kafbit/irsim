@@ -46,11 +46,16 @@ export function toggleNarrowInspector(state: NarrowDrawerState): NarrowDrawerSta
   }
 }
 
-export function openNarrowComments(state: NarrowDrawerState): NarrowDrawerState {
+export function isMinimapVisible(mode: LayoutMode, minimap: boolean): boolean {
+  return mode !== 'phone' && minimap
+}
+
+export function openNarrowInspector(state: NarrowDrawerState): NarrowDrawerState {
+  void state
   return {
     sidebarShown: false,
-    inspectorCollapsed: state.inspectorCollapsed,
-    panelOpen: true,
+    inspectorCollapsed: false,
+    panelOpen: false,
   }
 }
 

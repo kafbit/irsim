@@ -14,7 +14,7 @@ import { type ReactNode, useState } from 'react'
 import type { Camera } from './camera'
 import type { Layout, Rect } from './geometry'
 import { Minimap } from './minimap'
-import type { LayoutMode } from './use-layout-mode'
+import { isMinimapVisible, type LayoutMode } from './use-layout-mode'
 import { useTheme } from './use-theme'
 
 type Actions = {
@@ -76,7 +76,7 @@ export function ViewControls({
       className="absolute end-4 bottom-4 flex flex-col items-end gap-2"
       onPointerDown={(event) => event.stopPropagation()}
     >
-      {!phone && minimap ? (
+      {isMinimapVisible(layoutMode, minimap) ? (
         <Minimap camera={camera} layout={layout} sections={sections} selected={selected} />
       ) : null}
       <span role="status" className="sr-only">

@@ -86,6 +86,7 @@ import { readMinimap, writeMinimap, readSidebar, writeSidebar} from './view-stor
 import {
   isNarrowLayout,
   type LayoutMode,
+  openNarrowInspector,
   PHONE_MAX_WIDTH,
   TABLET_MAX_WIDTH,
   toggleNarrowInspector,
@@ -864,8 +865,15 @@ export function PageCanvas({
   // A composer mounts with the current signal value, so a bump for one that is not on screen yet has to run after the render that mounts it.
   const showComposer = (bump: () => void) => {
     const mounted = !panelOpen && !inspectorCollapsed
-    setPanelOpen(false)
-    setInspectorCollapsed(false)
+    if (narrow) {
+      const next = openNarrowInspector({ sidebarShown, inspectorCollapsed, panelOpen })
+      setSidebarShown(next.sidebarShown)
+      setPanelOpen(next.panelOpen)
+      setInspectorCollapsed(next.inspectorCollapsed)
+    } else {
+      setPanelOpen(false)
+      setInspectorCollapsed(false)
+    }
     if (mounted) bump()
     else window.setTimeout(bump, 0)
   }

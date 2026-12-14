@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  isMinimapVisible,
   isNarrowLayout,
   layoutModeForWidth,
-  openNarrowComments,
+  openNarrowInspector,
   PHONE_MAX_WIDTH,
   TABLET_MAX_WIDTH,
   toggleNarrowInspector,
@@ -26,15 +27,15 @@ describe('layoutModeForWidth', () => {
     expect(isNarrowLayout('desktop')).toBe(false)
   })
 
-  test('transitions cleanly when resizing from 640 to 639 and back', () => {
-    expect(layoutModeForWidth(640)).toBe('tablet')
-    expect(layoutModeForWidth(639)).toBe('phone')
-    expect(layoutModeForWidth(640)).toBe('tablet')
+  test('isMinimapVisible hides minimap when resizing from 640 to 639 and restores at 640', () => {
+    expect(isMinimapVisible(layoutModeForWidth(640), true)).toBe(true)
+    expect(isMinimapVisible(layoutModeForWidth(639), true)).toBe(false)
+    expect(isMinimapVisible(layoutModeForWidth(640), true)).toBe(true)
   })
 })
 
 describe('narrow drawer transitions', () => {
-  test('switches between sidebar, comments, and inspector mutually exclusively and closes back to canvas', () => {
+  test('switches between sidebar and inspector mutually exclusively and closes back to canvas', () => {
     const closed = { sidebarShown: false, inspectorCollapsed: true, panelOpen: false }
 
     // Open sidebar
@@ -45,17 +46,17 @@ describe('narrow drawer transitions', () => {
     const withInspector = toggleNarrowInspector(withSidebar)
     expect(withInspector).toEqual({ sidebarShown: false, inspectorCollapsed: false, panelOpen: false })
 
-    // Open comments while inspector is open -> closes inspector/sidebar, opens comments
-    const withComments = openNarrowComments(withInspector)
-    expect(withComments).toEqual({ sidebarShown: false, inspectorCollapsed: false, panelOpen: true })
-
     // Toggle inspector while comments are open -> closes comments drawer back to canvas
+    const withComments = { sidebarShown: false, inspectorCollapsed: true, panelOpen: true }
     const closedFromComments = toggleNarrowInspector(withComments)
     expect(closedFromComments).toEqual({ sidebarShown: false, inspectorCollapsed: true, panelOpen: false })
 
-    // Open comments again, then open sidebar -> closes comments
-    const withCommentsAgain = openNarrowComments(closedFromComments)
-    const backToSidebar = toggleNarrowSidebar(withCommentsAgain)
+    // showComposer from sidebar frame menu -> closes sidebar and opens inspector
+    const composerFromSidebar = openNarrowInspector(withSidebar)
+    expect(composerFromSidebar).toEqual({ sidebarShown: false, inspectorCollapsed: false, panelOpen: false })
+
+    // Open sidebar while inspector is open -> closes inspector
+    const backToSidebar = toggleNarrowSidebar(composerFromSidebar)
     expect(backToSidebar).toEqual({ sidebarShown: true, inspectorCollapsed: true, panelOpen: false })
 
     // Close sidebar back to canvas
