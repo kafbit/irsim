@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'node:child_process'
+import { execFile, execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { constants, homedir } from 'node:os'
@@ -15,6 +15,8 @@ const START_STEP_MS = 500
 const PROBE_TIMEOUT_MS = 400
 const FAST_LEAVE_TIMEOUT_MS = 1_000
 const HEARTBEAT_MS = 15_000
+const POLL_MS = 2_000
+const WAKE_TIMEOUT_MS = 10_000
 const RECOVERY_MAX_FAILURES = 5
 const RECOVERY_MAX_BACKOFF_MS = 300_000
 
@@ -845,6 +847,47 @@ const forgetAntigravitySession = () => {
   } catch {}
 }
 
+const findOnPath = (command) => {
+  const pathEnv = process.env.PATH || ''
+  const sep = process.platform === 'win32' ? ';' : ':'
+  const exts = process.platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : ['']
+  for (const dir of pathEnv.split(sep)) {
+    if (!dir) continue
+    for (const ext of exts) {
+      const candidate = join(dir, `${command}${ext}`)
+      try {
+        if (statSync(candidate).isFile()) return candidate
+      } catch {}
+    }
+  }
+  return ''
+}
+
+/**
+ * Resolves Antigravity's `agentapi` CLI used to push-wake an idle conversation.
+ * IRSIM_AGENTAPI_BIN overrides it (set to "" to disable push-wake).
+ */
+const agentApiBin = () => {
+  if (process.env.IRSIM_AGENTAPI_BIN !== undefined) return process.env.IRSIM_AGENTAPI_BIN.trim()
+  const appData = process.env.ANTIGRAVITY_APP_DATA_DIR
+  if (appData) {
+    const name = process.platform === 'win32' ? 'agentapi.exe' : 'agentapi'
+    const candidate = join(appData, 'bin', name)
+    if (existsSync(candidate)) return candidate
+  }
+  return findOnPath('agentapi')
+}
+
+const wakeAntigravity = (bin, session, text) =>
+  new Promise((done) => {
+    execFile(
+      bin,
+      ['send-message', '--title', 'irsim canvas', session, text],
+      { timeout: WAKE_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
+      (error) => done(!error),
+    )
+  })
+
 const isIrsimProject = (root) =>
   existsSync(join(root, CONFIG_FILE)) || existsSync(join(designFolder(root), 'canvas.json'))
 
@@ -976,10 +1019,14 @@ const mcpServer = async (agent = 'codex') => {
   }
   const rawHeartbeat = Number(process.env.IRSIM_HEARTBEAT_MS)
   const heartbeatMs = Number.isFinite(rawHeartbeat) && rawHeartbeat > 0 ? rawHeartbeat : HEARTBEAT_MS
+  const rawPoll = Number(process.env.IRSIM_POLL_MS)
+  const pollMs = Number.isFinite(rawPoll) && rawPoll > 0 ? rawPoll : POLL_MS
   const keepaliveRoots = new Set()
   const recoveryState = new Map()
   let heartbeat
   let beatInFlight = null
+  let poller
+  let pollInFlight = null
   const beat = () => {
     if (leaving || beatInFlight) return
     beatInFlight = (async () => {
@@ -1016,6 +1063,29 @@ const mcpServer = async (agent = 'codex') => {
       beatInFlight = null
     })
   }
+  const pollComments = () => {
+    if (leaving || pollInFlight) return
+    const bin = agentApiBin()
+    if (!bin) return
+    pollInFlight = (async () => {
+      const found = readAntigravitySession(rootOf(process.cwd()))
+      const session = process.env.IRSIM_SESSION || found.session
+      const root = found.root
+      if (!session || !root || isPaused(root, session)) return
+      const forced = forcedPort()
+      const port = forced ?? readRecorded(root)
+      if (!(await isPortAlive(root, port, forced))) return
+      if (leaving || isPaused(root, session)) return
+      const claimed = await claim(port, session).catch(() => null)
+      if (!claimed || !claimed.count || !claimed.text) return
+      const delivered = await wakeAntigravity(bin, session, claimed.text)
+      if (!delivered) {
+        await release(port, session, claimed).catch(() => undefined)
+      }
+    })().finally(() => {
+      pollInFlight = null
+    })
+  }
   // Antigravity has no session end hook. Its MCP server lives as long as the agy process, so
   // stdin closing or a stop signal means agy exited: take the session off the canvas.
   // After a signal agy may kill the process soon, so that path skips the port scan and the
@@ -1023,9 +1093,11 @@ const mcpServer = async (agent = 'codex') => {
   let leaving
   const leaveOnExit = ({ fast = false } = {}) => {
     if (heartbeat) clearInterval(heartbeat)
+    if (poller) clearInterval(poller)
     leaving ??= (async () => {
       if (agent !== 'antigravity') return
       if (!fast && beatInFlight) await beatInFlight
+      if (!fast && pollInFlight) await pollInFlight
       const { session, root } = readAntigravitySession(rootOf(process.cwd()))
       if (session) {
         if (fast) {
@@ -1045,6 +1117,8 @@ const mcpServer = async (agent = 'codex') => {
   if (agent === 'antigravity') {
     heartbeat = setInterval(beat, heartbeatMs)
     heartbeat.unref?.()
+    poller = setInterval(pollComments, pollMs)
+    poller.unref?.()
     for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) {
       process.once(signal, () => {
         leaveOnExit({ fast: true }).finally(() => process.exit(128 + constants.signals[signal]))

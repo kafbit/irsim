@@ -32,6 +32,7 @@ describe('bridge', () => {
   const received: Received[] = []
   const claimText = 'Design canvas: 1 comment on page canvas-app (batch b1).'
   let claimed = true
+  let claimBody: Record<string, unknown> | null = null
   let servedPublicHost = ''
   let lintReport: unknown = { ok: true, problems: [] }
   let onSessionPost: (() => Promise<void>) | null = null
@@ -64,6 +65,7 @@ describe('bridge', () => {
           return json({ id: (body as { id: string }).id })
         }
         if (request.url === '/api/comments/claim' && request.method === 'POST') {
+          if (claimBody) return json(claimBody)
           return json(
             claimed
               ? { count: 1, text: claimText, comments: [], approvals: [] }
@@ -96,6 +98,7 @@ describe('bridge', () => {
   beforeEach(() => {
     received.length = 0
     claimed = true
+    claimBody = null
     servedPublicHost = ''
     lintReport = { ok: true, problems: [] }
     onSessionPost = null
@@ -966,6 +969,114 @@ describe('bridge', () => {
         await closed
       } finally {
         releasePost()
+        child.kill('SIGKILL')
+      }
+    })
+
+    it('wakes an idle Antigravity session via agentapi send-message when comments are queued', async () => {
+      await hook('SessionStart', { conversationId: 'conv-wake' }, inAgy('888'))
+      const outFile = join(project, 'agentapi-call.json')
+      const fakeBin = join(project, 'fake-agentapi')
+      writeFileSync(
+        fakeBin,
+        `#!${process.execPath}\nconst { writeFileSync } = require('node:fs');\nwriteFileSync(${JSON.stringify(outFile)}, JSON.stringify(process.argv.slice(2)));\n`,
+      )
+      chmodSync(fakeBin, 0o755)
+      claimBody = {
+        count: 1,
+        text: 'Please tighten the header spacing',
+        comments: [{ id: 'c-wake-1', newReplies: [] }],
+      }
+      received.length = 0
+      const child = spawn(process.execPath, [CLI, 'bridge', 'mcp', '--agent', 'antigravity'], {
+        cwd: ROOT,
+        env: { ...env(), ...inAgy('888'), IRSIM_POLL_MS: '40', IRSIM_AGENTAPI_BIN: fakeBin },
+      })
+      try {
+        const deadline = Date.now() + 2_000
+        while (!existsSync(outFile)) {
+          if (Date.now() > deadline) throw new Error('timed out waiting for agentapi send-message')
+          await new Promise((done) => setTimeout(done, 20))
+        }
+        expect(JSON.parse(readFileSync(outFile, 'utf8'))).toEqual([
+          'send-message',
+          '--title',
+          'irsim canvas',
+          'conv-wake',
+          'Please tighten the header spacing',
+        ])
+        expect(received.some((one) => one.method === 'POST' && one.path === '/api/comments/release')).toBe(false)
+        const closed = new Promise<void>((done, fail) => {
+          child.on('error', fail)
+          child.on('close', () => done())
+        })
+        child.stdin.end()
+        await closed
+      } finally {
+        child.kill('SIGKILL')
+      }
+    })
+
+    it('releases claimed comments when agentapi send-message fails', async () => {
+      await hook('SessionStart', { conversationId: 'conv-fail' }, inAgy('889'))
+      const fakeBin = join(project, 'fake-agentapi-fail')
+      writeFileSync(fakeBin, `#!${process.execPath}\nprocess.exit(1);\n`)
+      chmodSync(fakeBin, 0o755)
+      claimBody = {
+        count: 1,
+        text: 'Retry this comment',
+        comments: [{ id: 'c-fail-1', newReplies: [{ at: '2026-01-01T00:00:00Z' }] }],
+      }
+      received.length = 0
+      const child = spawn(process.execPath, [CLI, 'bridge', 'mcp', '--agent', 'antigravity'], {
+        cwd: ROOT,
+        env: { ...env(), ...inAgy('889'), IRSIM_POLL_MS: '40', IRSIM_AGENTAPI_BIN: fakeBin },
+      })
+      try {
+        const deadline = Date.now() + 2_000
+        while (!received.some((one) => one.method === 'POST' && one.path === '/api/comments/release')) {
+          if (Date.now() > deadline) throw new Error('timed out waiting for comment release')
+          await new Promise((done) => setTimeout(done, 20))
+        }
+        const releaseReq = received.find((one) => one.method === 'POST' && one.path === '/api/comments/release')
+        expect(releaseReq?.body).toMatchObject({
+          sessionId: 'conv-fail',
+          comments: ['c-fail-1'],
+          replies: [{ comment: 'c-fail-1', at: '2026-01-01T00:00:00Z' }],
+        })
+        const closed = new Promise<void>((done, fail) => {
+          child.on('error', fail)
+          child.on('close', () => done())
+        })
+        child.stdin.end()
+        await closed
+      } finally {
+        child.kill('SIGKILL')
+      }
+    })
+
+    it('skips comment polling when agentapi is unavailable', async () => {
+      await hook('SessionStart', { conversationId: 'conv-no-bin' }, inAgy('890'))
+      claimBody = {
+        count: 1,
+        text: 'Should stay queued for PreInvocation',
+        comments: [{ id: 'c-skip-1', newReplies: [] }],
+      }
+      received.length = 0
+      const child = spawn(process.execPath, [CLI, 'bridge', 'mcp', '--agent', 'antigravity'], {
+        cwd: ROOT,
+        env: { ...env(), ...inAgy('890'), IRSIM_POLL_MS: '30', IRSIM_AGENTAPI_BIN: '' },
+      })
+      try {
+        await new Promise((done) => setTimeout(done, 150))
+        expect(received.some((one) => one.method === 'POST' && one.path === '/api/comments/claim')).toBe(false)
+        const closed = new Promise<void>((done, fail) => {
+          child.on('error', fail)
+          child.on('close', () => done())
+        })
+        child.stdin.end()
+        await closed
+      } finally {
         child.kill('SIGKILL')
       }
     })
