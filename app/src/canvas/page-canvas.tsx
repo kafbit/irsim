@@ -88,6 +88,8 @@ import {
   type LayoutMode,
   PHONE_MAX_WIDTH,
   TABLET_MAX_WIDTH,
+  toggleNarrowInspector,
+  toggleNarrowSidebar,
   useLayoutMode,
 } from './use-layout-mode'
 
@@ -360,11 +362,24 @@ export function PageCanvas({
     placedRef.current = placedSectionList
   })
   const toggleSidebar = useCallback(() => {
+    if (narrow) {
+      const next = toggleNarrowSidebar({ sidebarShown, inspectorCollapsed, panelOpen })
+      setSidebarShown(next.sidebarShown)
+      setInspectorCollapsed(next.inspectorCollapsed)
+      setPanelOpen(next.panelOpen)
+      return
+    }
     setSidebarShown((shown) => {
       writeSidebar(!shown)
       return !shown
     })
-  }, [])
+  }, [narrow, sidebarShown, inspectorCollapsed, panelOpen])
+
+  useEffect(() => {
+    if (narrow && panelOpen && sidebarShown) {
+      setSidebarShown(false)
+    }
+  }, [narrow, panelOpen, sidebarShown])
   const latestEdit = useRef({ boards, sections })
   useEffect(() => {
     latestEdit.current = { boards, sections }
@@ -970,9 +985,16 @@ export function PageCanvas({
         inspectorOpen={!inspectorCollapsed || panelOpen}
         hasSelection={selection.names.length > 0}
         onToggleInspector={() => {
+          if (narrow) {
+            const next = toggleNarrowInspector({ sidebarShown, inspectorCollapsed, panelOpen })
+            setSidebarShown(next.sidebarShown)
+            setInspectorCollapsed(next.inspectorCollapsed)
+            setPanelOpen(next.panelOpen)
+            return
+          }
           if (panelOpen) {
             setPanelOpen(false)
-            setInspectorCollapsed(false)
+            setInspectorCollapsed(true)
           } else {
             setInspectorCollapsed((value) => !value)
           }

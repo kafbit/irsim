@@ -76,7 +76,9 @@ export function ViewControls({
       className="absolute end-4 bottom-4 flex flex-col items-end gap-2"
       onPointerDown={(event) => event.stopPropagation()}
     >
-      {minimap ? <Minimap camera={camera} layout={layout} sections={sections} selected={selected} /> : null}
+      {!phone && minimap ? (
+        <Minimap camera={camera} layout={layout} sections={sections} selected={selected} />
+      ) : null}
       <span role="status" className="sr-only">
         {queued > 0 ? 'Rendering thumbnails' : rendered ? 'Thumbnails rendered' : ''}
       </span>
