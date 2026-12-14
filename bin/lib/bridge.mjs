@@ -521,7 +521,7 @@ const runTool = async ({ action, ...args }) => {
       ...(session ? [`session=${encodeURIComponent(session)}`] : []),
     ].join('&')
     const url = `${await publicUrl(port)}${page ? `/p/${encodeURIComponent(page)}` : '/'}${query ? `?${query}` : ''}`
-    openBrowser(url)
+    if (args.open || process.env.IRSIM_OPEN === '1') openBrowser(url)
     return `Canvas open at ${url}${session ? ', listening for comments.' : '.'}`
   }
   const cwd = args.cwd ?? process.cwd()
@@ -1297,6 +1297,7 @@ export const runBridge = async (args) => {
       status: flags.status,
       id: flags.id,
       body: flags.body,
+      open: flags.open === true,
     })
     console.log(text)
     return

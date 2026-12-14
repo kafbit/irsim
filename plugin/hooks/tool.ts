@@ -118,7 +118,9 @@ export async function runTool($: Engine, args: Record<string, unknown>): Promise
     case 'open': {
       const page = optional(args, 'page')
       const board = optional(args, 'board')
-      return openCanvas($, page && board ? { page, board } : (page ?? board ?? ''))
+      return openCanvas($, page && board ? { page, board } : (page ?? board ?? ''), {
+        open: args.open === true,
+      })
     }
     case 'page':
       return pageManifest($, need(args, 'page'))
