@@ -17,6 +17,7 @@ export const TOOL_SCHEMA = {
     },
     page: { type: 'string', description: 'Page id, for open, page, comments and check.' },
     board: { type: 'string', description: 'Board name, for open and check.' },
+    open: { type: 'boolean', description: 'Open the canvas in a browser, for open.' },
     status: {
       type: 'string',
       enum: ['draft', 'queued', 'delivered', 'resolved'],

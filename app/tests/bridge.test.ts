@@ -190,7 +190,7 @@ describe('bridge', () => {
       chmodSync(p, 0o755)
     }
     try {
-      const env = { DISPLAY: ':0', WAYLAND_DISPLAY: '', PATH: `${binDir}:${process.env.PATH ?? ''}` }
+      const env = { DISPLAY: ':0', WAYLAND_DISPLAY: '', IRSIM_OPEN: '', PATH: `${binDir}:${process.env.PATH ?? ''}` }
       await bridge(['tool', 'open', '--session', 'abc123def', '--cwd', ROOT], '', env)
       expect(existsSync(logFile)).toBe(false)
 
@@ -742,6 +742,53 @@ describe('bridge', () => {
     expect(lines[1].result.tools[0].inputSchema.properties.action.enum).toContain('check')
     expect(lines[1].result.tools[0].inputSchema.properties.action.enum).toContain('lint')
     expect(lines[1].result.tools[0].inputSchema.properties.action.enum).not.toContain('stop')
+    expect(lines[1].result.tools[0].inputSchema.properties.open).toEqual({
+      type: 'boolean',
+      description: 'Open the canvas in a browser, for open.',
+    })
+  })
+
+  it('requires boolean open: true on MCP open and ignores false or string values', async () => {
+    const binDir = mkdtempSync(join(tmpdir(), 'irsim-mcp-open-stub-'))
+    const logFile = join(binDir, 'opened.log')
+    const stub = `#!/bin/sh\necho "$1" >> "${logFile}"\n`
+    for (const cmd of ['xdg-open', 'open']) {
+      const p = join(binDir, cmd)
+      writeFileSync(p, stub)
+      chmodSync(p, 0o755)
+    }
+    try {
+      const testEnv = {
+        DISPLAY: ':0',
+        WAYLAND_DISPLAY: '',
+        IRSIM_OPEN: '',
+        IRSIM_SESSION: 'mcp-open-1',
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+      }
+      await mcp(
+        'codex',
+        [
+          { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'design_canvas', arguments: { action: 'open', open: false } } },
+          { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'design_canvas', arguments: { action: 'open', open: 'false' } } },
+          { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'design_canvas', arguments: { action: 'open', open: 'true' } } },
+        ],
+        testEnv,
+      )
+      expect(existsSync(logFile)).toBe(false)
+
+      await mcp(
+        'codex',
+        [{ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'design_canvas', arguments: { action: 'open', open: true } } }],
+        testEnv,
+      )
+      for (let i = 0; i < 20 && !existsSync(logFile); i++) {
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      const lines = readFileSync(logFile, 'utf8').trim().split('\n')
+      expect(lines).toEqual([`http://localhost:${port}/?session=mcp-open-1`])
+    } finally {
+      rmSync(binDir, { recursive: true, force: true })
+    }
   })
 
   it('normalizes --agent on mcp and keeps the codex default when empty', async () => {
