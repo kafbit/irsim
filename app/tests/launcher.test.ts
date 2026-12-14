@@ -12,6 +12,7 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -65,6 +66,16 @@ const run = (command: string, args: string[], options: { cwd: string; env: NodeJ
   new Promise<number | null>((done) => {
     const child = spawn(command, args, { ...options, stdio: 'ignore' })
     child.on('exit', (code) => done(code))
+  })
+
+const runCapture = (command: string, args: string[], options: { cwd: string; env: NodeJS.ProcessEnv }) =>
+  new Promise<{ status: number | null; stdout: string; stderr: string }>((done) => {
+    const child = spawn(command, args, { ...options, stdio: ['ignore', 'pipe', 'pipe'] })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', (chunk) => (stdout += String(chunk)))
+    child.stderr.on('data', (chunk) => (stderr += String(chunk)))
+    child.on('exit', (status) => done({ status, stdout, stderr }))
   })
 
 describe('launcher restart and update cleanup', () => {
@@ -205,7 +216,7 @@ process.on('SIGTERM', () => { clearInterval(keep); process.exit(0) })
     }
   })
 
-  it('binds to 0.0.0.0 by default and respects IRSIM_HOST and --host overrides', async () => {
+  it('binds to 127.0.0.1 by default and respects .irsim.json host, IRSIM_HOST, and --host overrides', async () => {
     const outFile = join(dir, 'hostname.txt')
     makeVersion(
       prefix,
@@ -221,6 +232,16 @@ process.exit(0)
     const baseEnv = { ...process.env, IRSIM_PORT: '' }
     delete baseEnv.IRSIM_HOST
 
+    expect(
+      await run(
+        'node',
+        [join(prefix, '1.0.0', 'bin', 'irsim'), 'serve', '--port', String(port), '--design-dir', join(project, 'design')],
+        { cwd: project, env: baseEnv },
+      ),
+    ).toBe(0)
+    expect(readFileSync(outFile, 'utf8')).toBe('127.0.0.1')
+
+    writeFileSync(join(project, '.irsim.json'), '{"designDir":"design","host":"0.0.0.0"}\n')
     expect(
       await run(
         'node',
@@ -256,5 +277,62 @@ process.exit(0)
       ),
     ).toBe(0)
     expect(readFileSync(outFile, 'utf8')).toBe('127.0.0.1')
+  })
+
+  it('reports actual bind host when already running and rejects conflicting host overrides', async () => {
+    makeVersion(prefix, '1.0.0', 'process.exit(0)\n')
+    symlinkSync('1.0.0', join(prefix, 'current'))
+    const mock = createHttpServer((req, res) => {
+      if (req.url === '/api/health') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ok: true, version: 1, root: project, host: '127.0.0.1', publicHost: 'localhost' }))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise<void>((done) => mock.listen(0, '127.0.0.1', () => done()))
+    const { port } = mock.address() as { port: number }
+    const baseEnv = { ...process.env, IRSIM_PORT: '' }
+    delete baseEnv.IRSIM_HOST
+    const bin = join(prefix, '1.0.0', 'bin', 'irsim')
+    try {
+      const reuse = await runCapture(
+        'node',
+        [bin, 'serve', '--port', String(port), '--design-dir', join(project, 'design')],
+        { cwd: project, env: baseEnv },
+      )
+      expect(reuse.status).toBe(0)
+      expect(reuse.stdout).toContain(`http://localhost:${port} (already running on 127.0.0.1)`)
+
+      const sameHost = await runCapture(
+        'node',
+        [bin, 'serve', '--port', String(port), '--host', '127.0.0.1', '--design-dir', join(project, 'design')],
+        { cwd: project, env: baseEnv },
+      )
+      expect(sameHost.status).toBe(0)
+      expect(sameHost.stdout).toContain(`(already running on 127.0.0.1)`)
+
+      const conflictFlag = await runCapture(
+        'node',
+        [bin, 'serve', '--port', String(port), '--host', '0.0.0.0', '--design-dir', join(project, 'design')],
+        { cwd: project, env: baseEnv },
+      )
+      expect(conflictFlag.status).toBe(1)
+      expect(conflictFlag.stderr).toContain(`already running on 127.0.0.1:${port}`)
+      expect(conflictFlag.stderr).toContain('requested 0.0.0.0')
+      expect(conflictFlag.stderr).toContain('stop the running server')
+
+      const conflictEnv = await runCapture(
+        'node',
+        [bin, 'serve', '--port', String(port), '--design-dir', join(project, 'design')],
+        { cwd: project, env: { ...baseEnv, IRSIM_HOST: '0.0.0.0' } },
+      )
+      expect(conflictEnv.status).toBe(1)
+      expect(conflictEnv.stderr).toContain(`already running on 127.0.0.1:${port}`)
+      expect(conflictEnv.stderr).toContain('requested 0.0.0.0')
+    } finally {
+      await new Promise<void>((done) => mock.close(() => done()))
+    }
   })
 })

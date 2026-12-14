@@ -8,6 +8,14 @@ const publicHost = () => {
   return !configured || configured.toLowerCase() === 'auto' ? 'localhost' : configured
 }
 
+const bindHost = () => process.env.HOSTNAME?.trim() || '127.0.0.1'
+
 export async function GET(): Promise<Response> {
-  return Response.json({ ok: true, version: 1, root: projectRoot(), publicHost: publicHost() })
+  return Response.json({
+    ok: true,
+    version: 1,
+    root: projectRoot(),
+    host: bindHost(),
+    publicHost: publicHost(),
+  })
 }
