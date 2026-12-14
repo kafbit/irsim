@@ -47,7 +47,7 @@ HTML attribute names are allowed as prop keys, with no lint warning: `title`, `i
 
 The project root is the nearest folder with `.irsim.json`, else the git work tree, else the current folder. The design folder is `--design-dir`, else `IRSIM_DESIGN_DIR` (or `CANVAS_DESIGN_DIR`), else `designDir` in `.irsim.json`, else `./design`.
 
-### `irsim serve [--design-dir <path>] [--port <n>] [--fresh]`
+### `irsim serve [--design-dir <path>] [--port <n>] [--host <addr>] [--fresh]`
 
 Starts the canvas for this project, after adding the boards that `canvas.json` does not list. When a canvas already runs on the port, it prints the URL and starts no second one. A release install restarts that canvas when it runs another build.
 
@@ -55,11 +55,12 @@ Starts the canvas for this project, after adding the boards that `canvas.json` d
 | --- | --- |
 | `--design-dir <path>` | Serve the boards of this folder |
 | `--port <n>` | Use this port instead of the one `irsim port` prints |
+| `--host <addr>` | Bind address (overrides `IRSIM_HOST`; defaults to `0.0.0.0`) |
 | `--fresh` | In a git checkout of irsim, clear the dev cache before the start |
 
 | Variable | Effect |
 | --- | --- |
-| `IRSIM_HOST` | The address the canvas binds to. A release install binds to `127.0.0.1` without it. Set `0.0.0.0` to reach the canvas from another machine |
+| `IRSIM_HOST` | The address the canvas binds to (`0.0.0.0` by default). Set `127.0.0.1` to bind loopback only |
 | `IRSIM_PUBLIC_HOST` | The host name in printed links, `localhost` without it. `auto` detects the SSH server address or the Tailscale name when the canvas does not bind to loopback |
 | `IRSIM_PORT` (or `DESIGN_PORT`) | The port, when `--port` is not given |
 | `IRSIM_BROWSER` | The Chromium-family browser for checks and thumbnails |

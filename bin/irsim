@@ -38,7 +38,7 @@ const HELP = `irsim: design boards for your repository
 usage: irsim <command> [options]
 
 commands:
-  serve [--design-dir <path>] [--port <n>] [--fresh]
+  serve [--design-dir <path>] [--port <n>] [--host <addr>] [--fresh]
                                              start the canvas (registers new boards in canvas.json first;
                                              --fresh clears the dev cache of a git checkout)
   build [--design-dir <path>]                create or update canvas.json from the boards on disk
@@ -347,7 +347,7 @@ const restartRunning = async (port, shown, stamp) => {
 }
 
 const serve = async (args) => {
-  const opts = parse(args, { '--design-dir': 'value', '--port': 'value', '--fresh': 'bool' })
+  const opts = parse(args, { '--design-dir': 'value', '--port': 'value', '--host': 'value', '--fresh': 'bool' })
   const cwd = process.cwd()
   const root = projectRoot(cwd)
   const design = resolveDesignDir(cwd, opts['design-dir'])
@@ -362,7 +362,7 @@ const serve = async (args) => {
     ;({ port, serving } = await canvasPort(root))
   }
   const dev = !existsSync(SERVER)
-  const bindHost = process.env.IRSIM_HOST?.trim() || (dev ? '0.0.0.0' : '127.0.0.1')
+  const bindHost = opts.host?.trim() || process.env.IRSIM_HOST?.trim() || '0.0.0.0'
   const publicHost = resolvePublicHost(process.env, bindHost)
   const shown = `http://${publicHost}:${port}`
   if (serving) {
@@ -377,7 +377,7 @@ const serve = async (args) => {
     IRSIM_DESIGN_DIR: design,
     IRSIM_ROOT: root,
     PORT: String(port),
-    HOSTNAME: process.env.IRSIM_HOST?.trim() || '127.0.0.1',
+    HOSTNAME: bindHost,
     IRSIM_PUBLIC_HOST: publicHost,
     IRSIM_VERSION: installedVersion(),
     IRSIM_BUILD: buildStamp() ?? '',
@@ -407,8 +407,7 @@ const serve = async (args) => {
     const next = join(APP, 'node_modules', '.bin', 'next')
     if (!existsSync(next)) fail(`run bun install in ${APP} first`)
     command = next
-    argv = ['dev', '--port', String(port)]
-    if (process.env.IRSIM_HOST?.trim()) argv.push('--hostname', env.HOSTNAME)
+    argv = ['dev', '--port', String(port), '--hostname', bindHost]
     childCwd = APP
   }
   console.log(`irsim: ${shown}`)

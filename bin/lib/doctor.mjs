@@ -442,7 +442,7 @@ const runtimeChecks = async (root, env) => {
           'runtime',
           'canvas',
           'ok',
-          `http://${canvas.publicHost?.trim() || resolvePublicHost(env, env.IRSIM_HOST)}:${port}`,
+          `http://${canvas.publicHost?.trim() || resolvePublicHost(env, env.IRSIM_HOST?.trim() || '0.0.0.0')}:${port}`,
         )
       : check(
           'canvas',

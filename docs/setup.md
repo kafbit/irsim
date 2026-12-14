@@ -183,10 +183,10 @@ A selected board has an Approve button (in the inspector). It sends the chosen C
 
 `irsim serve` prints `irsim: http://localhost:<port>`. The port is stable per project, in 3200 to 3299. `irsim port` prints it without starting the server.
 
-- `IRSIM_HOST`: the address the canvas server binds. An installed release binds `127.0.0.1` by default. A source checkout runs `next dev`, which binds all interfaces unless `IRSIM_HOST` is set. Internal calls (health checks, the plugin and the bridge talking to the canvas) use `http://localhost:<port>`, so the value must include loopback: `0.0.0.0`, `::` or `127.0.0.1`.
+- `IRSIM_HOST`: the address the canvas server binds (`0.0.0.0` by default for both installed releases and source checkouts, so other devices on the network can open boards). Set `IRSIM_HOST=127.0.0.1` or `--host 127.0.0.1` to bind loopback only. Internal calls (health checks, the plugin and the bridge talking to the canvas) use `http://localhost:<port>`, so the value must include loopback: `0.0.0.0`, `::` or `127.0.0.1`.
 - `IRSIM_PUBLIC_HOST`: the host in every URL `irsim serve`, `irsim bridge url`, the plugin and `irsim doctor` show, as `http://<IRSIM_PUBLIC_HOST>:<port>`. Default `localhost`. An empty value counts as unset. The value `auto` detects the host instead, and falls back to `localhost`: first the server address in `SSH_CONNECTION`, then the Tailscale name from `tailscale status --json`. Detection runs only when the canvas binds a non-loopback address, so a loopback bind stays on `localhost`.
 
-To open the canvas from other devices on a private network such as a tailnet, run `IRSIM_HOST=0.0.0.0 IRSIM_PUBLIC_HOST=my-box irsim serve` on the remote box. Update and restart from the canvas stay allowed only from localhost.
+To open the canvas from other devices on a private network such as a tailnet, run `IRSIM_PUBLIC_HOST=my-box irsim serve` (or `IRSIM_PUBLIC_HOST=auto irsim serve`) on the remote box. Update and restart from the canvas stay allowed only from localhost.
 
 Below 25% zoom the canvas shows a thumbnail of each board instead of a live frame. The server renders a missing thumbnail the first time it is shown, with an installed Chrome, Chromium, Brave or Edge run headless, or the executable in `IRSIM_BROWSER`. `irsim thumbs [--page <id>] [--board <name>] [--force]` renders them ahead of time on the running server. Thumbnails are cached in `~/.cache/irsim/thumbs`, named by the content of the board and its imports, so every checkout and worktree with the same boards reuses them. While a changed board renders, its previous thumbnail shows with an Outdated label. A thumbnail no checkout has shown for 14 days is pruned by `irsim thumbs`.
 
@@ -336,6 +336,6 @@ The canvas shows a card in the sidebar and on the page index when a newer releas
 - `irsim serve` says the port is held: the port is stable per project. `irsim port` prints it, and `make reload` stops the canvas this checkout started.
 - A page reloads in a loop and the server logs "HMR hash mismatch": a source checkout's `next dev` kept its old cache. Run `irsim serve --fresh`.
 - A pull does not show on an open canvas in a source checkout: the dev server restarts only when `HEAD` moves, which a pull does and a new commit does not. Stop and start `irsim serve`.
-- A remote browser cannot reach the canvas: bind with `IRSIM_HOST=0.0.0.0` and give `IRSIM_PUBLIC_HOST` the host the other devices resolve. The value must include loopback for internal calls. See [Running the canvas](#running-the-canvas).
+- A remote browser cannot reach the canvas: check that `IRSIM_HOST` (or `--host`) is not set to a loopback address like `127.0.0.1`, check firewall rules, and give `IRSIM_PUBLIC_HOST` the host the other devices resolve. The value must include loopback for internal calls. See [Running the canvas](#running-the-canvas).
 - `irsim doctor` exits 1: read the failing group, listed in [Doctor and settings](#doctor-and-settings). A warning alone never fails it.
 - The static preview shows nothing: serve `dist/preview` over HTTP, not `file://`, because the frames are modules.

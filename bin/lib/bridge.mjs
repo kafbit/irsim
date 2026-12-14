@@ -163,7 +163,7 @@ const publicHostOf = async (port, env = process.env) => {
     const found = await probePort(port)
     if (found.publicHost) return found.publicHost
   }
-  return resolvePublicHost(env, env.IRSIM_HOST)
+  return resolvePublicHost(env, env.IRSIM_HOST?.trim() || '0.0.0.0')
 }
 const publicUrl = async (port) => `http://${await publicHostOf(port)}:${port}`
 

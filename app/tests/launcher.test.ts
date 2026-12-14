@@ -204,4 +204,57 @@ process.on('SIGTERM', () => { clearInterval(keep); process.exit(0) })
       child.kill('SIGKILL')
     }
   })
+
+  it('binds to 0.0.0.0 by default and respects IRSIM_HOST and --host overrides', async () => {
+    const outFile = join(dir, 'hostname.txt')
+    makeVersion(
+      prefix,
+      '1.0.0',
+      `
+import { writeFileSync } from 'node:fs'
+writeFileSync(${JSON.stringify(outFile)}, process.env.HOSTNAME ?? '')
+process.exit(0)
+`,
+    )
+    symlinkSync('1.0.0', join(prefix, 'current'))
+    const port = await freePort()
+    const baseEnv = { ...process.env, IRSIM_PORT: '' }
+    delete baseEnv.IRSIM_HOST
+
+    expect(
+      await run(
+        'node',
+        [join(prefix, '1.0.0', 'bin', 'irsim'), 'serve', '--port', String(port), '--design-dir', join(project, 'design')],
+        { cwd: project, env: baseEnv },
+      ),
+    ).toBe(0)
+    expect(readFileSync(outFile, 'utf8')).toBe('0.0.0.0')
+
+    expect(
+      await run(
+        'node',
+        [join(prefix, '1.0.0', 'bin', 'irsim'), 'serve', '--port', String(port), '--design-dir', join(project, 'design')],
+        { cwd: project, env: { ...baseEnv, IRSIM_HOST: '127.0.0.1' } },
+      ),
+    ).toBe(0)
+    expect(readFileSync(outFile, 'utf8')).toBe('127.0.0.1')
+
+    expect(
+      await run(
+        'node',
+        [
+          join(prefix, '1.0.0', 'bin', 'irsim'),
+          'serve',
+          '--port',
+          String(port),
+          '--host',
+          '127.0.0.1',
+          '--design-dir',
+          join(project, 'design'),
+        ],
+        { cwd: project, env: { ...baseEnv, IRSIM_HOST: '0.0.0.0' } },
+      ),
+    ).toBe(0)
+    expect(readFileSync(outFile, 'utf8')).toBe('127.0.0.1')
+  })
 })
