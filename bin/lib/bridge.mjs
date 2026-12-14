@@ -1,5 +1,5 @@
 import { execFile, execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { accessSync, constants as fsConstants, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { constants, homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -847,6 +847,16 @@ const forgetAntigravitySession = () => {
   } catch {}
 }
 
+const isExecutableFile = (path) => {
+  try {
+    if (!statSync(path).isFile()) return false
+    if (process.platform !== 'win32') accessSync(path, fsConstants.X_OK)
+    return true
+  } catch {
+    return false
+  }
+}
+
 const findOnPath = (command) => {
   const pathEnv = process.env.PATH || ''
   const sep = process.platform === 'win32' ? ';' : ':'
@@ -855,9 +865,7 @@ const findOnPath = (command) => {
     if (!dir) continue
     for (const ext of exts) {
       const candidate = join(dir, `${command}${ext}`)
-      try {
-        if (statSync(candidate).isFile()) return candidate
-      } catch {}
+      if (isExecutableFile(candidate)) return candidate
     }
   }
   return ''
@@ -868,24 +876,35 @@ const findOnPath = (command) => {
  * IRSIM_AGENTAPI_BIN overrides it (set to "" to disable push-wake).
  */
 const agentApiBin = () => {
-  if (process.env.IRSIM_AGENTAPI_BIN !== undefined) return process.env.IRSIM_AGENTAPI_BIN.trim()
+  if (process.env.IRSIM_AGENTAPI_BIN !== undefined) {
+    const override = process.env.IRSIM_AGENTAPI_BIN.trim()
+    if (!override) return ''
+    if (override.includes('/') || override.includes('\\')) {
+      return isExecutableFile(override) ? override : ''
+    }
+    return findOnPath(override)
+  }
   const appData = process.env.ANTIGRAVITY_APP_DATA_DIR
   if (appData) {
     const name = process.platform === 'win32' ? 'agentapi.exe' : 'agentapi'
     const candidate = join(appData, 'bin', name)
-    if (existsSync(candidate)) return candidate
+    if (isExecutableFile(candidate)) return candidate
   }
   return findOnPath('agentapi')
 }
 
 const wakeAntigravity = (bin, session, text) =>
   new Promise((done) => {
-    execFile(
-      bin,
-      ['send-message', '--title', 'irsim canvas', session, text],
-      { timeout: WAKE_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
-      (error) => done(!error),
-    )
+    try {
+      execFile(
+        bin,
+        ['send-message', '--title', 'irsim canvas', session, text],
+        { timeout: WAKE_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
+        (error) => done(!error),
+      )
+    } catch {
+      done(false)
+    }
   })
 
 const isIrsimProject = (root) =>
@@ -1068,20 +1087,33 @@ const mcpServer = async (agent = 'codex') => {
     const bin = agentApiBin()
     if (!bin) return
     pollInFlight = (async () => {
-      const found = readAntigravitySession(rootOf(process.cwd()))
-      const session = process.env.IRSIM_SESSION || found.session
-      const root = found.root
-      if (!session || !root || isPaused(root, session)) return
-      const forced = forcedPort()
-      const port = forced ?? readRecorded(root)
-      if (!(await isPortAlive(root, port, forced))) return
-      if (leaving || isPaused(root, session)) return
-      const claimed = await claim(port, session).catch(() => null)
-      if (!claimed || !claimed.count || !claimed.text) return
-      const delivered = await wakeAntigravity(bin, session, claimed.text)
-      if (!delivered) {
-        await release(port, session, claimed).catch(() => undefined)
-      }
+      try {
+        const found = readAntigravitySession(rootOf(process.cwd()))
+        const session = process.env.IRSIM_SESSION || found.session
+        const root = found.root
+        if (!session || !root || isPaused(root, session)) return
+        const forced = forcedPort()
+        const port = forced ?? readRecorded(root)
+        if (!(await isPortAlive(root, port, forced))) return
+        if (leaving || isPaused(root, session)) return
+        const claimed = await claim(port, session).catch(() => null)
+        if (!claimed || !claimed.count || !claimed.text) return
+        const current = readAntigravitySession(rootOf(process.cwd()))
+        const currentSession = process.env.IRSIM_SESSION || current.session
+        if (
+          leaving ||
+          isPaused(root, session) ||
+          currentSession !== session ||
+          current.root !== root
+        ) {
+          await release(port, session, claimed).catch(() => undefined)
+          return
+        }
+        const delivered = await wakeAntigravity(bin, session, claimed.text)
+        if (!delivered) {
+          await release(port, session, claimed).catch(() => undefined)
+        }
+      } catch {}
     })().finally(() => {
       pollInFlight = null
     })
@@ -1173,6 +1205,7 @@ const mcpServer = async (agent = 'codex') => {
             if (agent === 'antigravity' && session && root) {
               pauseSession(root, session)
               if (beatInFlight) await beatInFlight
+              if (pollInFlight) await pollInFlight
             }
           }
           const recover =
