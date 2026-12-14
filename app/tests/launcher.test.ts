@@ -367,4 +367,41 @@ process.exit(0)
       await new Promise<void>((done) => mock.close(() => done()))
     }
   })
+
+  it('rejects IRSIM_PORT when it points to another project on the same host and sends no restart', async () => {
+    makeVersion(prefix, '1.0.0', 'process.exit(0)\n')
+    symlinkSync('1.0.0', join(prefix, 'current'))
+    const otherProject = join(dir, 'other-project')
+    mkdirSync(otherProject, { recursive: true })
+    let restartRequested = false
+    const mock = createHttpServer((req, res) => {
+      if (req.url === '/api/health') {
+        res.writeHead(200, { 'content-type': 'application/json' })
+        res.end(JSON.stringify({ ok: true, version: 1, root: otherProject, host: '127.0.0.1', publicHost: 'localhost' }))
+        return
+      }
+      if (req.url?.startsWith('/api/update')) {
+        restartRequested = true
+      }
+      res.writeHead(404)
+      res.end()
+    })
+    await new Promise<void>((done) => mock.listen(0, '127.0.0.1', () => done()))
+    const { port } = mock.address() as { port: number }
+    const envWithPort = { ...process.env, IRSIM_PORT: String(port) }
+    delete envWithPort.IRSIM_HOST
+    const bin = join(prefix, '1.0.0', 'bin', 'irsim')
+    try {
+      const result = await runCapture(
+        'node',
+        [bin, 'serve', '--design-dir', join(project, 'design')],
+        { cwd: project, env: envWithPort },
+      )
+      expect(result.status).toBe(1)
+      expect(result.stderr).toContain(`port ${port} is already serving another project`)
+      expect(restartRequested).toBe(false)
+    } finally {
+      await new Promise<void>((done) => mock.close(() => done()))
+    }
+  })
 })

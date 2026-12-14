@@ -380,8 +380,11 @@ const serve = async (args) => {
     port = opts.port !== undefined ? validPort(opts.port) : forcedEnvPort
     if (port === null) fail(`invalid port ${opts.port}`, 2)
     const probed = await probePort(port)
-    serving = probed.state === 'canvas'
-    if (serving) {
+    if (probed.state === 'canvas') {
+      if (real(probed.root) !== real(root)) {
+        fail(`port ${port} is already serving another project (${probed.root}); unset IRSIM_PORT/DESIGN_PORT or choose another --port`)
+      }
+      serving = true
       runningHost = probed.host ?? ''
       runningPublicHost = probed.publicHost ?? ''
     }
