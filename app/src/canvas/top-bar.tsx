@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useState } from 'react'
-import { Check, Ellipsis, PanelLeft, Search } from 'lucide-react'
+import { Check, Ellipsis, PanelLeft, PanelRight, Search } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +14,7 @@ import type { PendingBoards } from './approvals/pending'
 import { SessionRow } from './comments/session-row'
 import { useSession } from './comments/use-session'
 import { sendPageRequest } from './page-requests'
+import { isNarrowLayout, type LayoutMode } from './use-layout-mode'
 import { useTheme } from './use-theme'
 
 const ICON = 'inline-flex size-8 shrink-0 items-center justify-center rounded-lg border p-0'
@@ -38,6 +39,10 @@ export function TopBar({
   onUndo,
   onRedo,
   onShortcuts,
+  layoutMode = 'desktop',
+  inspectorOpen = true,
+  hasSelection = false,
+  onToggleInspector,
 }: {
   pageTitle: string
   boards: string[]
@@ -53,6 +58,10 @@ export function TopBar({
   onUndo: () => void
   onRedo: () => void
   onShortcuts?: () => void
+  layoutMode?: LayoutMode
+  inspectorOpen?: boolean
+  hasSelection?: boolean
+  onToggleInspector?: () => void
 }) {
   const { theme, toggle: toggleTheme } = useTheme()
   const session = useSession()
@@ -60,6 +69,8 @@ export function TopBar({
   const [error, setError] = useState<string | null>(null)
   const total = pending.changed.length + pending.added.length
   const ready = Boolean(session.sessionId) && !busy
+  const phone = layoutMode === 'phone'
+  const narrow = isNarrowLayout(layoutMode)
 
   const run = async (names: string[]) => {
     if (!session.sessionId || names.length === 0) return
@@ -100,41 +111,68 @@ export function TopBar({
       >
         <PanelLeft size={16} aria-hidden="true" />
       </button>
-      <nav aria-label="Breadcrumb" className="flex shrink-0 items-center gap-1.5 text-[13px]">
-        <Link href="/" className="text-muted-foreground hover:text-foreground">
-          All pages
-        </Link>
-        <span aria-hidden="true" className="text-muted-foreground">
-          /
-        </span>
+      <nav aria-label="Breadcrumb" className="flex min-w-0 shrink items-center gap-1.5 text-[13px]">
+        {!phone ? (
+          <>
+            <Link href="/" className="shrink-0 text-muted-foreground hover:text-foreground">
+              All pages
+            </Link>
+            <span aria-hidden="true" className="text-muted-foreground">
+              /
+            </span>
+          </>
+        ) : null}
         <span dir="auto" className="max-w-56 truncate font-medium">
           {pageTitle}
         </span>
+        {phone && total > 0 ? (
+          <span
+            aria-label={`${total} pending`}
+            className="inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground tabular-nums"
+          >
+            {total}
+          </span>
+        ) : null}
       </nav>
-      <div className="flex min-w-0 flex-1 justify-center">
-        <button
-          type="button"
-          aria-label="Search boards, sections and actions"
-          onClick={onSearch}
-          className="flex h-8 w-full max-w-105 cursor-pointer items-center gap-2 rounded-lg border border-border bg-background ps-2.5 pe-2 text-start text-[13px] text-muted-foreground"
-        >
-          <Search size={16} aria-hidden="true" className="shrink-0" />
-          <span className="min-w-0 flex-1 truncate">Search boards, sections and actions</span>
-          <kbd className="shrink-0 rounded border border-border bg-muted px-1.5 font-sans text-[11px] leading-[18px]">
-            Ctrl K
-          </kbd>
-        </button>
+      <div className="flex min-w-0 flex-1 justify-end sm:justify-center">
+        {phone ? (
+          <button
+            type="button"
+            aria-label="Search boards, sections and actions"
+            onClick={onSearch}
+            className={`${ICON} border-transparent text-foreground hover:bg-accent`}
+          >
+            <Search size={16} aria-hidden="true" />
+          </button>
+        ) : (
+          <button
+            type="button"
+            aria-label="Search boards, sections and actions"
+            onClick={onSearch}
+            className="flex h-8 w-full max-w-105 cursor-pointer items-center gap-2 rounded-lg border border-border bg-background ps-2.5 pe-2 text-start text-[13px] text-muted-foreground"
+          >
+            <Search size={16} aria-hidden="true" className="shrink-0" />
+            <span className="min-w-0 flex-1 truncate">Search boards, sections and actions</span>
+            {!narrow ? (
+              <kbd className="shrink-0 rounded border border-border bg-muted px-1.5 font-sans text-[11px] leading-[18px]">
+                Ctrl K
+              </kbd>
+            ) : null}
+          </button>
+        )}
       </div>
-      <div className="w-65 shrink-0">
-        <SessionRow
-          compact
-          sessions={session.sessions}
-          loaded={session.loaded}
-          sessionId={session.sessionId}
-          onPick={session.pick}
-        />
-      </div>
-      {total > 0 ? (
+      {!phone ? (
+        <div className={narrow ? 'w-44 shrink-0' : 'w-65 shrink-0'}>
+          <SessionRow
+            compact
+            sessions={session.sessions}
+            loaded={session.loaded}
+            sessionId={session.sessionId}
+            onPick={session.pick}
+          />
+        </div>
+      ) : null}
+      {!phone && total > 0 ? (
         <button
           type="button"
           disabled={!ready || boards.length === 0}
@@ -143,7 +181,24 @@ export function TopBar({
           className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg border border-primary bg-primary px-3 text-[13px] font-medium text-primary-foreground disabled:opacity-50"
         >
           <Check size={16} aria-hidden="true" />
-          Approve all and build
+          {narrow ? `Approve all (${total})` : 'Approve all and build'}
+        </button>
+      ) : null}
+      {narrow && onToggleInspector ? (
+        <button
+          type="button"
+          aria-label={inspectorOpen ? 'Hide inspector' : 'Show inspector'}
+          aria-pressed={inspectorOpen}
+          onClick={onToggleInspector}
+          className={`relative ${ICON} border-border bg-background text-foreground hover:bg-accent`}
+        >
+          <PanelRight size={16} aria-hidden="true" />
+          {hasSelection && !inspectorOpen ? (
+            <span
+              aria-hidden="true"
+              className="absolute end-1 top-1 size-2 rounded-full bg-primary"
+            />
+          ) : null}
         </button>
       ) : null}
       <DropdownMenu dir="ltr">
@@ -157,6 +212,28 @@ export function TopBar({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent lang="en" align="end" className="w-60">
+          {phone ? (
+            <>
+              <div className="px-2 py-1.5">
+                <SessionRow
+                  compact
+                  sessions={session.sessions}
+                  loaded={session.loaded}
+                  sessionId={session.sessionId}
+                  onPick={session.pick}
+                />
+              </div>
+              {total > 0 ? (
+                <DropdownMenuItem
+                  disabled={!ready || boards.length === 0}
+                  onSelect={() => void run(boards)}
+                >
+                  Approve all and build ({total})
+                </DropdownMenuItem>
+              ) : null}
+              <DropdownMenuSeparator />
+            </>
+          ) : null}
           <DropdownMenuItem onSelect={onSettings}>Settings</DropdownMenuItem>
           <DropdownMenuItem onSelect={toggleTheme}>
             {theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}

@@ -21,6 +21,11 @@
           "parent": "app-screens"
         },
         {
+          "id": "app-screens-responsive",
+          "title": "Responsive and mobile",
+          "parent": "app-screens"
+        },
+        {
           "id": "frames",
           "title": "Frames",
           "color": "blue"
@@ -1570,6 +1575,51 @@
           "width": 294,
           "height": 226,
           "section": "frames-thumbnail-failures"
+        },
+        {
+          "name": "CanvasAppMobile",
+          "title": "Canvas app: mobile",
+          "x": 64,
+          "y": 28228,
+          "width": 390,
+          "height": 844,
+          "section": "app-screens-responsive"
+        },
+        {
+          "name": "CanvasAppMobileSidebar",
+          "title": "Canvas app: mobile sidebar drawer",
+          "x": 534,
+          "y": 28228,
+          "width": 390,
+          "height": 844,
+          "section": "app-screens-responsive"
+        },
+        {
+          "name": "CanvasAppMobileInspector",
+          "title": "Canvas app: mobile inspector drawer",
+          "x": 1004,
+          "y": 28228,
+          "width": 390,
+          "height": 844,
+          "section": "app-screens-responsive"
+        },
+        {
+          "name": "CanvasAppMobileThread",
+          "title": "Canvas app: mobile thread drawer",
+          "x": 1474,
+          "y": 28228,
+          "width": 390,
+          "height": 844,
+          "section": "app-screens-responsive"
+        },
+        {
+          "name": "CanvasAppTablet",
+          "title": "Canvas app: tablet",
+          "x": 1944,
+          "y": 28228,
+          "width": 768,
+          "height": 1024,
+          "section": "app-screens-responsive"
         }
       ]
     },
