@@ -38,7 +38,7 @@ const HELP = `irsim: design boards for your repository
 usage: irsim <command> [options]
 
 commands:
-  serve [--design-dir <path>] [--port <n>] [--fresh]
+  serve [--design-dir <path>] [--port <n>] [--host <addr>] [--fresh]
                                              start the canvas (registers new boards in canvas.json first;
                                              --fresh clears the dev cache of a git checkout)
   build [--design-dir <path>]                create or update canvas.json from the boards on disk
@@ -174,7 +174,12 @@ const probePort = async (port) => {
     })
     const body = await response.json()
     if (body.ok === true && typeof body.root === 'string')
-      return { state: 'canvas', root: body.root }
+      return {
+        state: 'canvas',
+        root: body.root,
+        host: typeof body.host === 'string' ? body.host.trim() : '',
+        publicHost: typeof body.publicHost === 'string' ? body.publicHost.trim() : '',
+      }
   } catch {
     return { state: 'busy' }
   }
@@ -208,7 +213,12 @@ const canvasPort = async (root) => {
         mkdirSync(dirname(portFile(root)), { recursive: true })
         writeFileSync(portFile(root), `${port}\n`)
       }
-      return { port, serving: mine }
+      return {
+        port,
+        serving: mine,
+        host: mine ? found.host : '',
+        publicHost: mine ? found.publicHost : '',
+      }
     }
   }
   fail(`no free canvas port in ${PORT_MIN}..${PORT_MIN + PORT_COUNT - 1}`)
@@ -346,29 +356,55 @@ const restartRunning = async (port, shown, stamp) => {
   return true
 }
 
+const readConfigHost = (root) => {
+  try {
+    const value = JSON.parse(readFileSync(join(root, CONFIG_FILE), 'utf8'))?.host
+    return typeof value === 'string' && value.trim() ? value.trim() : ''
+  } catch {
+    return ''
+  }
+}
+
 const serve = async (args) => {
-  const opts = parse(args, { '--design-dir': 'value', '--port': 'value', '--fresh': 'bool' })
+  const opts = parse(args, { '--design-dir': 'value', '--port': 'value', '--host': 'value', '--fresh': 'bool' })
   const cwd = process.cwd()
   const root = projectRoot(cwd)
   const design = resolveDesignDir(cwd, opts['design-dir'])
   const prefix = prefixOf()
   let port
   let serving = false
-  if (opts.port !== undefined) {
-    port = validPort(opts.port)
+  let runningHost = ''
+  let runningPublicHost = ''
+  const forcedEnvPort = validPort(process.env.IRSIM_PORT || process.env.DESIGN_PORT)
+  if (opts.port !== undefined || forcedEnvPort !== null) {
+    port = opts.port !== undefined ? validPort(opts.port) : forcedEnvPort
     if (port === null) fail(`invalid port ${opts.port}`, 2)
-    serving = (await probePort(port)).state === 'canvas'
+    const probed = await probePort(port)
+    if (probed.state === 'canvas') {
+      if (real(probed.root) !== real(root)) {
+        fail(`port ${port} is already serving another project (${probed.root}); unset IRSIM_PORT/DESIGN_PORT or choose another --port`)
+      }
+      serving = true
+      runningHost = probed.host ?? ''
+      runningPublicHost = probed.publicHost ?? ''
+    }
   } else {
-    ;({ port, serving } = await canvasPort(root))
+    ;({ port, serving, host: runningHost = '', publicHost: runningPublicHost = '' } = await canvasPort(root))
   }
   const dev = !existsSync(SERVER)
-  const bindHost = process.env.IRSIM_HOST?.trim() || (dev ? '0.0.0.0' : '127.0.0.1')
+  const explicitHost = opts.host?.trim() || process.env.IRSIM_HOST?.trim() || ''
+  const bindHost = explicitHost || readConfigHost(root) || '127.0.0.1'
   const publicHost = resolvePublicHost(process.env, bindHost)
   const shown = `http://${publicHost}:${port}`
   if (serving) {
+    if (explicitHost && (!runningHost || explicitHost.toLowerCase() !== runningHost.toLowerCase())) {
+      const bound = runningHost ? `${runningHost}:${port}` : `port ${port} (unknown bind host)`
+      fail(`already running on ${bound} (requested ${explicitHost}); stop the running server and run irsim serve again`)
+    }
+    const runningShown = `http://${runningPublicHost || resolvePublicHost(process.env, runningHost || bindHost)}:${port}`
     const stamp = buildStamp()
-    if (stamp !== null && (await restartRunning(port, shown, stamp))) return
-    console.log(`irsim: ${shown} (already running)`)
+    if (stamp !== null && (await restartRunning(port, runningShown, stamp))) return
+    console.log(`irsim: ${runningShown} (already running${runningHost ? ` on ${runningHost}` : ''})`)
     return
   }
   await register(design)
@@ -377,7 +413,7 @@ const serve = async (args) => {
     IRSIM_DESIGN_DIR: design,
     IRSIM_ROOT: root,
     PORT: String(port),
-    HOSTNAME: process.env.IRSIM_HOST?.trim() || '127.0.0.1',
+    HOSTNAME: bindHost,
     IRSIM_PUBLIC_HOST: publicHost,
     IRSIM_VERSION: installedVersion(),
     IRSIM_BUILD: buildStamp() ?? '',
@@ -407,8 +443,7 @@ const serve = async (args) => {
     const next = join(APP, 'node_modules', '.bin', 'next')
     if (!existsSync(next)) fail(`run bun install in ${APP} first`)
     command = next
-    argv = ['dev', '--port', String(port)]
-    if (process.env.IRSIM_HOST?.trim()) argv.push('--hostname', env.HOSTNAME)
+    argv = ['dev', '--port', String(port), '--hostname', bindHost]
     childCwd = APP
   }
   console.log(`irsim: ${shown}`)
