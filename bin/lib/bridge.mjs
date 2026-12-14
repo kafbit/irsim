@@ -521,7 +521,7 @@ const runTool = async ({ action, ...args }) => {
       ...(session ? [`session=${encodeURIComponent(session)}`] : []),
     ].join('&')
     const url = `${await publicUrl(port)}${page ? `/p/${encodeURIComponent(page)}` : '/'}${query ? `?${query}` : ''}`
-    openBrowser(url)
+    if (args.open === true || process.env.IRSIM_OPEN === '1') openBrowser(url)
     return `Canvas open at ${url}${session ? ', listening for comments.' : '.'}`
   }
   const cwd = args.cwd ?? process.cwd()
@@ -997,6 +997,7 @@ const mcpTool = (agent) => {
         page: { type: 'string', description: 'Page id, for open, page, comments and check.' },
         board: { type: 'string', description: 'Board name, for open and check.' },
         target: { type: 'string', description: 'Page id or board name to resolve, for open.' },
+        open: { type: 'boolean', description: 'Open the canvas in a browser, for open.' },
         status: {
           type: 'string',
           enum: ['draft', 'queued', 'delivered', 'resolved'],
@@ -1297,6 +1298,7 @@ export const runBridge = async (args) => {
       status: flags.status,
       id: flags.id,
       body: flags.body,
+      open: flags.open === true,
     })
     console.log(text)
     return
