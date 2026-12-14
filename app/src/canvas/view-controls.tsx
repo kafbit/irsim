@@ -14,6 +14,7 @@ import { type ReactNode, useState } from 'react'
 import type { Camera } from './camera'
 import type { Layout, Rect } from './geometry'
 import { Minimap } from './minimap'
+import type { LayoutMode } from './use-layout-mode'
 import { useTheme } from './use-theme'
 
 type Actions = {
@@ -51,6 +52,7 @@ export function ViewControls({
   minimap,
   onToggleMinimap,
   queued,
+  layoutMode = 'desktop',
 }: {
   camera: Camera
   layout: Layout
@@ -62,8 +64,10 @@ export function ViewControls({
   minimap: boolean
   onToggleMinimap: () => void
   queued: number
+  layoutMode?: LayoutMode
 }) {
   const { theme, toggle: toggleTheme } = useTheme()
+  const phone = layoutMode === 'phone'
   // A screen reader hears the start and the end of the rendering, not each change of the count.
   const [rendered, setRendered] = useState(false)
   if (queued > 0 && !rendered) setRendered(true)
@@ -85,13 +89,15 @@ export function ViewControls({
         </div>
       ) : null}
       <div className="flex items-center gap-1 rounded-xl border border-border bg-card p-1 shadow-[0_14px_36px_rgba(20,22,26,0.14)]">
-        <IconButton
-          label={minimap ? 'Hide minimap' : 'Show minimap'}
-          icon={<MapIcon className="size-4" />}
-          aria-pressed={minimap}
-          className={minimap ? 'bg-secondary text-foreground' : ''}
-          onClick={onToggleMinimap}
-        />
+        {!phone ? (
+          <IconButton
+            label={minimap ? 'Hide minimap' : 'Show minimap'}
+            icon={<MapIcon className="size-4" />}
+            aria-pressed={minimap}
+            className={minimap ? 'bg-secondary text-foreground' : ''}
+            onClick={onToggleMinimap}
+          />
+        ) : null}
         <DropdownMenu dir="ltr">
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="sm" aria-label="Zoom menu" className="tabular-nums">

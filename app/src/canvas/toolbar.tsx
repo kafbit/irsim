@@ -11,6 +11,7 @@ import {
 } from '../ui'
 import { Hand, MessageSquare, MousePointer2, Play } from '../ui/icons'
 import type { PlacedBoard } from './geometry'
+import type { LayoutMode } from './use-layout-mode'
 
 export type Tool = 'move' | 'hand' | 'comment'
 
@@ -80,17 +81,21 @@ export function Toolbar({
   onTool,
   boards,
   onPlay,
+  layoutMode = 'desktop',
 }: {
   tool: Tool
   onTool: (tool: Tool) => void
   /** In reading order. */
   boards: PlacedBoard[]
   onPlay: (name: string) => void
+  layoutMode?: LayoutMode
 }) {
   const active = 'bg-secondary text-foreground'
+  const position =
+    layoutMode === 'phone' ? 'bottom-4 start-4' : 'start-1/2 top-4 -translate-x-1/2'
   return (
     <div
-      className={`absolute start-1/2 top-4 flex -translate-x-1/2 items-center gap-1 rounded-xl border border-border bg-card p-1 ${FLOATING}`}
+      className={`absolute ${position} flex items-center gap-1 rounded-xl border border-border bg-card p-1 ${FLOATING}`}
       onPointerDown={(event) => event.stopPropagation()}
     >
       <IconButton
