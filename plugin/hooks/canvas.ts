@@ -35,7 +35,11 @@ async function resolveTarget($: Engine, arg: string): Promise<Target> {
   throw new CanvasError(`no page or board named "${wanted}", pages: ${ids}`)
 }
 
-export async function openCanvas($: Engine, target: Target | string): Promise<string> {
+export async function openCanvas(
+  $: Engine,
+  target: Target | string,
+  options?: { open?: boolean },
+): Promise<string> {
   await ensureServer($)
   const { page, board } = typeof target === 'string' ? await resolveTarget($, target) : target
   const sessionId = await $.session.id()
@@ -47,7 +51,7 @@ export async function openCanvas($: Engine, target: Target | string): Promise<st
     `session=${encodeURIComponent(sessionId)}`,
   ].join('&')
   const url = `${await publicBaseUrl($)}${page ? `/p/${encodeURIComponent(page)}` : '/'}?${query}`
-  await openUrl($, url)
+  if (options?.open || process.env.IRSIM_OPEN === '1') await openUrl($, url)
   return `Canvas open at ${url}, listening for comments.`
 }
 

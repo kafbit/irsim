@@ -42,7 +42,7 @@ That product has no app code in this repository yet, so those boards have no row
 | `canvas/icon-picker.tsx`, `ui/page-icon.tsx` | `CanvasIconPicker`, `CanvasIconPickerEmpty`, `CanvasPagesIconPicker`, `CanvasSidebarIconPicker` |
 | `canvas/update-notice.tsx`, `canvas/use-update.ts` | `UpdateNotice` and the `UpdateNotice*` state boards, among them `UpdateNoticeRebuild` for a new build of the running version |
 | `canvas/settings-dialog.tsx`, `canvas/use-doctor.ts` | `CanvasSettings` (props `snap` and `steps` for the Moving frames section) and the `CanvasSettings*` state boards (`Idle`, `Checking`, `Unavailable`, `Update`, `Moving`), `CanvasAppSettings` |
-| `canvas/canvas.tsx`, `canvas/page-canvas.tsx` and any layout of the parts above | `CanvasApp` and the `CanvasApp*` state boards, among them `CanvasAppSidebarHidden`, `CanvasAppInspectorEmpty` (nothing selected) and `CanvasAppInspectorCollapsed` (the right sidebar collapsed to its rail) |
+| `canvas/canvas.tsx`, `canvas/page-canvas.tsx` and any layout of the parts above | `CanvasApp` and the `CanvasApp*` state boards, among them `CanvasAppSidebarHidden`, `CanvasAppInspectorEmpty` (nothing selected), `CanvasAppInspectorCollapsed` (the right sidebar collapsed to its rail), `CanvasAppMobile`, `CanvasAppMobileSidebar`, `CanvasAppMobileInspector`, `CanvasAppMobileThread`, and `CanvasAppTablet` |
 | `app/ui-tokens.css`, `app/globals.css` | the token block in every `Canvas*` and `UpdateNotice*` board |
 
 ## When you change the canvas app

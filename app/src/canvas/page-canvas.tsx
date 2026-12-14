@@ -83,6 +83,16 @@ import { thumbPrompt } from './thumb-model'
 import { useThumbs } from './use-thumbs'
 import { ViewControls } from './view-controls'
 import { readMinimap, writeMinimap, readSidebar, writeSidebar} from './view-storage'
+import {
+  isNarrowLayout,
+  type LayoutMode,
+  openNarrowInspector,
+  PHONE_MAX_WIDTH,
+  TABLET_MAX_WIDTH,
+  toggleNarrowInspector,
+  toggleNarrowSidebar,
+  useLayoutMode,
+} from './use-layout-mode'
 
 const VIEWPORT_STYLE = { backgroundColor: 'var(--surface)' } as const
 
@@ -127,14 +137,46 @@ export function PageCanvas({
   const [playStart, setPlayStart] = useState<{ view: CommentView; commentId: string } | null>(null)
   const [notice, setNotice] = useNotice()
   const router = useRouter()
-  const [tool, setTool] = useState<Tool>('move')
+  const layoutMode = useLayoutMode()
+  const narrow = isNarrowLayout(layoutMode)
+  const [tool, setTool] = useState<Tool>(() =>
+    typeof window !== 'undefined' && window.innerWidth <= PHONE_MAX_WIDTH ? 'hand' : 'move',
+  )
   const [hovered, setHovered] = useState<string | null>(null)
   const [pick, setPick] = useState<PickedElement | null>(null)
   const [panelOpen, setPanelOpen] = useState(false)
-  const [inspectorCollapsed, setInspectorCollapsed] = useState(false)
+  const [inspectorCollapsed, setInspectorCollapsed] = useState(
+    () => typeof window !== 'undefined' && window.innerWidth <= TABLET_MAX_WIDTH,
+  )
   const [activeComment, setActiveComment] = useState<string | null>(null)
-  const [minimap, setMinimap] = useState(readMinimap)
-  const [sidebarShown, setSidebarShown] = useState(readSidebar)
+  const [minimap, setMinimap] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth <= TABLET_MAX_WIDTH ? false : readMinimap(),
+  )
+  const [sidebarShown, setSidebarShown] = useState(() =>
+    typeof window !== 'undefined' && window.innerWidth <= TABLET_MAX_WIDTH ? false : readSidebar(),
+  )
+
+  const prevLayoutModeRef = useRef<LayoutMode>(layoutMode)
+  useEffect(() => {
+    const prev = prevLayoutModeRef.current
+    if (prev === layoutMode) return
+    prevLayoutModeRef.current = layoutMode
+    if (isNarrowLayout(layoutMode) && !isNarrowLayout(prev)) {
+      setSidebarShown(false)
+      setInspectorCollapsed(true)
+      setPanelOpen(false)
+      setMinimap(false)
+    } else if (!isNarrowLayout(layoutMode) && isNarrowLayout(prev)) {
+      setSidebarShown(readSidebar())
+      setInspectorCollapsed(false)
+      setMinimap(readMinimap())
+    }
+    if (layoutMode === 'phone') {
+      setTool((current) => (current === 'move' ? 'hand' : current))
+    } else if (prev === 'phone') {
+      setTool((current) => (current === 'hand' ? 'move' : current))
+    }
+  }, [layoutMode])
   const [searchOpen, setSearchOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [renaming, setRenaming] = useState<string | null>(null)
@@ -321,11 +363,24 @@ export function PageCanvas({
     placedRef.current = placedSectionList
   })
   const toggleSidebar = useCallback(() => {
+    if (narrow) {
+      const next = toggleNarrowSidebar({ sidebarShown, inspectorCollapsed, panelOpen })
+      setSidebarShown(next.sidebarShown)
+      setInspectorCollapsed(next.inspectorCollapsed)
+      setPanelOpen(next.panelOpen)
+      return
+    }
     setSidebarShown((shown) => {
       writeSidebar(!shown)
       return !shown
     })
-  }, [])
+  }, [narrow, sidebarShown, inspectorCollapsed, panelOpen])
+
+  useEffect(() => {
+    if (narrow && panelOpen && sidebarShown) {
+      setSidebarShown(false)
+    }
+  }, [narrow, panelOpen, sidebarShown])
   const latestEdit = useRef({ boards, sections })
   useEffect(() => {
     latestEdit.current = { boards, sections }
@@ -810,8 +865,15 @@ export function PageCanvas({
   // A composer mounts with the current signal value, so a bump for one that is not on screen yet has to run after the render that mounts it.
   const showComposer = (bump: () => void) => {
     const mounted = !panelOpen && !inspectorCollapsed
-    setPanelOpen(false)
-    setInspectorCollapsed(false)
+    if (narrow) {
+      const next = openNarrowInspector({ sidebarShown, inspectorCollapsed, panelOpen })
+      setSidebarShown(next.sidebarShown)
+      setPanelOpen(next.panelOpen)
+      setInspectorCollapsed(next.inspectorCollapsed)
+    } else {
+      setPanelOpen(false)
+      setInspectorCollapsed(false)
+    }
     if (mounted) bump()
     else window.setTimeout(bump, 0)
   }
@@ -927,6 +989,24 @@ export function PageCanvas({
         pending={pending}
         sidebarShown={sidebarShown}
         onToggleSidebar={toggleSidebar}
+        layoutMode={layoutMode}
+        inspectorOpen={!inspectorCollapsed || panelOpen}
+        hasSelection={selection.names.length > 0}
+        onToggleInspector={() => {
+          if (narrow) {
+            const next = toggleNarrowInspector({ sidebarShown, inspectorCollapsed, panelOpen })
+            setSidebarShown(next.sidebarShown)
+            setInspectorCollapsed(next.inspectorCollapsed)
+            setPanelOpen(next.panelOpen)
+            return
+          }
+          if (panelOpen) {
+            setPanelOpen(false)
+            setInspectorCollapsed(true)
+          } else {
+            setInspectorCollapsed((value) => !value)
+          }
+        }}
         onSearch={() => setSearchOpen(true)}
         onSettings={() => setSettingsOpen(true)}
         onApprove={approveBoards}
@@ -936,9 +1016,36 @@ export function PageCanvas({
         onUndo={() => commands.undo?.()}
         onRedo={() => commands.redo?.()}
       />
-      <div className="flex min-h-0 flex-1">
+      <div className="relative flex min-h-0 flex-1">
       {sidebarShown ? (
-        <Sidebar
+        narrow ? (
+          <>
+            <button
+              type="button"
+              aria-label="Close sidebar"
+              onClick={() => setSidebarShown(false)}
+              className="absolute inset-0 z-20 bg-black/25"
+            />
+            <div className="absolute inset-y-0 start-0 z-30 flex shadow-xl">
+              <Sidebar
+                pages={pages}
+                pageId={manifest.id}
+                boards={sidebarBoards}
+                sections={sections}
+                selected={selection.names}
+                searchRef={searchRef}
+                statusOf={approvals.stateOf}
+                onFocusBoard={focusBoard}
+                onSelectBoards={selectBoards}
+                onFocusSection={focusSection}
+                onArrangeSection={(id) => setArrangeFor(id)}
+                onFrameMenu={(name, point) => openFrameMenu(name, point, true)}
+                onSectionMenu={(id, point) => openSectionMenu(id, point, true)}
+              />
+            </div>
+          </>
+        ) : (
+          <Sidebar
           pages={pages}
           pageId={manifest.id}
           boards={sidebarBoards}
@@ -953,6 +1060,7 @@ export function PageCanvas({
           onFrameMenu={(name, point) => openFrameMenu(name, point, true)}
           onSectionMenu={(id, point) => openSectionMenu(id, point, true)}
         />
+        )
       ) : null}
       <div
         ref={viewportRef}
@@ -1073,7 +1181,13 @@ export function PageCanvas({
             onCancel={() => setPick(null)}
           />
         ) : null}
-        <Toolbar tool={tool} onTool={changeTool} boards={ordered} onPlay={playFull} />
+        <Toolbar
+          tool={tool}
+          onTool={changeTool}
+          boards={ordered}
+          onPlay={playFull}
+          layoutMode={layoutMode}
+        />
         {playingOnCanvas ? (
           <FocusBar
             title={selectedBoard?.title || playingOnCanvas}
@@ -1095,29 +1209,44 @@ export function PageCanvas({
           minimap={minimap}
           onToggleMinimap={toggleMinimap}
           queued={thumbs.queued}
+          layoutMode={layoutMode}
         />
       </div>
-      {panelOpen ? (
-        <ThreadPanel
-          page={manifest.id}
-          pageTitle={manifest.title}
-          comments={comments.comments}
-          numbers={numbers}
-          activeId={activeComment}
-          error={comments.error}
-          onClose={() => setPanelOpen(false)}
-          onLocate={locate}
-          onEdit={comments.edit}
-          onDelete={comments.remove}
-          onResolve={comments.resolve}
-          onReply={comments.reply}
-          onSend={comments.send}
-          onSendOne={comments.sendOne}
-          onRetarget={comments.retarget}
-          onApproveAndBuild={approveAndBuild}
+      {narrow && (panelOpen || !inspectorCollapsed) ? (
+        <button
+          type="button"
+          aria-label="Close inspector"
+          onClick={() => {
+            setPanelOpen(false)
+            setInspectorCollapsed(true)
+          }}
+          className="absolute inset-0 z-20 bg-black/25"
         />
-      ) : (
-        <InspectorColumn
+      ) : null}
+      {panelOpen ? (
+        <div className={narrow ? 'absolute inset-y-0 end-0 z-30 flex shadow-xl' : 'flex'}>
+          <ThreadPanel
+            page={manifest.id}
+            pageTitle={manifest.title}
+            comments={comments.comments}
+            numbers={numbers}
+            activeId={activeComment}
+            error={comments.error}
+            onClose={() => setPanelOpen(false)}
+            onLocate={locate}
+            onEdit={comments.edit}
+            onDelete={comments.remove}
+            onResolve={comments.resolve}
+            onReply={comments.reply}
+            onSend={comments.send}
+            onSendOne={comments.sendOne}
+            onRetarget={comments.retarget}
+            onApproveAndBuild={approveAndBuild}
+          />
+        </div>
+      ) : narrow && inspectorCollapsed ? null : (
+        <div className={narrow ? 'absolute inset-y-0 end-0 z-30 flex shadow-xl' : 'flex'}>
+          <InspectorColumn
           collapsed={inspectorCollapsed}
           onToggle={() => setInspectorCollapsed((value) => !value)}
           title={
@@ -1176,7 +1305,8 @@ export function PageCanvas({
               ) : null}
             </Inspector>
           ) : null}
-        </InspectorColumn>
+          </InspectorColumn>
+        </div>
       )}
       </div>
       <GlobalSearch

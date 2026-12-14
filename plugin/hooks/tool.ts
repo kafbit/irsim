@@ -17,6 +17,7 @@ export const TOOL_SCHEMA = {
     },
     page: { type: 'string', description: 'Page id, for open, page, comments and check.' },
     board: { type: 'string', description: 'Board name, for open and check.' },
+    open: { type: 'boolean', description: 'Open the canvas in a browser, for open.' },
     status: {
       type: 'string',
       enum: ['draft', 'queued', 'delivered', 'resolved'],
@@ -118,7 +119,9 @@ export async function runTool($: Engine, args: Record<string, unknown>): Promise
     case 'open': {
       const page = optional(args, 'page')
       const board = optional(args, 'board')
-      return openCanvas($, page && board ? { page, board } : (page ?? board ?? ''))
+      return openCanvas($, page && board ? { page, board } : (page ?? board ?? ''), {
+        open: args.open === true,
+      })
     }
     case 'page':
       return pageManifest($, need(args, 'page'))

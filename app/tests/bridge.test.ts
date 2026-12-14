@@ -32,9 +32,11 @@ describe('bridge', () => {
   const received: Received[] = []
   const claimText = 'Design canvas: 1 comment on page canvas-app (batch b1).'
   let claimed = true
+  let claimBody: Record<string, unknown> | null = null
   let servedPublicHost = ''
   let lintReport: unknown = { ok: true, problems: [] }
   let onSessionPost: (() => Promise<void>) | null = null
+  let onClaimPost: (() => Promise<void>) | null = null
   const lintProblems = [
     { severity: 'error', file: 'design/canvas.json', path: 'pages[0].boards[0]', rule: 'board-title', message: 'the board has no title', fix: 'irsim lint --fix' },
     { severity: 'warning', file: 'design/Leads.html', path: 'title', rule: 'title-empty', message: 'the title is empty', fix: '' },
@@ -58,17 +60,27 @@ describe('bridge', () => {
           if (onSessionPost) {
             const wait = onSessionPost
             onSessionPost = null
+    onClaimPost = null
             void wait().then(() => json({ id: (body as { id: string }).id }))
             return
           }
           return json({ id: (body as { id: string }).id })
         }
         if (request.url === '/api/comments/claim' && request.method === 'POST') {
-          return json(
-            claimed
-              ? { count: 1, text: claimText, comments: [], approvals: [] }
-              : { count: 0, comments: [], approvals: [] },
-          )
+          const replyClaim = () =>
+            json(
+              claimBody ??
+                (claimed
+                  ? { count: 1, text: claimText, comments: [], approvals: [] }
+                  : { count: 0, comments: [], approvals: [] }),
+            )
+          if (onClaimPost) {
+            const wait = onClaimPost
+            onClaimPost = null
+            void wait().then(replyClaim)
+            return
+          }
+          return replyClaim()
         }
         if (request.url === '/api/lint') return json(lintReport)
         if (request.url === '/api/boards/Leads/check' && request.method === 'POST') {
@@ -96,9 +108,11 @@ describe('bridge', () => {
   beforeEach(() => {
     received.length = 0
     claimed = true
+    claimBody = null
     servedPublicHost = ''
     lintReport = { ok: true, problems: [] }
     onSessionPost = null
+    onClaimPost = null
   })
 
   const env = () => ({ ...process.env, IRSIM_PORT: String(port) })
@@ -164,6 +178,36 @@ describe('bridge', () => {
       { DISPLAY: '', WAYLAND_DISPLAY: '', PATH: '' },
     )
     expect(out.trim()).toBe(`Canvas open at http://localhost:${port}/?session=abc123def, listening for comments.`)
+  })
+
+  it('does not open a browser by default, and opens it only when --open or IRSIM_OPEN=1 is set', async () => {
+    const binDir = mkdtempSync(join(tmpdir(), 'irsim-open-stub-'))
+    const logFile = join(binDir, 'opened.log')
+    const stub = `#!/bin/sh\necho "$1" >> "${logFile}"\n`
+    for (const cmd of ['xdg-open', 'open']) {
+      const p = join(binDir, cmd)
+      writeFileSync(p, stub)
+      chmodSync(p, 0o755)
+    }
+    try {
+      const env = { DISPLAY: ':0', WAYLAND_DISPLAY: '', IRSIM_OPEN: '', PATH: `${binDir}:${process.env.PATH ?? ''}` }
+      await bridge(['tool', 'open', '--session', 'abc123def', '--cwd', ROOT], '', env)
+      expect(existsSync(logFile)).toBe(false)
+
+      await bridge(['tool', 'open', '--open', '--session', 'abc123def', '--cwd', ROOT], '', env)
+      await bridge(['tool', 'open', '--session', 'abc123def', '--cwd', ROOT], '', { ...env, IRSIM_OPEN: '1' })
+      // Give the detached stub a moment to write the log
+      for (let i = 0; i < 20 && (!existsSync(logFile) || readFileSync(logFile, 'utf8').trim().split('\n').length < 2); i++) {
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      const lines = readFileSync(logFile, 'utf8').trim().split('\n')
+      expect(lines).toEqual([
+        `http://localhost:${port}/?session=abc123def`,
+        `http://localhost:${port}/?session=abc123def`,
+      ])
+    } finally {
+      rmSync(binDir, { recursive: true, force: true })
+    }
   })
 
   it('prints the claim text for a listening session', async () => {
@@ -698,6 +742,53 @@ describe('bridge', () => {
     expect(lines[1].result.tools[0].inputSchema.properties.action.enum).toContain('check')
     expect(lines[1].result.tools[0].inputSchema.properties.action.enum).toContain('lint')
     expect(lines[1].result.tools[0].inputSchema.properties.action.enum).not.toContain('stop')
+    expect(lines[1].result.tools[0].inputSchema.properties.open).toEqual({
+      type: 'boolean',
+      description: 'Open the canvas in a browser, for open.',
+    })
+  })
+
+  it('requires boolean open: true on MCP open and ignores false or string values', async () => {
+    const binDir = mkdtempSync(join(tmpdir(), 'irsim-mcp-open-stub-'))
+    const logFile = join(binDir, 'opened.log')
+    const stub = `#!/bin/sh\necho "$1" >> "${logFile}"\n`
+    for (const cmd of ['xdg-open', 'open']) {
+      const p = join(binDir, cmd)
+      writeFileSync(p, stub)
+      chmodSync(p, 0o755)
+    }
+    try {
+      const testEnv = {
+        DISPLAY: ':0',
+        WAYLAND_DISPLAY: '',
+        IRSIM_OPEN: '',
+        IRSIM_SESSION: 'mcp-open-1',
+        PATH: `${binDir}:${process.env.PATH ?? ''}`,
+      }
+      await mcp(
+        'codex',
+        [
+          { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'design_canvas', arguments: { action: 'open', open: false } } },
+          { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: 'design_canvas', arguments: { action: 'open', open: 'false' } } },
+          { jsonrpc: '2.0', id: 3, method: 'tools/call', params: { name: 'design_canvas', arguments: { action: 'open', open: 'true' } } },
+        ],
+        testEnv,
+      )
+      expect(existsSync(logFile)).toBe(false)
+
+      await mcp(
+        'codex',
+        [{ jsonrpc: '2.0', id: 4, method: 'tools/call', params: { name: 'design_canvas', arguments: { action: 'open', open: true } } }],
+        testEnv,
+      )
+      for (let i = 0; i < 20 && !existsSync(logFile); i++) {
+        await new Promise((r) => setTimeout(r, 25))
+      }
+      const lines = readFileSync(logFile, 'utf8').trim().split('\n')
+      expect(lines).toEqual([`http://localhost:${port}/?session=mcp-open-1`])
+    } finally {
+      rmSync(binDir, { recursive: true, force: true })
+    }
   })
 
   it('normalizes --agent on mcp and keeps the codex default when empty', async () => {
@@ -967,6 +1058,274 @@ describe('bridge', () => {
       } finally {
         releasePost()
         child.kill('SIGKILL')
+      }
+    })
+
+    it('wakes an idle Antigravity session via agentapi send-message when comments are queued', async () => {
+      await hook('SessionStart', { conversationId: 'conv-wake' }, inAgy('888'))
+      const outFile = join(project, 'agentapi-call.json')
+      const fakeBin = join(project, 'fake-agentapi')
+      writeFileSync(
+        fakeBin,
+        `#!${process.execPath}\nconst { writeFileSync } = require('node:fs');\nwriteFileSync(${JSON.stringify(outFile)}, JSON.stringify(process.argv.slice(2)));\n`,
+      )
+      chmodSync(fakeBin, 0o755)
+      claimBody = {
+        count: 1,
+        text: 'Please tighten the header spacing',
+        comments: [{ id: 'c-wake-1', newReplies: [] }],
+      }
+      received.length = 0
+      const child = spawn(process.execPath, [CLI, 'bridge', 'mcp', '--agent', 'antigravity'], {
+        cwd: ROOT,
+        env: { ...env(), ...inAgy('888'), IRSIM_POLL_MS: '40', IRSIM_AGENTAPI_BIN: fakeBin },
+      })
+      try {
+        const deadline = Date.now() + 2_000
+        while (!existsSync(outFile)) {
+          if (Date.now() > deadline) throw new Error('timed out waiting for agentapi send-message')
+          await new Promise((done) => setTimeout(done, 20))
+        }
+        expect(JSON.parse(readFileSync(outFile, 'utf8'))).toEqual([
+          'send-message',
+          '--title',
+          'irsim canvas',
+          'conv-wake',
+          'Please tighten the header spacing',
+        ])
+        expect(received.some((one) => one.method === 'POST' && one.path === '/api/comments/release')).toBe(false)
+        const closed = new Promise<void>((done, fail) => {
+          child.on('error', fail)
+          child.on('close', () => done())
+        })
+        child.stdin.end()
+        await closed
+      } finally {
+        child.kill('SIGKILL')
+      }
+    })
+
+    it('releases claimed comments when agentapi send-message fails', async () => {
+      await hook('SessionStart', { conversationId: 'conv-fail' }, inAgy('889'))
+      const fakeBin = join(project, 'fake-agentapi-fail')
+      writeFileSync(fakeBin, `#!${process.execPath}\nprocess.exit(1);\n`)
+      chmodSync(fakeBin, 0o755)
+      claimBody = {
+        count: 1,
+        text: 'Retry this comment',
+        comments: [{ id: 'c-fail-1', newReplies: [{ at: '2026-01-01T00:00:00Z' }] }],
+      }
+      received.length = 0
+      const child = spawn(process.execPath, [CLI, 'bridge', 'mcp', '--agent', 'antigravity'], {
+        cwd: ROOT,
+        env: { ...env(), ...inAgy('889'), IRSIM_POLL_MS: '40', IRSIM_AGENTAPI_BIN: fakeBin },
+      })
+      try {
+        const deadline = Date.now() + 2_000
+        while (!received.some((one) => one.method === 'POST' && one.path === '/api/comments/release')) {
+          if (Date.now() > deadline) throw new Error('timed out waiting for comment release')
+          await new Promise((done) => setTimeout(done, 20))
+        }
+        const releaseReq = received.find((one) => one.method === 'POST' && one.path === '/api/comments/release')
+        expect(releaseReq?.body).toMatchObject({
+          sessionId: 'conv-fail',
+          comments: ['c-fail-1'],
+          replies: [{ comment: 'c-fail-1', at: '2026-01-01T00:00:00Z' }],
+        })
+        const closed = new Promise<void>((done, fail) => {
+          child.on('error', fail)
+          child.on('close', () => done())
+        })
+        child.stdin.end()
+        await closed
+      } finally {
+        child.kill('SIGKILL')
+      }
+    })
+
+    it('releases the batch and keeps polling when execFile throws synchronously', async () => {
+      await hook('SessionStart', { conversationId: 'conv-sync-throw' }, inAgy('891'))
+      const outFile = join(project, 'agentapi-after-throw.json')
+      const fakeBin = join(project, 'fake-agentapi-after-throw')
+      writeFileSync(
+        fakeBin,
+        `#!${process.execPath}\nconst { writeFileSync } = require('node:fs');\nwriteFileSync(${JSON.stringify(outFile)}, JSON.stringify(process.argv.slice(2)));\n`,
+      )
+      chmodSync(fakeBin, 0o755)
+      claimBody = {
+        count: 1,
+        text: 'bad\0payload',
+        comments: [{ id: 'c-nul-1', newReplies: [] }],
+      }
+      received.length = 0
+      const child = spawn(process.execPath, [CLI, 'bridge', 'mcp', '--agent', 'antigravity'], {
+        cwd: ROOT,
+        env: { ...env(), ...inAgy('891'), IRSIM_POLL_MS: '40', IRSIM_AGENTAPI_BIN: fakeBin },
+      })
+      try {
+        const deadline = Date.now() + 2_000
+        while (!received.some((one) => one.method === 'POST' && one.path === '/api/comments/release')) {
+          if (Date.now() > deadline) throw new Error('timed out waiting for release after sync execFile throw')
+          await new Promise((done) => setTimeout(done, 20))
+        }
+        const releaseReq = received.find((one) => one.method === 'POST' && one.path === '/api/comments/release')
+        expect(releaseReq?.body).toMatchObject({ sessionId: 'conv-sync-throw', comments: ['c-nul-1'] })
+        claimBody = {
+          count: 1,
+          text: 'valid follow-up comment',
+          comments: [{ id: 'c-ok-2', newReplies: [] }],
+        }
+        const okDeadline = Date.now() + 2_000
+        while (!existsSync(outFile)) {
+          if (Date.now() > okDeadline) throw new Error('timed out waiting for subsequent poll after sync throw')
+          await new Promise((done) => setTimeout(done, 20))
+        }
+        expect(JSON.parse(readFileSync(outFile, 'utf8'))).toEqual([
+          'send-message',
+          '--title',
+          'irsim canvas',
+          'conv-sync-throw',
+          'valid follow-up comment',
+        ])
+        const closed = new Promise<void>((done, fail) => {
+          child.on('error', fail)
+          child.on('close', () => done())
+        })
+        child.stdin.end()
+        await closed
+      } finally {
+        child.kill('SIGKILL')
+      }
+    })
+
+    it('releases a claimed batch without waking when the session pauses during claim', async () => {
+      await hook('SessionStart', { conversationId: 'conv-stale' }, inAgy('892'))
+      const outFile = join(project, 'agentapi-stale.json')
+      const fakeBin = join(project, 'fake-agentapi-stale')
+      writeFileSync(
+        fakeBin,
+        `#!${process.execPath}\nconst { writeFileSync } = require('node:fs');\nwriteFileSync(${JSON.stringify(outFile)}, JSON.stringify(process.argv.slice(2)));\n`,
+      )
+      chmodSync(fakeBin, 0o755)
+      claimBody = {
+        count: 1,
+        text: 'Do not wake paused session',
+        comments: [{ id: 'c-stale-1', newReplies: [] }],
+      }
+      let markClaimStarted = () => {}
+      const claimStarted = new Promise<void>((done) => {
+        markClaimStarted = done
+      })
+      let releaseClaimWait = () => {}
+      const claimReleased = new Promise<void>((done) => {
+        releaseClaimWait = done
+      })
+      onClaimPost = async () => {
+        markClaimStarted()
+        await claimReleased
+      }
+      received.length = 0
+      const child = spawn(process.execPath, [CLI, 'bridge', 'mcp', '--agent', 'antigravity'], {
+        cwd: ROOT,
+        env: { ...env(), ...inAgy('892'), IRSIM_POLL_MS: '40', IRSIM_AGENTAPI_BIN: fakeBin },
+      })
+      let buffer = ''
+      const replies: Array<{ id?: number }> = []
+      child.stdout.setEncoding('utf8')
+      child.stdout.on('data', (chunk) => {
+        buffer += chunk
+        let newline = buffer.indexOf('\n')
+        while (newline !== -1) {
+          const line = buffer.slice(0, newline).trim()
+          buffer = buffer.slice(newline + 1)
+          newline = buffer.indexOf('\n')
+          if (line) replies.push(JSON.parse(line))
+        }
+      })
+      try {
+        await claimStarted
+        const stopped = new Promise<void>((done, fail) => {
+          const started = Date.now()
+          const check = () => {
+            if (replies.some((one) => one.id === 1)) return done()
+            if (Date.now() - started > 2_000) return fail(new Error('timed out waiting for stop reply'))
+            setTimeout(check, 10)
+          }
+          check()
+        })
+        child.stdin.write(
+          `${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'design_canvas', arguments: { action: 'stop' } } })}\n`,
+        )
+        await new Promise((done) => setTimeout(done, 40))
+        releaseClaimWait()
+        await stopped
+        expect(existsSync(outFile)).toBe(false)
+        const releaseReq = received.find((one) => one.method === 'POST' && one.path === '/api/comments/release')
+        expect(releaseReq?.body).toMatchObject({ sessionId: 'conv-stale', comments: ['c-stale-1'] })
+        const closed = new Promise<void>((done, fail) => {
+          child.on('error', fail)
+          child.on('close', () => done())
+        })
+        child.stdin.end()
+        await closed
+      } finally {
+        releaseClaimWait()
+        child.kill('SIGKILL')
+      }
+    })
+
+    it('skips comment polling when agentapi is unavailable or not executable', async () => {
+      await hook('SessionStart', { conversationId: 'conv-no-bin' }, inAgy('890'))
+      claimBody = {
+        count: 1,
+        text: 'Should stay queued for PreInvocation',
+        comments: [{ id: 'c-skip-1', newReplies: [] }],
+      }
+      const nonExecFile = join(project, 'non-exec-agentapi')
+      writeFileSync(nonExecFile, '#!/bin/sh\nexit 0\n')
+      chmodSync(nonExecFile, 0o644)
+      for (const binValue of ['', join(project, 'missing-agentapi'), nonExecFile]) {
+        received.length = 0
+        const child = spawn(process.execPath, [CLI, 'bridge', 'mcp', '--agent', 'antigravity'], {
+          cwd: ROOT,
+          env: { ...env(), ...inAgy('890'), IRSIM_POLL_MS: '30', IRSIM_AGENTAPI_BIN: binValue },
+        })
+        let buffer = ''
+        const replies: Array<{ id?: number }> = []
+        child.stdout.setEncoding('utf8')
+        child.stdout.on('data', (chunk) => {
+          buffer += chunk
+          let newline = buffer.indexOf('\n')
+          while (newline !== -1) {
+            const line = buffer.slice(0, newline).trim()
+            buffer = buffer.slice(newline + 1)
+            newline = buffer.indexOf('\n')
+            if (line) replies.push(JSON.parse(line))
+          }
+        })
+        try {
+          const ready = new Promise<void>((done, fail) => {
+            const started = Date.now()
+            const check = () => {
+              if (replies.some((one) => one.id === 1)) return done()
+              if (Date.now() - started > 2_000) return fail(new Error('timed out waiting for MCP ping'))
+              setTimeout(check, 10)
+            }
+            check()
+          })
+          child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' })}\n`)
+          await ready
+          await new Promise((done) => setTimeout(done, 120))
+          expect(received.some((one) => one.method === 'POST' && one.path === '/api/comments/claim')).toBe(false)
+          const closed = new Promise<void>((done, fail) => {
+            child.on('error', fail)
+            child.on('close', () => done())
+          })
+          child.stdin.end()
+          await closed
+        } finally {
+          child.kill('SIGKILL')
+        }
       }
     })
   })
