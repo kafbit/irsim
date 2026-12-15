@@ -59,6 +59,18 @@ export function openNarrowInspector(state: NarrowDrawerState): NarrowDrawerState
   }
 }
 
+export function hasOpenNarrowDrawer(state: NarrowDrawerState): boolean {
+  return state.sidebarShown || state.panelOpen || !state.inspectorCollapsed
+}
+
+export function closeNarrowDrawers(): NarrowDrawerState {
+  return {
+    sidebarShown: false,
+    inspectorCollapsed: true,
+    panelOpen: false,
+  }
+}
+
 function readLayoutMode(): LayoutMode {
   if (typeof window === 'undefined') return 'desktop'
   return layoutModeForWidth(window.innerWidth)

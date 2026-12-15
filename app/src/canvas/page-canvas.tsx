@@ -84,6 +84,8 @@ import { useThumbs } from './use-thumbs'
 import { ViewControls } from './view-controls'
 import { readMinimap, writeMinimap, readSidebar, writeSidebar} from './view-storage'
 import {
+  closeNarrowDrawers,
+  hasOpenNarrowDrawer,
   isNarrowLayout,
   type LayoutMode,
   openNarrowInspector,
@@ -657,7 +659,20 @@ export function PageCanvas({
       interact: () => {
         if (only) dispatch({ type: 'interact' })
       },
-      escape: () => (commenting ? changeTool('move') : dispatch({ type: 'escape' })),
+      escape: () => {
+        if (commenting) {
+          changeTool('move')
+          return
+        }
+        if (narrow && hasOpenNarrowDrawer({ sidebarShown, inspectorCollapsed, panelOpen })) {
+          const closed = closeNarrowDrawers()
+          setSidebarShown(closed.sidebarShown)
+          setInspectorCollapsed(closed.inspectorCollapsed)
+          setPanelOpen(closed.panelOpen)
+          return
+        }
+        dispatch({ type: 'escape' })
+      },
       search: () => {
         if (searchRef.current) searchRef.current.focus()
         else setSearchOpen(true)
@@ -688,12 +703,16 @@ export function PageCanvas({
     edit.redo,
     edit.undo,
     focusBoard,
+    inspectorCollapsed,
+    narrow,
     nudges,
     only,
     order,
+    panelOpen,
     selection.interacting,
     selection.names,
     setNotice,
+    sidebarShown,
     toggleSidebar,
   ])
   // Boards with the flags read again after a change; the same objects when nothing changed.
@@ -1019,31 +1038,23 @@ export function PageCanvas({
       <div className="relative flex min-h-0 flex-1">
       {sidebarShown ? (
         narrow ? (
-          <>
-            <button
-              type="button"
-              aria-label="Close sidebar"
-              onClick={() => setSidebarShown(false)}
-              className="absolute inset-0 z-20 bg-black/25"
+          <div className="absolute inset-y-0 start-0 z-30 flex shadow-xl">
+            <Sidebar
+              pages={pages}
+              pageId={manifest.id}
+              boards={sidebarBoards}
+              sections={sections}
+              selected={selection.names}
+              searchRef={searchRef}
+              statusOf={approvals.stateOf}
+              onFocusBoard={focusBoard}
+              onSelectBoards={selectBoards}
+              onFocusSection={focusSection}
+              onArrangeSection={(id) => setArrangeFor(id)}
+              onFrameMenu={(name, point) => openFrameMenu(name, point, true)}
+              onSectionMenu={(id, point) => openSectionMenu(id, point, true)}
             />
-            <div className="absolute inset-y-0 start-0 z-30 flex shadow-xl">
-              <Sidebar
-                pages={pages}
-                pageId={manifest.id}
-                boards={sidebarBoards}
-                sections={sections}
-                selected={selection.names}
-                searchRef={searchRef}
-                statusOf={approvals.stateOf}
-                onFocusBoard={focusBoard}
-                onSelectBoards={selectBoards}
-                onFocusSection={focusSection}
-                onArrangeSection={(id) => setArrangeFor(id)}
-                onFrameMenu={(name, point) => openFrameMenu(name, point, true)}
-                onSectionMenu={(id, point) => openSectionMenu(id, point, true)}
-              />
-            </div>
-          </>
+          </div>
         ) : (
           <Sidebar
           pages={pages}
@@ -1212,17 +1223,6 @@ export function PageCanvas({
           layoutMode={layoutMode}
         />
       </div>
-      {narrow && (panelOpen || !inspectorCollapsed) ? (
-        <button
-          type="button"
-          aria-label="Close inspector"
-          onClick={() => {
-            setPanelOpen(false)
-            setInspectorCollapsed(true)
-          }}
-          className="absolute inset-0 z-20 bg-black/25"
-        />
-      ) : null}
       {panelOpen ? (
         <div className={narrow ? 'absolute inset-y-0 end-0 z-30 flex shadow-xl' : 'flex'}>
           <ThreadPanel
