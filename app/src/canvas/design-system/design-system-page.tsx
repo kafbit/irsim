@@ -14,6 +14,7 @@ import type {
   RuleSeverity,
 } from '../../lib/design-system'
 import { Shell } from '../canvas'
+import { copyPlainText } from '../clipboard'
 import { SessionRow } from '../comments/session-row'
 import { useSession } from '../comments/use-session'
 import { SettingsDialog } from '../settings-dialog'
@@ -111,7 +112,7 @@ export function DesignSystemPage() {
   const handleCopyImport = async (comp: ComponentEntry) => {
     const snippet = `<import name="${comp.name}" theme="{{theme}}"></import>`
     try {
-      await navigator.clipboard.writeText(snippet)
+      await copyPlainText(snippet)
       setCopiedName(comp.name)
       setTimeout(() => setCopiedName((cur) => (cur === comp.name ? null : cur)), 1800)
     } catch {

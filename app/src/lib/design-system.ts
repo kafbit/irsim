@@ -1,5 +1,14 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { basename, join, resolve } from 'node:path'
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { readCanvasPages } from './canvas-pages'
 import { designDir, projectRoot } from './design-dir'
 import { lintDesign } from './lint-design.mjs'
@@ -458,6 +467,24 @@ const toRawSkillUrl = (input: string): string => {
   return trimmed
 }
 
+const isPrivateHost = (hostname: string): boolean => {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (h === 'localhost' || h === '::1' || h === '0.0.0.0' || h.endsWith('.local')) return true
+  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) {
+    return true
+  }
+  const m172 = /^172\.(\d+)\./.exec(h)
+  if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return true
+  return false
+}
+
+const isInsideRoot = (candidate: string, root: string): boolean => {
+  const realRoot = existsSync(root) ? realpathSync(root) : resolve(root)
+  const realCandidate = existsSync(candidate) ? realpathSync(candidate) : resolve(candidate)
+  const rel = relative(realRoot, realCandidate)
+  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
+}
+
 export const importDesignSkill = async (
   input: { mode: 'url' | 'local' | 'paste'; value: string; name?: string | undefined },
   root: string = projectRoot(),
@@ -471,17 +498,26 @@ export const importDesignSkill = async (
   } else if (input.mode === 'local') {
     const resolved = resolve(root, input.value.trim())
     if (!existsSync(resolved)) throw new Error('Local path not found')
+    if (!isInsideRoot(resolved, root)) throw new Error('Local path must stay inside project root')
     const stat = statSync(resolved)
     const file = stat.isDirectory() ? join(resolved, 'SKILL.md') : resolved
     if (!existsSync(file)) throw new Error('SKILL.md not found at local path')
+    if (!isInsideRoot(file, root)) throw new Error('Skill file must stay inside project root')
     content = readFileSync(file, 'utf8')
     if (!inferredName) {
       inferredName = stat.isDirectory() ? basename(resolved) : basename(resolved, '.md')
     }
   } else if (input.mode === 'url') {
     const rawUrl = toRawSkillUrl(input.value)
-    if (!/^https:\/\//.test(rawUrl)) throw new Error('URL must start with https://')
-    const res = await fetch(rawUrl)
+    let parsed: URL
+    try {
+      parsed = new URL(rawUrl)
+    } catch {
+      throw new Error('Invalid URL')
+    }
+    if (parsed.protocol !== 'https:') throw new Error('URL must start with https://')
+    if (isPrivateHost(parsed.hostname)) throw new Error('Private or local URLs are not allowed')
+    const res = await fetch(parsed.toString())
     if (!res.ok) throw new Error(`Failed to fetch skill (${res.status})`)
     content = await res.text()
     if (!inferredName) {
