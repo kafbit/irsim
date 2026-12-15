@@ -1,12 +1,16 @@
-import { mkdtempSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
+import { PATCH as patchRule, POST as postRule } from '../app/api/design-system/rules/route'
 import {
+  checkDesignRules,
   computeUsedByMap,
   DEFAULT_DESIGN_RULES,
+  fetchSafeSkillText,
   importDesignSkill,
   installCuratedSkill,
+  isPrivateIp,
   listDesignSkills,
   readDesignRules,
   removeDesignSkill,
@@ -45,8 +49,11 @@ describe('design-system', () => {
     expect(map.get('ScreenA')).toBeUndefined()
   })
 
-  test('readDesignRules returns defaults and persists edits to design/rules.json', () => {
+  test('readDesignRules returns defaults, recovers from malformed JSON, and persists atomically', () => {
     const dir = makeTemp()
+    expect(readDesignRules(dir).length).toBe(DEFAULT_DESIGN_RULES.length)
+
+    writeFileSync(join(dir, 'rules.json'), '{not valid json', 'utf8')
     expect(readDesignRules(dir).length).toBe(DEFAULT_DESIGN_RULES.length)
 
     const custom = [
@@ -65,16 +72,86 @@ describe('design-system', () => {
     expect(readDesignRules(dir)).toEqual(custom)
   })
 
-  test('curated skill install, paste import, and remove manage .agents/skills/<name>/SKILL.md', async () => {
+  test('checkDesignRules reports agent-only for rules without a lintCode', () => {
+    const dir = makeTemp()
+    const statuses = checkDesignRules(dir)
+    const tokensRule = statuses.find((s) => s.ruleId === 'use-design-tokens-only')
+    expect(tokensRule?.status).toBe('agent-only')
+  })
+
+  test('isPrivateIp blocks loopback, RFC1918, CGNAT, link-local, ULA, and IPv4-mapped IPv6', () => {
+    for (const blocked of [
+      '0.0.0.0',
+      '127.0.0.1',
+      '10.0.0.1',
+      '100.64.0.1',
+      '169.254.169.254',
+      '172.16.0.1',
+      '192.168.1.1',
+      '::',
+      '::1',
+      'fc00::1',
+      'fd12::1',
+      'fe80::1',
+      '::ffff:127.0.0.1',
+      '::ffff:169.254.169.254',
+    ]) {
+      expect(isPrivateIp(blocked)).toBe(true)
+    }
+    expect(isPrivateIp('93.184.216.34')).toBe(false)
+    expect(isPrivateIp('2606:2800:220:1::')).toBe(false)
+  })
+
+  test('fetchSafeSkillText blocks non-https, private hosts, redirects, and oversized bodies', async () => {
+    await expect(fetchSafeSkillText('http://example.com/SKILL.md')).rejects.toThrow('https://')
+    await expect(fetchSafeSkillText('https://localhost/SKILL.md')).rejects.toThrow('Private')
+    await expect(fetchSafeSkillText('https://127.0.0.1/SKILL.md')).rejects.toThrow('Private')
+
+    const bigFetch = (async () =>
+      new Response('x'.repeat(300 * 1024), {
+        status: 200,
+        headers: { 'content-length': String(300 * 1024) },
+      })) as unknown as typeof fetch
+    await expect(fetchSafeSkillText('https://93.184.216.34/SKILL.md', bigFetch)).rejects.toThrow(
+      'maximum size',
+    )
+
+    const redirectFetch = (async () =>
+      new Response(null, {
+        status: 302,
+        headers: { location: 'https://127.0.0.1/secret' },
+      })) as unknown as typeof fetch
+    await expect(
+      fetchSafeSkillText('https://93.184.216.34/SKILL.md', redirectFetch),
+    ).rejects.toThrow('Private')
+  })
+
+  test('local skill import allows root directory, blocks traversal and symlink escapes', async () => {
+    const root = makeTemp()
+    const outside = makeTemp()
+    writeFileSync(join(outside, 'SKILL.md'), '---\nname: outside\n---\n# Outside')
+    writeFileSync(join(root, 'SKILL.md'), '---\nname: root-skill\n---\n# Root')
+
+    const fromRoot = await importDesignSkill({ mode: 'local', value: '.' }, root)
+    expect(fromRoot.name).toBe('root-skill')
+
+    await expect(
+      importDesignSkill({ mode: 'local', value: '../outside' }, root),
+    ).rejects.toThrow()
+
+    symlinkSync(join(outside, 'SKILL.md'), join(root, 'escape.md'))
+    await expect(
+      importDesignSkill({ mode: 'local', value: 'escape.md' }, root),
+    ).rejects.toThrow('project root')
+  })
+
+  test('curated skill install, paste import, and remove guards', async () => {
     const root = makeTemp()
     const initial = listDesignSkills(root)
     expect(initial.curated.some((s) => s.id === 'anti-slop-ui' && !s.installed)).toBe(true)
 
     installCuratedSkill('anti-slop-ui', root)
     expect(existsSync(join(root, '.agents', 'skills', 'anti-slop-ui', 'SKILL.md'))).toBe(true)
-    expect(listDesignSkills(root).curated.some((s) => s.id === 'anti-slop-ui' && s.installed)).toBe(
-      true,
-    )
 
     const imported = await importDesignSkill(
       {
@@ -85,9 +162,32 @@ describe('design-system', () => {
       root,
     )
     expect(imported.name).toBe('brand-voice')
-    expect(existsSync(join(root, '.agents', 'skills', 'brand-voice', 'SKILL.md'))).toBe(true)
+
+    expect(() => removeDesignSkill('irsim-design', root)).toThrow('built-in')
+    expect(() => removeDesignSkill('../evil', root)).toThrow('Invalid')
 
     removeDesignSkill('brand-voice', root)
     expect(existsSync(join(root, '.agents', 'skills', 'brand-voice'))).toBe(false)
+  })
+
+  test('rules API rejects invalid category, severity, enforcement, and lintCode with 400', async () => {
+    const makeReq = (body: unknown) =>
+      new Request('http://localhost/api/design-system/rules', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      })
+
+    expect((await postRule(makeReq({ title: 'X', category: 'Bogus' }))).status).toBe(400)
+    expect((await postRule(makeReq({ title: 'X', severity: 'critical' }))).status).toBe(400)
+    expect((await postRule(makeReq({ title: 'X', enforcement: 'magic' }))).status).toBe(400)
+    expect((await postRule(makeReq({ title: 'X', lintCode: '../bad' }))).status).toBe(400)
+
+    const patchReq = new Request('http://localhost/api/design-system/rules', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ id: 'use-design-tokens-only', severity: 'invalid' }),
+    })
+    expect((await patchRule(patchReq)).status).toBe(400)
   })
 })

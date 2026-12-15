@@ -1,14 +1,17 @@
+import { lookup } from 'node:dns/promises'
 import {
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, isAbsolute, join, relative, resolve } from 'node:path'
+import { isIP } from 'node:net'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { readCanvasPages } from './canvas-pages'
 import { designDir, projectRoot } from './design-dir'
 import { lintDesign } from './lint-design.mjs'
@@ -16,6 +19,19 @@ import { lintDesign } from './lint-design.mjs'
 export type RuleCategory = 'Components' | 'Tokens' | 'Layout' | 'Visual identity'
 export type RuleSeverity = 'error' | 'warning' | 'guidance'
 export type RuleEnforcement = 'auto-lint' | 'agent-lint' | 'agent-only'
+
+export const VALID_RULE_CATEGORIES = new Set<RuleCategory>([
+  'Components',
+  'Tokens',
+  'Layout',
+  'Visual identity',
+])
+export const VALID_RULE_SEVERITIES = new Set<RuleSeverity>(['error', 'warning', 'guidance'])
+export const VALID_RULE_ENFORCEMENTS = new Set<RuleEnforcement>([
+  'auto-lint',
+  'agent-lint',
+  'agent-only',
+])
 
 export interface DesignRule {
   id: string
@@ -30,7 +46,7 @@ export interface DesignRule {
 
 export interface DesignRuleStatus {
   ruleId: string
-  status: 'passing' | 'warning' | 'error'
+  status: 'passing' | 'warning' | 'error' | 'agent-only'
   count: number
 }
 
@@ -87,7 +103,7 @@ export const DEFAULT_DESIGN_RULES: DesignRule[] = [
     title: 'Use design tokens only',
     category: 'Tokens',
     severity: 'error',
-    enforcement: 'auto-lint',
+    enforcement: 'agent-only',
     enabled: true,
     description:
       'Boards must reference var(--token) from the project token sheet rather than hard-coded hex colors or arbitrary radii.',
@@ -97,7 +113,7 @@ export const DEFAULT_DESIGN_RULES: DesignRule[] = [
     title: 'Support light and dark themes',
     category: 'Tokens',
     severity: 'error',
-    enforcement: 'auto-lint',
+    enforcement: 'agent-only',
     enabled: true,
     description:
       'Every board exposes a theme prop (light or dark) and passes theme="{{theme}}" to imported components.',
@@ -335,7 +351,10 @@ export const readDesignRules = (dir: string = designDir()): DesignRule[] => {
 
 export const writeDesignRules = (rules: DesignRule[], dir: string = designDir()): void => {
   mkdirSync(dir, { recursive: true })
-  writeFileSync(rulesFilePath(dir), `${JSON.stringify({ version: 1, rules }, null, 2)}\n`, 'utf8')
+  const target = rulesFilePath(dir)
+  const tmp = join(dir, `.rules.json.${process.pid}.${Date.now()}.tmp`)
+  writeFileSync(tmp, `${JSON.stringify({ version: 1, rules }, null, 2)}\n`, 'utf8')
+  renameSync(tmp, target)
 }
 
 export const slugifyId = (text: string): string =>
@@ -349,7 +368,10 @@ export const checkDesignRules = (dir: string = designDir()): DesignRuleStatus[] 
   const rules = readDesignRules(dir)
   const { problems } = lintDesign(dir)
   return rules.map((rule) => {
-    if (!rule.enabled || !rule.lintCode) {
+    if (!rule.lintCode || rule.enforcement === 'agent-only') {
+      return { ruleId: rule.id, status: 'agent-only', count: 0 }
+    }
+    if (!rule.enabled) {
       return { ruleId: rule.id, status: 'passing', count: 0 }
     }
     const matching = problems.filter((f) => f.rule === rule.lintCode)
@@ -366,6 +388,9 @@ export const checkDesignRules = (dir: string = designDir()): DesignRuleStatus[] 
 }
 
 const VALID_SKILL_NAME = /^[a-z0-9][a-z0-9-_]{0,63}$/
+const MAX_SKILL_BYTES = 256 * 1024
+const FETCH_TIMEOUT_MS = 10_000
+const MAX_REDIRECTS = 3
 
 export const skillsDir = (root: string = projectRoot()): string => join(root, '.agents', 'skills')
 
@@ -380,6 +405,139 @@ const parseSkillFrontmatter = (
     name: nameMatch?.[1]?.trim().replace(/^["']|["']$/g, ''),
     description: descMatch?.[1]?.trim().replace(/^["']|["']$/g, ''),
   }
+}
+
+/** Resolve realpath of `target`, or its nearest existing ancestor joined with the remaining tail. */
+const resolveRealPath = (target: string): string => {
+  const abs = resolve(target)
+  if (existsSync(abs)) return realpathSync(abs)
+  const parts: string[] = []
+  let cur = abs
+  while (!existsSync(cur)) {
+    const parent = dirname(cur)
+    if (parent === cur) return abs
+    parts.unshift(basename(cur))
+    cur = parent
+  }
+  return join(realpathSync(cur), ...parts)
+}
+
+export const isInsideRoot = (candidate: string, root: string, allowSelf = false): boolean => {
+  const realRoot = resolveRealPath(root)
+  const realCandidate = resolveRealPath(candidate)
+  const rel = relative(realRoot, realCandidate)
+  if (rel === '') return allowSelf
+  return !rel.startsWith('..') && !isAbsolute(rel)
+}
+
+export const isPrivateIp = (ip: string): boolean => {
+  const normalized = ip.toLowerCase().replace(/^\[|\]$/g, '')
+  const v4Mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(normalized)
+  if (v4Mapped?.[1]) return isPrivateIp(v4Mapped[1])
+
+  const family = isIP(normalized)
+  if (family === 4) {
+    const parts = normalized.split('.').map(Number)
+    const [a, b] = parts
+    if (a === undefined || b === undefined) return true
+    if (a === 0 || a === 10 || a === 127) return true
+    if (a === 100 && b >= 64 && b <= 127) return true // CGNAT 100.64.0.0/10
+    if (a === 169 && b === 254) return true // Link-local
+    if (a === 172 && b >= 16 && b <= 31) return true // RFC1918
+    if (a === 192 && b === 168) return true // RFC1918
+    if (a >= 224) return true // Multicast & reserved
+    return false
+  }
+  if (family === 6) {
+    if (normalized === '::' || normalized === '::1') return true
+    if (/^(fc|fd)[0-9a-f]{2}:/.test(normalized) || /^(fc|fd)[0-9a-f]{2}$/.test(normalized)) {
+      return true // ULA fc00::/7
+    }
+    if (/^fe[89ab][0-9a-f]:/.test(normalized)) return true // Link-local fe80::/10
+    if (/^ff[0-9a-f]{2}:/.test(normalized)) return true // Multicast ff00::/8
+    return false
+  }
+  return true
+}
+
+const isPrivateHost = (hostname: string): boolean => {
+  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal')) return true
+  if (isIP(h)) return isPrivateIp(h)
+  return false
+}
+
+const validatePublicUrl = async (rawUrl: string): Promise<URL> => {
+  let parsed: URL
+  try {
+    parsed = new URL(rawUrl)
+  } catch {
+    throw new Error('Invalid URL')
+  }
+  if (parsed.protocol !== 'https:') throw new Error('URL must start with https://')
+  if (isPrivateHost(parsed.hostname)) throw new Error('Private or local URLs are not allowed')
+  const records = await lookup(parsed.hostname, { all: true }).catch(() => [])
+  if (records.length === 0) throw new Error('Could not resolve skill host')
+  for (const record of records) {
+    if (isPrivateIp(record.address)) {
+      throw new Error('Private or local IP addresses are not allowed')
+    }
+  }
+  return parsed
+}
+
+const readBoundedText = async (res: Response, maxBytes: number): Promise<string> => {
+  const contentLength = Number(res.headers.get('content-length') || '0')
+  if (contentLength > maxBytes) {
+    throw new Error(`Skill file exceeds maximum size (${Math.round(maxBytes / 1024)} KB)`)
+  }
+  if (!res.body) return ''
+  const reader = res.body.getReader()
+  const chunks: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    if (!value) continue
+    total += value.byteLength
+    if (total > maxBytes) {
+      await reader.cancel()
+      throw new Error(`Skill file exceeds maximum size (${Math.round(maxBytes / 1024)} KB)`)
+    }
+    chunks.push(value)
+  }
+  const merged = new Uint8Array(total)
+  let offset = 0
+  for (const chunk of chunks) {
+    merged.set(chunk, offset)
+    offset += chunk.byteLength
+  }
+  return new TextDecoder().decode(merged)
+}
+
+export const fetchSafeSkillText = async (
+  rawUrl: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<string> => {
+  let currentUrl = rawUrl
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const parsed = await validatePublicUrl(currentUrl)
+    const res = await fetchImpl(parsed.toString(), {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+    })
+    if (res.status >= 300 && res.status < 400) {
+      const location = res.headers.get('location')
+      if (!location || hop === MAX_REDIRECTS) {
+        throw new Error('Too many redirects while fetching skill')
+      }
+      currentUrl = new URL(location, parsed).toString()
+      continue
+    }
+    if (!res.ok) throw new Error(`Failed to fetch skill (${res.status})`)
+    return readBoundedText(res, MAX_SKILL_BYTES)
+  }
+  throw new Error('Too many redirects while fetching skill')
 }
 
 export const listDesignSkills = (
@@ -439,10 +597,23 @@ export const listDesignSkills = (
   return { installed, curated }
 }
 
+const ensureSafeSkillDir = (name: string, root: string): string => {
+  if (!VALID_SKILL_NAME.test(name)) throw new Error('Invalid skill name')
+  const base = skillsDir(root)
+  if (!isInsideRoot(base, root, false)) {
+    throw new Error('Skills directory escapes project root')
+  }
+  const targetDir = join(base, name)
+  if (!isInsideRoot(targetDir, root, false)) {
+    throw new Error('Skill target escapes project root')
+  }
+  return targetDir
+}
+
 export const installCuratedSkill = (id: string, root: string = projectRoot()): InstalledSkill => {
   const item = CURATED_SKILL_CATALOG.find((s) => s.id === id)
   if (!item) throw new Error(`Unknown curated skill: ${id}`)
-  const targetDir = join(skillsDir(root), item.id)
+  const targetDir = ensureSafeSkillDir(item.id, root)
   mkdirSync(targetDir, { recursive: true })
   writeFileSync(join(targetDir, 'SKILL.md'), item.content, 'utf8')
   return {
@@ -467,24 +638,6 @@ const toRawSkillUrl = (input: string): string => {
   return trimmed
 }
 
-const isPrivateHost = (hostname: string): boolean => {
-  const h = hostname.toLowerCase().replace(/^\[|\]$/g, '')
-  if (h === 'localhost' || h === '::1' || h === '0.0.0.0' || h.endsWith('.local')) return true
-  if (/^127\./.test(h) || /^10\./.test(h) || /^192\.168\./.test(h) || /^169\.254\./.test(h)) {
-    return true
-  }
-  const m172 = /^172\.(\d+)\./.exec(h)
-  if (m172 && Number(m172[1]) >= 16 && Number(m172[1]) <= 31) return true
-  return false
-}
-
-const isInsideRoot = (candidate: string, root: string): boolean => {
-  const realRoot = existsSync(root) ? realpathSync(root) : resolve(root)
-  const realCandidate = existsSync(candidate) ? realpathSync(candidate) : resolve(candidate)
-  const rel = relative(realRoot, realCandidate)
-  return rel !== '' && !rel.startsWith('..') && !isAbsolute(rel)
-}
-
 export const importDesignSkill = async (
   input: { mode: 'url' | 'local' | 'paste'; value: string; name?: string | undefined },
   root: string = projectRoot(),
@@ -498,28 +651,22 @@ export const importDesignSkill = async (
   } else if (input.mode === 'local') {
     const resolved = resolve(root, input.value.trim())
     if (!existsSync(resolved)) throw new Error('Local path not found')
-    if (!isInsideRoot(resolved, root)) throw new Error('Local path must stay inside project root')
     const stat = statSync(resolved)
+    if (!isInsideRoot(resolved, root, stat.isDirectory())) {
+      throw new Error('Local path must stay inside project root')
+    }
     const file = stat.isDirectory() ? join(resolved, 'SKILL.md') : resolved
     if (!existsSync(file)) throw new Error('SKILL.md not found at local path')
-    if (!isInsideRoot(file, root)) throw new Error('Skill file must stay inside project root')
+    if (!isInsideRoot(file, root, false)) {
+      throw new Error('Skill file must stay inside project root')
+    }
     content = readFileSync(file, 'utf8')
     if (!inferredName) {
       inferredName = stat.isDirectory() ? basename(resolved) : basename(resolved, '.md')
     }
   } else if (input.mode === 'url') {
     const rawUrl = toRawSkillUrl(input.value)
-    let parsed: URL
-    try {
-      parsed = new URL(rawUrl)
-    } catch {
-      throw new Error('Invalid URL')
-    }
-    if (parsed.protocol !== 'https:') throw new Error('URL must start with https://')
-    if (isPrivateHost(parsed.hostname)) throw new Error('Private or local URLs are not allowed')
-    const res = await fetch(parsed.toString())
-    if (!res.ok) throw new Error(`Failed to fetch skill (${res.status})`)
-    content = await res.text()
+    content = await fetchSafeSkillText(rawUrl)
     if (!inferredName) {
       const parts = rawUrl.replace(/\/SKILL\.md$/i, '').split('/').filter(Boolean)
       inferredName = parts[parts.length - 1] ?? ''
@@ -528,9 +675,7 @@ export const importDesignSkill = async (
 
   const meta = parseSkillFrontmatter(content)
   const slug = slugifyId(meta.name || inferredName || 'custom-skill')
-  if (!VALID_SKILL_NAME.test(slug)) throw new Error('Invalid skill name')
-
-  const targetDir = join(skillsDir(root), slug)
+  const targetDir = ensureSafeSkillDir(slug, root)
   mkdirSync(targetDir, { recursive: true })
   writeFileSync(join(targetDir, 'SKILL.md'), `${content.trim()}\n`, 'utf8')
 
@@ -548,7 +693,7 @@ export const removeDesignSkill = (name: string, root: string = projectRoot()): v
   if (name === 'irsim-design' || name === 'irsim-workflow') {
     throw new Error('Cannot remove built-in skill')
   }
-  const targetDir = join(skillsDir(root), name)
+  const targetDir = ensureSafeSkillDir(name, root)
   if (existsSync(targetDir)) {
     rmSync(targetDir, { recursive: true, force: true })
   }
