@@ -223,6 +223,12 @@ function Groups({ pages, onOpenSettings }: { pages: PageSummary[]; onOpenSetting
             onPick={session.pick}
           />
         </div>
+        <Link
+          href="/design-system"
+          className="inline-flex h-8.5 items-center rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground hover:bg-accent"
+        >
+          Design system
+        </Link>
         <Button variant="secondary" size="sm" onClick={onOpenSettings} className="h-8.5 px-3 text-[13px]">
           Settings
         </Button>
@@ -253,6 +259,27 @@ function Groups({ pages, onOpenSettings }: { pages: PageSummary[]; onOpenSetting
         </GroupSortable>
         <section>
           {grouped ? <UngroupedHeader count={state.loose.length} /> : null}
+          {!grouped && !empty ? (
+            <div className="mb-4 grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-4">
+              <Link
+                href="/design-system"
+                className="flex flex-col gap-3 rounded-xl border border-border-strong bg-card p-4 hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                <span className="flex items-center gap-2">
+                  <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-sm text-foreground">
+                    ❖
+                  </span>
+                  <span className="text-lg font-medium text-foreground">Design system</span>
+                </span>
+                <span className="text-xs text-muted-foreground">Components, rules &amp; design skills</span>
+                <span className="flex flex-wrap gap-1.5">
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Components</span>
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Rules</span>
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Skills</span>
+                </span>
+              </Link>
+            </div>
+          ) : null}
           <Cards ids={state.loose} group={null} byId={byId} store={store} />
         </section>
       </PageGroupsDnd>

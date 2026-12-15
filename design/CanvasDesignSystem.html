@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>Design system: components</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<board>
+<helmet>
+<style>
+body{margin:0}
+.cv-root{--pick:#14161a;--background:#ffffff;--foreground:#14161a;--card:#ffffff;--popover:#ffffff;--popover-foreground:#14161a;--secondary:#f4f4f2;--muted:#efefeb;--muted-foreground:#5a606b;--accent:#f4f4f2;--border:#e4e4e0;--border-strong:#d6d7d2;--device:#14161a;--device-edge:#d6d7d2;--primary:#14161a;--primary-foreground:#ffffff;--destructive:#9a2a1a;--destructive-tint:#fbe9e6;--success:#e3f1e8;--success-foreground:#1b6b3a;--warning:#fdf0e2;--warning-foreground:#8a4a0b;--info:#e8f0fb;--info-foreground:#1e4e8c;--rented:#f1ecfa;--rented-foreground:#4f2d8a;--highlight:#f2a33a;--shell:#efefed;--surface:#fafaf8;--input:#8a8f98;--ring:#14161a}
+.cv-root.dark{--pick:#14161a;--background:#111214;--foreground:#ecece8;--card:#1a1b1e;--popover:#1a1b1e;--popover-foreground:#ecece8;--secondary:#26272b;--muted:#26272b;--muted-foreground:#a3a7ae;--accent:#26272b;--border:#2d2e33;--border-strong:#3b3c42;--device:#14161a;--device-edge:#3b3c42;--primary:#ecece8;--primary-foreground:#14161a;--destructive:#ff8f80;--destructive-tint:#3b1814;--success:#15301f;--success-foreground:#86d6a6;--warning:#3b2a14;--warning-foreground:#f3b66f;--info:#14263e;--info-foreground:#93bcf0;--rented:#2a1f3d;--rented-foreground:#c4a7f5;--highlight:#f2a33a;--shell:#0b0c0d;--surface:#121315;--input:#666b74;--ring:#ecece8}
+</style>
+</helmet>
+<div dir="ltr" lang="en" class="cv-root {{themeClass}}" style="position: relative; width: 100%; min-height: 100vh; background: var(--surface); font-family: system-ui, sans-serif; color: var(--foreground); font-size: 14px; box-sizing: border-box;">
+<main style="box-sizing: border-box; max-width: 1120px; margin: 0 auto; padding: 28px 32px;">
+
+<!-- Top header bar -->
+<div style="display: flex; align-items: center; gap: 12px; margin: 0 0 20px;">
+<a href="#" style="display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); color: var(--muted-foreground); text-decoration: none; font-size: 13px; font-weight: 500;">← Pages</a>
+<div style="min-width: 0;">
+<h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600;">Design system</h1>
+</div>
+<div style="flex: 1;"></div>
+<div style="flex-shrink: 0; width: 240px; --cv-h: 0px; --cv-pad: 0px; --cv-bg: transparent;"><import name="CanvasSession" theme="{{theme}}" state="active" size="compact" hint-size="240px,32px"></import></div>
+<button type="button" style="height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Settings</button>
+</div>
+
+<!-- Tab bar + primary action -->
+<div style="display: flex; align-items: center; gap: 12px; margin: 0 0 20px; padding-bottom: 12px; border-bottom: 1px solid var(--border);">
+<div role="tablist" style="display: inline-flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 10px; background: var(--muted);">
+<sc-for list="{{tabs}}" as="item">
+<button type="button" role="tab" style="display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 0; border-radius: 7px; background: {{item.bg}}; color: {{item.color}}; font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; box-shadow: {{item.shadow}};">
+<span>{{item.label}}</span>
+<span style="display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 999px; background: {{item.badgeBg}}; color: {{item.badgeColor}}; font-size: 11px; font-weight: 600;">{{item.count}}</span>
+</button>
+</sc-for>
+</div>
+<div style="flex: 1;"></div>
+<sc-if value="{{isComponents}}" hint-placeholder-val="{{true}}">
+<button type="button" style="height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Audit duplicates</button>
+<button type="button" style="height: 34px; padding: 0 14px; border: 1px solid var(--primary); border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">+ New component</button>
+</sc-if>
+<sc-if value="{{isRules}}" hint-placeholder-val="{{false}}">
+<button type="button" style="height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Run check</button>
+<button type="button" style="height: 34px; padding: 0 14px; border: 1px solid var(--primary); border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">+ Add rule</button>
+</sc-if>
+<sc-if value="{{isSkills}}" hint-placeholder-val="{{false}}">
+<button type="button" style="height: 34px; padding: 0 14px; border: 1px solid var(--primary); border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Import skill</button>
+</sc-if>
+</div>
+
+<!-- COMPONENTS TAB -->
+<sc-if value="{{isComponents}}" hint-placeholder-val="{{true}}">
+<sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 64px 24px; border: 1px dashed var(--border-strong); border-radius: 14px; background: var(--card);">
+<div style="display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin-bottom: 14px; border-radius: 12px; background: var(--muted); color: var(--foreground); font-size: 20px;">❖</div>
+<div style="font-size: 16px; font-weight: 600; margin-bottom: 6px;">No reusable components yet</div>
+<div style="max-width: 440px; font-size: 13px; line-height: 20px; color: var(--muted-foreground); margin-bottom: 20px;">Draw repeated UI elements like status pills, badges, and headers once as component boards, then import them across screens so every board stays in sync.</div>
+<div style="display: flex; align-items: center; gap: 10px;">
+<button type="button" style="height: 36px; padding: 0 14px; border: 1px solid var(--primary); border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Extract repeated elements with agent</button>
+<button type="button" style="height: 36px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">+ New component</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{hasComponents}}" hint-placeholder-val="{{true}}">
+<!-- Reuse callout -->
+<div style="display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--info); color: var(--info-foreground); font-size: 13px;">
+<span style="font-weight: 600;">Component library</span>
+<span style="flex: 1;">Draw shared elements once and import them via <code style="padding: 1px 5px; border-radius: 4px; background: var(--card); color: var(--foreground); font-size: 12px;">&lt;import name="..."&gt;</code>. 6 components · 19 imports across 4 pages.</span>
+<span style="padding: 2px 8px; border-radius: 999px; background: var(--warning); color: var(--warning-foreground); font-size: 12px; font-weight: 500;">1 unused</span>
+</div>
+
+<!-- Filter row -->
+<div style="display: flex; align-items: center; gap: 8px; margin: 0 0 16px;">
+<input type="text" readonly value="" placeholder="Filter components..." style="width: 240px; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 13px; box-sizing: border-box;">
+<div style="display: flex; align-items: center; gap: 6px;">
+<span style="padding: 5px 10px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 500;">All (6)</span>
+<span style="padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; font-weight: 500;">Primitives (3)</span>
+<span style="padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; font-weight: 500;">Navigation (2)</span>
+<span style="padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; font-weight: 500;">Overlays (1)</span>
+</div>
+</div>
+
+<!-- Component cards grid -->
+<div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px;">
+<sc-for list="{{components}}" as="item">
+<div style="display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: hidden;">
+<div style="display: flex; align-items: center; justify-content: center; height: 96px; padding: 12px; background: var(--shell); border-bottom: 1px solid var(--border); box-sizing: border-box;">
+<div style="display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font-size: 12px; font-weight: 500;">{{item.preview}}</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 12px 14px;">
+<div style="display: flex; align-items: center; gap: 8px;">
+<div style="flex: 1; min-width: 0;">
+<div style="font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{item.title}}</div>
+<div style="font-size: 12px; color: var(--muted-foreground);">{{item.file}}</div>
+</div>
+<span style="flex-shrink: 0; padding: 2px 8px; border-radius: 999px; background: {{item.usageBg}}; color: {{item.usageColor}}; font-size: 11px; font-weight: 600;">{{item.usage}}</span>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 4px;">
+<span style="padding: 2px 6px; border-radius: 6px; background: var(--muted); color: var(--muted-foreground); font-size: 11px;">{{item.category}}</span>
+<span style="padding: 2px 6px; border-radius: 6px; background: var(--muted); color: var(--muted-foreground); font-size: 11px;">{{item.props}}</span>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; padding-top: 6px; border-top: 1px solid var(--border);">
+<button type="button" style="flex: 1; height: 28px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--card); color: var(--foreground); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;">Open board</button>
+<button type="button" style="flex: 1; height: 28px; border: 1px solid var(--border); border-radius: 7px; background: var(--secondary); color: var(--foreground); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;">Copy import</button>
+</div>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+</sc-if>
+
+<!-- RULES TAB -->
+<sc-if value="{{isRules}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 10px; margin: 0 0 16px;">
+<div style="display: flex; align-items: center; gap: 6px;">
+<span style="padding: 5px 10px; border-radius: 999px; background: var(--primary); color: var(--primary-foreground); font-size: 12px; font-weight: 500;">All (5)</span>
+<span style="padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; font-weight: 500;">Components</span>
+<span style="padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; font-weight: 500;">Tokens</span>
+<span style="padding: 5px 10px; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--muted-foreground); font-size: 12px; font-weight: 500;">Visual identity</span>
+</div>
+<div style="flex: 1;"></div>
+<span style="padding: 4px 10px; border-radius: 999px; background: var(--success); color: var(--success-foreground); font-size: 12px; font-weight: 500;">4 passing</span>
+<span style="padding: 4px 10px; border-radius: 999px; background: var(--warning); color: var(--warning-foreground); font-size: 12px; font-weight: 500;">1 warning</span>
+</div>
+
+<div style="display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: hidden;">
+<sc-for list="{{rules}}" as="item">
+<div style="display: flex; align-items: flex-start; gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--border);">
+<div style="display: inline-flex; align-items: center; width: 32px; height: 18px; margin-top: 2px; padding: 2px; border-radius: 999px; background: {{item.toggleBg}}; box-sizing: border-box; flex-shrink: 0;">
+<span style="width: 14px; height: 14px; border-radius: 50%; background: var(--card); margin-left: {{item.toggleLeft}};"></span>
+</div>
+<div style="flex: 1; min-width: 0;">
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+<span style="font-size: 14px; font-weight: 600;">{{item.title}}</span>
+<span style="padding: 2px 7px; border-radius: 6px; background: var(--muted); color: var(--muted-foreground); font-size: 11px; font-weight: 500;">{{item.category}}</span>
+<span style="padding: 2px 7px; border-radius: 6px; background: {{item.sevBg}}; color: {{item.sevColor}}; font-size: 11px; font-weight: 600;">{{item.severity}}</span>
+<span style="padding: 2px 7px; border-radius: 6px; background: var(--secondary); color: var(--muted-foreground); font-size: 11px;">{{item.mode}}</span>
+</div>
+<div style="margin-top: 4px; font-size: 13px; color: var(--muted-foreground); line-height: 18px;">{{item.description}}</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-shrink: 0;">
+<span style="padding: 3px 8px; border-radius: 999px; background: {{item.statusBg}}; color: {{item.statusColor}}; font-size: 11px; font-weight: 600;">{{item.status}}</span>
+<button type="button" style="height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--card); color: var(--foreground); font: inherit; font-size: 12px; cursor: pointer;">Edit</button>
+</div>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<!-- SKILLS TAB -->
+<sc-if value="{{isSkills}}" hint-placeholder-val="{{false}}">
+<div style="margin: 0 0 22px;">
+<div style="display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px;">
+<div style="font-size: 13px; font-weight: 600; color: var(--muted-foreground);">Installed design skills (3)</div>
+<div style="font-size: 12px; color: var(--muted-foreground);">Loaded automatically by connected coding agents</div>
+</div>
+<div style="display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 12px; background: var(--card); overflow: hidden;">
+<sc-for list="{{installedSkills}}" as="item">
+<div style="display: flex; align-items: center; gap: 14px; padding: 12px 16px; border-bottom: 1px solid var(--border);">
+<div style="flex: 1; min-width: 0;">
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 14px; font-weight: 600;">{{item.name}}</span>
+<span style="padding: 2px 7px; border-radius: 6px; background: var(--muted); color: var(--muted-foreground); font-size: 11px; font-weight: 500;">{{item.source}}</span>
+</div>
+<div style="margin-top: 2px; font-size: 12px; color: var(--muted-foreground);">{{item.description}}</div>
+</div>
+<span style="padding: 3px 8px; border-radius: 999px; background: var(--success); color: var(--success-foreground); font-size: 11px; font-weight: 600;">Active</span>
+<button type="button" style="height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 7px; background: var(--card); color: var(--foreground); font: inherit; font-size: 12px; cursor: pointer;">{{item.action}}</button>
+</div>
+</sc-for>
+</div>
+</div>
+
+<div>
+<div style="display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px;">
+<div style="font-size: 13px; font-weight: 600; color: var(--muted-foreground);">Curated public design skills</div>
+<div style="font-size: 12px; color: var(--muted-foreground);">One-click install into your project</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px;">
+<sc-for list="{{curatedSkills}}" as="item">
+<div style="display: flex; flex-direction: column; gap: 8px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--card);">
+<div style="display: flex; align-items: flex-start; gap: 10px;">
+<div style="flex: 1; min-width: 0;">
+<div style="font-size: 14px; font-weight: 600;">{{item.title}}</div>
+<div style="font-size: 12px; color: var(--muted-foreground);">{{item.repo}}</div>
+</div>
+<button type="button" style="height: 28px; padding: 0 12px; border: 1px solid {{item.btnBorder}}; border-radius: 7px; background: {{item.btnBg}}; color: {{item.btnColor}}; font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;">{{item.btnLabel}}</button>
+</div>
+<div style="font-size: 12px; line-height: 18px; color: var(--muted-foreground);">{{item.description}}</div>
+</div>
+</sc-for>
+</div>
+</div>
+</sc-if>
+
+</main>
+
+<!-- ADD RULE MODAL -->
+<sc-if value="{{showAddRule}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,22,26,0.36); padding: 24px; box-sizing: border-box;">
+<div role="dialog" aria-modal="true" aria-label="Add design system rule" style="width: 520px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: 0 14px 36px rgba(20,22,26,0.18); overflow: hidden;">
+<div style="display: flex; align-items: center; height: 50px; padding: 0 16px; border-bottom: 1px solid var(--border);">
+<span style="flex: 1; font-size: 15px; font-weight: 600;">Add design system rule</span>
+<button type="button" aria-label="Close" style="width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--muted-foreground); font-size: 18px; cursor: pointer;">×</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 16px;">
+<div>
+<div style="margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--muted-foreground);">Rule title</div>
+<input type="text" readonly value="Use StatusPill component for status badges" style="width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--background); color: var(--foreground); font: inherit; font-size: 13px; box-sizing: border-box;">
+</div>
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+<div>
+<div style="margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--muted-foreground);">Category</div>
+<div style="display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--background); font-size: 13px;"><span>Components</span><span style="color: var(--muted-foreground);">▾</span></div>
+</div>
+<div>
+<div style="margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--muted-foreground);">Severity</div>
+<div style="display: flex; align-items: center; justify-content: space-between; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--background); font-size: 13px;"><span>Warning</span><span style="color: var(--muted-foreground);">▾</span></div>
+</div>
+</div>
+<div>
+<div style="margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--muted-foreground);">Enforcement</div>
+<div style="display: flex; gap: 8px;">
+<span style="flex: 1; text-align: center; padding: 7px 10px; border: 1px solid var(--primary); border-radius: 8px; background: var(--secondary); font-size: 12px; font-weight: 600;">Agent guidance + lint</span>
+<span style="flex: 1; text-align: center; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--background); color: var(--muted-foreground); font-size: 12px;">Agent guidance only</span>
+</div>
+</div>
+<div>
+<div style="margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--muted-foreground);">Rule instructions</div>
+<div style="padding: 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--background); font-size: 13px; line-height: 19px; color: var(--foreground);">Always import StatusPill instead of drawing inline rounded pill spans for integration or workflow states.</div>
+</div>
+</div>
+<div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); background: var(--surface);">
+<button type="button" style="height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Cancel</button>
+<button type="button" style="height: 34px; padding: 0 14px; border: 1px solid var(--primary); border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Save rule</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+<!-- IMPORT SKILL MODAL -->
+<sc-if value="{{showImportSkill}}" hint-placeholder-val="{{false}}">
+<div style="position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(20,22,26,0.36); padding: 24px; box-sizing: border-box;">
+<div role="dialog" aria-modal="true" aria-label="Import design skill" style="width: 520px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); box-shadow: 0 14px 36px rgba(20,22,26,0.18); overflow: hidden;">
+<div style="display: flex; align-items: center; height: 50px; padding: 0 16px; border-bottom: 1px solid var(--border);">
+<span style="flex: 1; font-size: 15px; font-weight: 600;">Import design skill</span>
+<button type="button" aria-label="Close" style="width: 28px; height: 28px; border: 0; border-radius: 8px; background: transparent; color: var(--muted-foreground); font-size: 18px; cursor: pointer;">×</button>
+</div>
+<div style="display: flex; flex-direction: column; gap: 14px; padding: 16px;">
+<div style="display: flex; gap: 4px; padding: 3px; border: 1px solid var(--border); border-radius: 9px; background: var(--muted);">
+<span style="flex: 1; text-align: center; padding: 6px 8px; border-radius: 6px; background: var(--card); font-size: 12px; font-weight: 600;">GitHub / URL</span>
+<span style="flex: 1; text-align: center; padding: 6px 8px; border-radius: 6px; color: var(--muted-foreground); font-size: 12px; font-weight: 500;">Local folder</span>
+<span style="flex: 1; text-align: center; padding: 6px 8px; border-radius: 6px; color: var(--muted-foreground); font-size: 12px; font-weight: 500;">Paste SKILL.md</span>
+</div>
+<div>
+<div style="margin-bottom: 6px; font-size: 12px; font-weight: 600; color: var(--muted-foreground);">Repository or skill URL</div>
+<input type="text" readonly value="https://github.com/org/design-skills/tree/main/ui-craft" style="width: 100%; height: 34px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--background); color: var(--foreground); font: inherit; font-size: 13px; box-sizing: border-box;">
+</div>
+<div style="padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface);">
+<div style="display: flex; align-items: center; gap: 8px;">
+<span style="font-size: 13px; font-weight: 600;">ui-craft</span>
+<span style="padding: 2px 7px; border-radius: 999px; background: var(--success); color: var(--success-foreground); font-size: 11px; font-weight: 600;">SKILL.md found</span>
+</div>
+<div style="margin-top: 4px; font-size: 12px; color: var(--muted-foreground); line-height: 18px;">Spacing rhythm, typographic hierarchy, and anti-slop visual polish checks for UI boards.</div>
+</div>
+</div>
+<div style="display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--border); background: var(--surface);">
+<button type="button" style="height: 34px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Cancel</button>
+<button type="button" style="height: 34px; padding: 0 14px; border: 1px solid var(--primary); border-radius: 8px; background: var(--primary); color: var(--primary-foreground); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;">Import skill</button>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</board>
+<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"tab":{"editor":"enum","default":"components","options":["components","rules","skills"]},"modal":{"editor":"enum","default":"none","options":["none","add-rule","import-skill"]},"empty":{"editor":"enum","default":"no","options":["no","yes"]},"$preview":{"width":1120,"height":820}}'>
+class Component extends BoardLogic {
+  renderVals() {
+    const tab = this.props.tab || 'components'
+    const modal = this.props.modal || 'none'
+    const isEmpty = this.props.empty === 'yes'
+    const tabs = [
+      { id: 'components', label: 'Components', count: isEmpty ? '0' : '6' },
+      { id: 'rules', label: 'Rules', count: '5' },
+      { id: 'skills', label: 'Skills', count: '3' },
+    ].map((t) => {
+      const active = t.id === tab
+      return {
+        label: t.label,
+        count: t.count,
+        bg: active ? 'var(--card)' : 'transparent',
+        color: active ? 'var(--foreground)' : 'var(--muted-foreground)',
+        shadow: active ? '0 1px 2px rgba(20,22,26,0.08)' : 'none',
+        badgeBg: active ? 'var(--muted)' : 'var(--secondary)',
+        badgeColor: active ? 'var(--foreground)' : 'var(--muted-foreground)',
+      }
+    })
+
+    const components = [
+      { title: 'StatusPill', file: 'StatusPill.html', preview: '● Active', usage: 'Used by 6', usageBg: 'var(--success)', usageColor: 'var(--success-foreground)', category: 'Primitives', props: 'tone, label, theme' },
+      { title: 'IntegrationBadge', file: 'IntegrationBadge.html', preview: '◆ GitHub', usage: 'Used by 5', usageBg: 'var(--success)', usageColor: 'var(--success-foreground)', category: 'Primitives', props: 'provider, state' },
+      { title: 'AppTopBar', file: 'AppTopBar.html', preview: '≡ Search · Actions', usage: 'Used by 4', usageBg: 'var(--success)', usageColor: 'var(--success-foreground)', category: 'Navigation', props: 'title, session' },
+      { title: 'ConfirmDialog', file: 'ConfirmDialog.html', preview: 'Dialog · Confirm', usage: 'Used by 2', usageBg: 'var(--info)', usageColor: 'var(--info-foreground)', category: 'Overlays', props: 'title, destructive' },
+      { title: 'SidebarNav', file: 'SidebarNav.html', preview: '▤ Pages · Sections', usage: 'Used by 2', usageBg: 'var(--info)', usageColor: 'var(--info-foreground)', category: 'Navigation', props: 'active, collapsed' },
+      { title: 'MetricCard', file: 'MetricCard.html', preview: '98.4% ↑', usage: 'Unused', usageBg: 'var(--warning)', usageColor: 'var(--warning-foreground)', category: 'Primitives', props: 'label, value, delta' },
+    ]
+
+    const rules = [
+      { title: 'Reuse repeated UI elements as components', category: 'Components', severity: 'Warning', sevBg: 'var(--warning)', sevColor: 'var(--warning-foreground)', mode: 'Agent + lint', description: 'Extract UI elements repeated across 2 or more boards into a component board and import it instead of duplicating markup.', status: '1 warning', statusBg: 'var(--warning)', statusColor: 'var(--warning-foreground)', toggleBg: 'var(--primary)', toggleLeft: '14px' },
+      { title: 'Use design tokens only', category: 'Tokens', severity: 'Error', sevBg: 'var(--destructive-tint)', sevColor: 'var(--destructive)', mode: 'Auto-lint', description: 'Boards must reference var(--token) from the project token sheet rather than hard-coded hex colors or arbitrary radii.', status: 'Passing', statusBg: 'var(--success)', statusColor: 'var(--success-foreground)', toggleBg: 'var(--primary)', toggleLeft: '14px' },
+      { title: 'Support light and dark themes', category: 'Tokens', severity: 'Error', sevBg: 'var(--destructive-tint)', sevColor: 'var(--destructive)', mode: 'Auto-lint', description: 'Every board exposes a theme prop (light or dark) and passes theme="{{theme}}" to imported components.', status: 'Passing', statusBg: 'var(--success)', statusColor: 'var(--success-foreground)', toggleBg: 'var(--primary)', toggleLeft: '14px' },
+      { title: 'No decorative slop or ungrounded gradients', category: 'Visual identity', severity: 'Guidance', sevBg: 'var(--info)', sevColor: 'var(--info-foreground)', mode: 'Agent rule', description: 'Keep surfaces calm, use consistent 1px borders and restrained elevation, and avoid generic rainbow gradients.', status: 'Passing', statusBg: 'var(--success)', statusColor: 'var(--success-foreground)', toggleBg: 'var(--primary)', toggleLeft: '14px' },
+      { title: 'Keep frame content within preview bounds', category: 'Layout', severity: 'Warning', sevBg: 'var(--warning)', sevColor: 'var(--warning-foreground)', mode: 'Auto-lint', description: 'Rendered board content should fit its $preview dimensions without horizontal or vertical clipping.', status: 'Passing', statusBg: 'var(--success)', statusColor: 'var(--success-foreground)', toggleBg: 'var(--border-strong)', toggleLeft: '0px' },
+    ]
+
+    const installedSkills = [
+      { name: 'irsim-design', source: 'Built-in', description: 'Board file format, component imports, tokens, and canvas.json layout rules.', action: 'View' },
+      { name: 'irsim-workflow', source: 'Built-in', description: 'Design-first workflow: update boards, check screenshots, confirm, then implement.', action: 'View' },
+      { name: 'anti-slop-ui', source: 'Curated', description: 'Visual identity craft, spacing discipline, and restraint guidelines for generated UI.', action: 'Remove' },
+    ]
+
+    const curatedSkills = [
+      { title: 'Anti-Slop UI Craft', repo: 'curated/anti-slop-ui', description: 'Eliminate generic AI-looking UI patterns with crisp hierarchy, typography, and surface discipline.', btnLabel: 'Installed', btnBg: 'var(--secondary)', btnColor: 'var(--muted-foreground)', btnBorder: 'var(--border)' },
+      { title: 'Accessibility (WCAG AA)', repo: 'curated/a11y-wcag-aa', description: 'Contrast ratios, focus rings, semantic landmarks, and keyboard-first interactive states.', btnLabel: 'Install', btnBg: 'var(--primary)', btnColor: 'var(--primary-foreground)', btnBorder: 'var(--primary)' },
+      { title: 'Component Library Patterns', repo: 'curated/component-library', description: 'Guidelines for designing composable, prop-driven component boards and avoiding duplication.', btnLabel: 'Install', btnBg: 'var(--primary)', btnColor: 'var(--primary-foreground)', btnBorder: 'var(--primary)' },
+      { title: 'Responsive Breakpoints', repo: 'curated/responsive-layout', description: 'Desktop, tablet, and mobile layout rules with clean state boards for each viewport.', btnLabel: 'Install', btnBg: 'var(--primary)', btnColor: 'var(--primary-foreground)', btnBorder: 'var(--primary)' },
+    ]
+
+    return {
+      theme: this.props.theme || 'light',
+      themeClass: this.props.theme === 'dark' ? 'dark' : '',
+      tabs,
+      isComponents: tab === 'components',
+      isRules: tab === 'rules',
+      isSkills: tab === 'skills',
+      isEmpty,
+      hasComponents: !isEmpty,
+      components,
+      rules,
+      installedSkills,
+      curatedSkills,
+      showAddRule: modal === 'add-rule',
+      showImportSkill: modal === 'import-skill',
+    }
+  }
+}
+</script>
+</body>
+</html>

@@ -169,6 +169,11 @@
         {
           "id": "agent-composer",
           "title": "Agent composer"
+        },
+        {
+          "id": "design-system",
+          "title": "Design system",
+          "color": "purple"
         }
       ],
       "boards": [
@@ -1620,6 +1625,60 @@
           "width": 768,
           "height": 1024,
           "section": "app-screens-responsive"
+        },
+        {
+          "name": "CanvasDesignSystem",
+          "title": "Design system: components",
+          "x": 64,
+          "y": 29332,
+          "width": 1120,
+          "height": 820,
+          "section": "design-system"
+        },
+        {
+          "name": "CanvasDesignSystemEmpty",
+          "title": "Design system: empty",
+          "x": 1264,
+          "y": 29332,
+          "width": 1120,
+          "height": 820,
+          "section": "design-system"
+        },
+        {
+          "name": "CanvasDesignSystemRules",
+          "title": "Design system: rules",
+          "x": 2464,
+          "y": 29332,
+          "width": 1120,
+          "height": 820,
+          "section": "design-system"
+        },
+        {
+          "name": "CanvasDesignSystemAddRule",
+          "title": "Design system: add rule",
+          "x": 3664,
+          "y": 29332,
+          "width": 1120,
+          "height": 820,
+          "section": "design-system"
+        },
+        {
+          "name": "CanvasDesignSystemSkills",
+          "title": "Design system: skills",
+          "x": 4864,
+          "y": 29332,
+          "width": 1120,
+          "height": 820,
+          "section": "design-system"
+        },
+        {
+          "name": "CanvasDesignSystemImportSkill",
+          "title": "Design system: import skill",
+          "x": 6064,
+          "y": 29332,
+          "width": 1120,
+          "height": 820,
+          "section": "design-system"
         }
       ]
     },
