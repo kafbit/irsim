@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  closeNarrowDrawers,
+  hasOpenNarrowDrawer,
   isMinimapVisible,
   isNarrowLayout,
   layoutModeForWidth,
@@ -62,5 +64,14 @@ describe('narrow drawer transitions', () => {
     // Close sidebar back to canvas
     const backToCanvas = toggleNarrowSidebar(backToSidebar)
     expect(backToCanvas).toEqual({ sidebarShown: false, inspectorCollapsed: true, panelOpen: false })
+  })
+
+  test('detects open narrow drawers and closes all drawers on Escape', () => {
+    const closed = { sidebarShown: false, inspectorCollapsed: true, panelOpen: false }
+    expect(hasOpenNarrowDrawer(closed)).toBe(false)
+    expect(hasOpenNarrowDrawer({ sidebarShown: true, inspectorCollapsed: true, panelOpen: false })).toBe(true)
+    expect(hasOpenNarrowDrawer({ sidebarShown: false, inspectorCollapsed: false, panelOpen: false })).toBe(true)
+    expect(hasOpenNarrowDrawer({ sidebarShown: false, inspectorCollapsed: true, panelOpen: true })).toBe(true)
+    expect(closeNarrowDrawers()).toEqual(closed)
   })
 })
