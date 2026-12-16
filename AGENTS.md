@@ -24,6 +24,7 @@ That product has no app code in this repository yet, so those boards have no row
 | `canvas/view-controls.tsx`, `canvas/minimap.tsx` | `CanvasZoomBar`, `CanvasZoomBarMenu`, `CanvasZoomBarQueued` (prop `queued`: the count of thumbnails that are rendering) |
 | `canvas/settings-dialog.tsx` (its entry in the More menu of the top bar) | `CanvasTopBarMore` |
 | `canvas/page-index.tsx` (its Settings button) | `CanvasPages` |
+| `canvas/design-system/design-system-page.tsx` | `CanvasDesignSystem`, `CanvasDesignSystemEmpty`, `CanvasDesignSystemAudit`, `CanvasDesignSystemNewComponent`, `CanvasDesignSystemRules`, `CanvasDesignSystemAddRule`, `CanvasDesignSystemSkills`, `CanvasDesignSystemImportSkill` |
 | `canvas/focus-bar.tsx` | `CanvasFocusBar` |
 | `canvas/toast.tsx` | `CanvasToast` |
 | `canvas/search-dialog.tsx` | `CanvasSearch`, `CanvasSearchRecent`, `CanvasSearchEmpty` |
