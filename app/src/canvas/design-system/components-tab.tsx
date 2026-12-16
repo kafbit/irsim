@@ -1,19 +1,90 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ComponentEntry, ComponentsOverview, DuplicateAuditResult } from '../../lib/design-system'
 import { copyPlainText } from '../clipboard'
+
+function ComponentThumb({ name, title, rev }: { name: string; title: string; rev: number }) {
+  const [state, setState] = useState<'pending' | 'ready' | 'failed'>('pending')
+  const [src, setSrc] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+
+  useEffect(() => {
+    let cancelled = false
+    let timer: ReturnType<typeof setTimeout> | null = null
+    let objectUrl: string | null = null
+
+    const load = async () => {
+      try {
+        const res = await fetch(`/api/thumbs/${encodeURIComponent(name)}?r=${rev}&a=${attempt}`, {
+          cache: 'no-store',
+        })
+        if (cancelled) return
+        if (res.status === 202) {
+          setState('pending')
+          timer = setTimeout(() => {
+            if (!cancelled) setAttempt((n) => n + 1)
+          }, 2500)
+          return
+        }
+        if (!res.ok) {
+          setState('failed')
+          return
+        }
+        const blob = await res.blob()
+        if (cancelled) return
+        objectUrl = URL.createObjectURL(blob)
+        setSrc((prev) => {
+          if (prev) URL.revokeObjectURL(prev)
+          return objectUrl
+        })
+        setState('ready')
+      } catch {
+        if (!cancelled) setState('failed')
+      }
+    }
+
+    void load()
+    return () => {
+      cancelled = true
+      if (timer) clearTimeout(timer)
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [name, rev, attempt])
+
+  if (state === 'ready' && src) {
+    return (
+      <img
+        src={src}
+        alt={`${title} preview`}
+        className="max-h-full max-w-full rounded object-contain"
+      />
+    )
+  }
+  if (state === 'failed') {
+    return (
+      <span className="text-xs font-medium text-destructive">Preview unavailable</span>
+    )
+  }
+  return (
+    <span className="animate-pulse text-xs text-muted-foreground motion-reduce:animate-none">
+      Rendering preview…
+    </span>
+  )
+}
 
 export function ComponentsTab({
   data,
   auditResult,
+  thumbRevs,
   onNewComponent,
   onExtractWithAgent,
   onClearAudit,
 }: {
   data: ComponentsOverview | null
   auditResult: DuplicateAuditResult | null
+  thumbRevs: Record<string, number>
   onNewComponent: () => void
   onExtractWithAgent: (customPrompt?: string) => void
   onClearAudit: () => void
@@ -206,14 +277,7 @@ export function ComponentsTab({
               className="flex flex-col overflow-hidden rounded-xl border border-border bg-card"
             >
               <div className="relative flex h-24 items-center justify-center overflow-hidden border-b border-border bg-shell p-3">
-                <img
-                  src={`/api/thumbs/${encodeURIComponent(comp.name)}`}
-                  alt={`${comp.title} preview`}
-                  className="max-h-full max-w-full rounded object-contain"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none'
-                  }}
-                />
+                <ComponentThumb name={comp.name} title={comp.title} rev={thumbRevs[comp.name] ?? 0} />
               </div>
               <div className="flex flex-col gap-2 p-3.5">
                 <div className="flex items-center gap-2">

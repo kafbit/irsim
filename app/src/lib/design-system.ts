@@ -12,7 +12,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs'
-import { request as httpsRequest } from 'node:https'
+import { request as httpsRequest, type RequestOptions } from 'node:https'
 import { isIP } from 'node:net'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { listBoards } from './board-file.mjs'
@@ -540,6 +540,20 @@ const validatePublicUrl = async (
   return { parsed, address: records[0]!.address, family: records[0]!.family }
 }
 
+export const createPinnedLookup =
+  (address: string, family: number) =>
+  (
+    _host: string,
+    opts: unknown,
+    cb: (err: NodeJS.ErrnoException | null, addr: unknown, fam?: number) => void,
+  ): void => {
+    if (opts && typeof opts === 'object' && (opts as { all?: boolean }).all) {
+      cb(null, [{ address, family }])
+    } else {
+      cb(null, address, family)
+    }
+  }
+
 const fetchPinnedHttps = (
   parsed: URL,
   address: string,
@@ -555,13 +569,7 @@ const fetchPinnedHttps = (
         path: `${parsed.pathname}${parsed.search}`,
         method: 'GET',
         servername: parsed.hostname,
-        lookup: (_host, opts, cb) => {
-          if (opts && typeof opts === 'object' && opts.all) {
-            cb(null, [{ address, family }])
-          } else {
-            cb(null, address, family)
-          }
-        },
+        lookup: createPinnedLookup(address, family) as RequestOptions['lookup'],
         timeout: timeoutMs,
       },
       (res) => {
@@ -1026,6 +1034,7 @@ export const readBoundedJson = async (
 export const createComponentBoard = (
   input: { name: string; title?: string | undefined },
   dir: string = designDir(),
+  persistCanvas?: (canvasPath: string, serialized: string) => void,
 ): { name: string; title: string; file: string; pageId: string } => {
   const name = input.name.trim()
   if (!VALID_BOARD_NAME.test(name)) {
@@ -1135,9 +1144,14 @@ export const createComponentBoard = (
   renameSync(tmpBoard, filePath)
 
   try {
-    const tmpCanvas = join(dir, `.canvas.json.${process.pid}.${Date.now()}.tmp`)
-    writeFileSync(tmpCanvas, `${JSON.stringify(raw, null, 2)}\n`, 'utf8')
-    renameSync(tmpCanvas, canvasPath)
+    const serialized = `${JSON.stringify(raw, null, 2)}\n`
+    if (persistCanvas) {
+      persistCanvas(canvasPath, serialized)
+    } else {
+      const tmpCanvas = join(dir, `.canvas.json.${process.pid}.${Date.now()}.tmp`)
+      writeFileSync(tmpCanvas, serialized, 'utf8')
+      renameSync(tmpCanvas, canvasPath)
+    }
   } catch (err) {
     try {
       unlinkSync(filePath)

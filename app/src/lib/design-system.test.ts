@@ -10,6 +10,7 @@ import {
   checkDesignRules,
   computeUsedByMap,
   createComponentBoard,
+  createPinnedLookup,
   DEFAULT_DESIGN_RULES,
   fetchSafeSkillText,
   importDesignSkill,
@@ -379,5 +380,34 @@ describe('design-system', () => {
     )
     expect(bounded.ok).toBe(false)
     if (!bounded.ok) expect(bounded.status).toBe(413)
+  })
+
+  test('createPinnedLookup handles both options.all array and scalar callback shapes', () => {
+    const pinned = createPinnedLookup('93.184.216.34', 4)
+
+    let allResult: unknown = null
+    pinned('example.com', { all: true }, (_err, addr) => {
+      allResult = addr
+    })
+    expect(allResult).toEqual([{ address: '93.184.216.34', family: 4 }])
+
+    let scalarAddr: unknown = null
+    let scalarFam: number | undefined
+    pinned('example.com', {}, (_err, addr, fam) => {
+      scalarAddr = addr
+      scalarFam = fam
+    })
+    expect(scalarAddr).toBe('93.184.216.34')
+    expect(scalarFam).toBe(4)
+  })
+
+  test('createComponentBoard rolls back written HTML if canvas.json persistence fails', () => {
+    const dir = makeTemp()
+    expect(() =>
+      createComponentBoard({ name: 'RollbackCard', title: 'Rollback card' }, dir, () => {
+        throw new Error('simulated disk full')
+      }),
+    ).toThrow('simulated disk full')
+    expect(existsSync(join(dir, 'RollbackCard.html'))).toBe(false)
   })
 })

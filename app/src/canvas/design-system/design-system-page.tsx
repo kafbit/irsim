@@ -16,6 +16,7 @@ import { SessionRow } from '../comments/session-row'
 import { useSession } from '../comments/use-session'
 import { sendAsk } from '../page-requests'
 import { SettingsDialog } from '../settings-dialog'
+import { useThumbs } from '../use-thumbs'
 import { ComponentsTab } from './components-tab'
 import { ImportSkillDialog } from './import-skill-dialog'
 import { NewComponentDialog } from './new-component-dialog'
@@ -29,6 +30,7 @@ export function DesignSystemPage() {
   const [tab, setTab] = useState<TabId>('components')
   const [settingsOpen, setSettingsOpen] = useState(false)
   const session = useSession()
+  const thumbs = useThumbs()
 
   const [componentsData, setComponentsData] = useState<ComponentsOverview | null>(null)
   const [newCompOpen, setNewCompOpen] = useState(false)
@@ -94,6 +96,28 @@ export function DesignSystemPage() {
     void loadRules()
     void loadSkills()
   }, [loadComponents, loadRules, loadSkills])
+
+  useEffect(() => {
+    const source = new EventSource('/api/events')
+    const onThumb = (event: MessageEvent<string>) => {
+      try {
+        const data = JSON.parse(event.data) as { board?: string }
+        if (data.board) thumbs.onThumb(data.board)
+      } catch {
+        // ignore malformed event
+      }
+    }
+    const onBoards = () => {
+      void loadComponents()
+    }
+    source.addEventListener('thumb', onThumb as EventListener)
+    source.addEventListener('boards', onBoards)
+    return () => {
+      source.removeEventListener('thumb', onThumb as EventListener)
+      source.removeEventListener('boards', onBoards)
+      source.close()
+    }
+  }, [thumbs.onThumb, loadComponents])
 
   const handleToggleRule = async (rule: DesignRule) => {
     setErrorBanner(null)
@@ -388,6 +412,7 @@ export function DesignSystemPage() {
             <ComponentsTab
               data={componentsData}
               auditResult={auditResult}
+              thumbRevs={thumbs.revs}
               onNewComponent={() => setNewCompOpen(true)}
               onExtractWithAgent={(p) => void handleExtractWithAgent(p)}
               onClearAudit={() => setAuditResult(null)}
