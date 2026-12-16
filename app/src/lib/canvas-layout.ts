@@ -60,6 +60,12 @@ export type BoardEdit = {
 export const SECTION_COLORS = ['gray', 'blue', 'green', 'amber', 'purple', 'red'] as const
 export type SectionColor = (typeof SECTION_COLORS)[number]
 export const MAX_SECTION_DEPTH = 3
+export type SectionLayout = {
+  mode: 'wrap' | 'grid' | 'free'
+  gap?: number
+  columns?: number
+}
+
 export type SectionEntry = {
   id: string
   title: string
@@ -72,7 +78,7 @@ export type SectionEntry = {
   y?: number | null
   width?: number | null
   height?: number | null
-  layout?: { mode: 'wrap'; gap: number } | null
+  layout?: SectionLayout | null
 }
 export type PageEdit = { title?: string; icon?: string | null }
 export type CanvasEdit = {
@@ -92,7 +98,15 @@ const clean = (entry: SectionEntry): SectionEntry => {
   return {
     ...rest,
     ...(parent ? { parent } : {}),
-    ...(layout ? { layout: { mode: layout.mode, gap: Math.round(layout.gap) } } : {}),
+    ...(layout
+      ? {
+          layout: {
+            mode: layout.mode,
+            ...(layout.gap !== undefined ? { gap: Math.round(layout.gap) } : {}),
+            ...(layout.columns !== undefined ? { columns: Math.round(layout.columns) } : {}),
+          },
+        }
+      : {}),
     ...(color && color !== 'gray' ? { color } : {}),
     ...(stored
       ? {
@@ -125,10 +139,20 @@ export function validateSections(sections: SectionEntry[]): string | null {
       return `section ${entry.id} needs a positive width and height`
     }
     if (entry.layout != null) {
-      const { mode, gap } = entry.layout
-      if (mode !== 'wrap') return `section ${entry.id} has an unknown layout mode`
-      if (typeof gap !== 'number' || !Number.isFinite(gap) || gap < 0 || gap > 400) {
-        return `the layout gap of section ${entry.id} must be a number from 0 to 400`
+      const { mode, gap, columns } = entry.layout
+      if (mode !== 'wrap' && mode !== 'grid' && mode !== 'free') {
+        return `section ${entry.id} has an unknown layout mode`
+      }
+      if (mode === 'wrap' || gap !== undefined) {
+        if (typeof gap !== 'number' || !Number.isFinite(gap) || gap < 0 || gap > 400) {
+          return `the layout gap of section ${entry.id} must be a number from 0 to 400`
+        }
+      }
+      if (
+        columns !== undefined &&
+        (typeof columns !== 'number' || !Number.isInteger(columns) || columns < 1 || columns > 20)
+      ) {
+        return `the layout columns of section ${entry.id} must be an integer from 1 to 20`
       }
     }
     let depth = 1
@@ -181,6 +205,21 @@ const drawnRect = (board: Box): Box => ({
 
 const overlaps = (a: Box, b: Box): boolean =>
   a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+
+const gapBetween = (a: Box, b: Box): { x: number; y: number } => ({
+  x: Math.max(a.x, b.x) - Math.min(a.x + a.width, b.x + b.width),
+  y: Math.max(a.y, b.y) - Math.min(a.y + a.height, b.y + b.height),
+})
+
+/** True when `board` sits far outside the bounding hull of its section's existing members. */
+const isOutlier = (board: PlacedRect, members: PlacedRect[]): boolean => {
+  if (members.length === 0) return false
+  const box = hull(members)
+  const gap = gapBetween(board, box)
+  const limitX = Math.max(board.width, 400)
+  const limitY = Math.max(board.height, 400)
+  return gap.x > limitX || gap.y > limitY
+}
 
 const sectionIndex = (sections: AreaSection[]) => {
   const ids = new Set(sections.map((entry) => entry.id))
@@ -423,11 +462,11 @@ const byLevel = (a: number[], b: number[]): number => {
 
 /**
  * The x and y for the board `name` inside its section: right of or below a board of the section or
- * of a section below it, touching the fewest other units, growing the section least. A spot is
- * dropped when it is within `GAP` of a board of the section itself or of a board outside the
- * top-level section of the section, or when its drawn rect overlaps a board that `resolveLayout`
- * does not push away, because their units were already within `GAP` in `before`. When no spot remains, the board goes below the hull of the
- * members. `null` when the board has no known section or the section has no other board.
+ * a child section's drawn area, touching the fewest other units and growing the section least.
+ * Candidate spots never overlap or crowd a child section's drawn area, another board of the
+ * section, or a board outside the top-level section. When no candidate remains, the board goes
+ * below the section's hull and shifts clear of any obstacle so it never collides.
+ * Returns `null` when the board has no known section or the section has no other board.
  */
 export function placeInSection(
   boards: PlacedRect[],
@@ -443,7 +482,16 @@ export function placeInSection(
   const others = boards.filter((board) => board.name !== name)
   const members = others.filter((board) => index.known(board.section) && index.chain(board.section).includes(id))
   if (members.length === 0) return null
+  const directMembers = others.filter((board) => board.section === id)
+  const childAreas: Box[] = []
+  for (const entry of sections) {
+    if (index.parentOf.get(entry.id) !== id) continue
+    const area = drawnArea(index, sections, entry.id, others)
+    if (area) childAreas.push(area)
+  }
+  const sectionUnits: Box[] = [...directMembers.map(drawnRect), ...childAreas]
   const base = hull(members)
+  const unitsHull = sectionUnits.length > 0 ? hull(sectionUnits) : base
   const rootOf = (board: PlacedRect): string | null => (index.known(board.section) ? (index.chain(board.section).at(-1) ?? null) : null)
   const root = index.chain(id).at(-1) ?? null
   const unfixable = (other: PlacedRect): boolean => {
@@ -462,14 +510,31 @@ export function placeInSection(
     const theirArea = theirKey === null ? (wasOther ?? null) : drawnArea(index, sections, theirKey as string, was)
     return mineArea !== null && theirArea !== null && close(mineArea, theirArea)
   }
-  const spots = members.flatMap((member) => [
-    { x: member.x + member.width + GAP, y: member.y },
-    { x: member.x, y: member.y + member.height + GAP },
-  ])
+  const spots: { x: number; y: number }[] = []
+  for (const member of directMembers) {
+    spots.push({ x: member.x + member.width + GAP, y: member.y })
+    spots.push({ x: member.x, y: member.y + member.height + GAP })
+  }
+  if (directMembers.length > 0 && childAreas.length === 0) {
+    const directHull = hull(directMembers)
+    spots.push({ x: directHull.x, y: directHull.y + directHull.height + GAP })
+  }
+  for (const area of childAreas) {
+    spots.push({ x: Math.round(area.x + area.width + GAP), y: Math.round(area.y + TITLE_BAR) })
+    spots.push({ x: Math.round(area.x), y: Math.round(area.y + area.height + GAP + TITLE_BAR) })
+    if (directMembers.length === 0) {
+      spots.push({ x: Math.round(area.x - GAP - self.width), y: Math.round(area.y + TITLE_BAR) })
+    }
+  }
+  const hitsChild = (placed: PlacedRect): boolean => {
+    const mine = drawnRect(placed)
+    return childAreas.some((area) => overlaps(mine, area) || close(mine, area))
+  }
   const scored = spots
     .map((spot) => ({ ...self, ...spot }))
     .filter(
       (placed) =>
+        !hitsChild(placed) &&
         !others.some(
           (other) =>
             (close(placed, other) && (members.includes(other) || rootOf(other) !== root)) ||
@@ -487,7 +552,24 @@ export function placeInSection(
     })
     .sort((a, b) => byLevel(a.touches, b.touches) || a.growth - b.growth || a.y - b.y || a.x - b.x)
   if (scored[0]) return { x: scored[0].x, y: scored[0].y }
-  return { x: base.x, y: base.y + base.height + GAP }
+  const fallback = {
+    x: Math.round(unitsHull.x),
+    y: Math.round(unitsHull.y + unitsHull.height + GAP + (childAreas.length > 0 ? TITLE_BAR : 0)),
+  }
+  const candidate = { ...self, ...fallback }
+  const obstacles = [
+    ...others.map((other) => ({ name: `board:${other.name}`, ...drawnRect(other) })),
+    ...childAreas.map((area, at) => ({ name: `child:${at}`, ...area })),
+  ]
+  if (obstacles.some((obstacle) => overlaps(drawnRect(candidate), obstacle))) {
+    const moved = resolveCollisions(
+      [...obstacles, { name: self.name, ...drawnRect(candidate) }],
+      obstacles.map((obstacle) => obstacle.name),
+      GAP,
+    ).get(self.name)
+    if (moved) return { x: moved.x, y: moved.y + TITLE_BAR }
+  }
+  return fallback
 }
 
 /** Whether the drawn rect of `board` overlaps another board or a section area the board does not sit in. */
@@ -545,8 +627,13 @@ export function syncFromDisk(previous: CanvasFile, next: CanvasFile): CanvasFile
       const fresh = added || moved || GEOMETRY.some((key) => old[key] !== entry[key])
       let placedBySync = false
       if (moved) {
-        const bad = unplaced || collides(index, sections, positioned(entry.name), board)
-        const spot = bad ? placeInSection([...positioned(entry.name), board], sections, entry.name, priorBoards) : null
+        const others = positioned(entry.name)
+        const existingMembers = others.filter(
+          (other) => index.known(other.section) && index.chain(other.section).includes(board.section as string),
+        )
+        const outlier = added && !unplaced && existingMembers.length > 0 && isOutlier(board, existingMembers)
+        const bad = unplaced || outlier || collides(index, sections, others, board)
+        const spot = bad ? placeInSection([...others, board], sections, entry.name, priorBoards) : null
         if (spot) {
           work.set(entry.name, { ...board, ...spot })
           placedBySync = true

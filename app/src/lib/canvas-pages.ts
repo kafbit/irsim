@@ -40,7 +40,7 @@ export type CanvasSection = {
   y?: number
   width?: number
   height?: number
-  layout?: { mode: 'wrap'; gap: number }
+  layout?: { mode: 'wrap' | 'grid' | 'free'; gap?: number; columns?: number }
 }
 export type CanvasPage = {
   id: string

@@ -262,4 +262,82 @@ describe('irsim build', () => {
     expect(page?.icon).toBe('house')
     expect(page?.sections).toEqual(sections)
   })
+
+  it('lays out new boards of a new section in a default grid without overlaps', () => {
+    for (const name of ['S1', 'S2', 'S3', 'S4']) add(name, name, { width: 400, height: 300 })
+    writeFileSync(
+      join(dir, 'canvas.json'),
+      JSON.stringify({
+        version: 1,
+        pages: [
+          {
+            id: 'sales',
+            title: 'Sales',
+            sections: [{ id: 'quotes', title: 'Quotes' }],
+            boards: [
+              { name: 'S1', section: 'quotes' },
+              { name: 'S2', section: 'quotes' },
+              { name: 'S3', section: 'quotes' },
+              { name: 'S4', section: 'quotes' },
+            ],
+          },
+        ],
+        overrides: { colors: {}, radius: {}, type: {} },
+        bindings: {},
+      }),
+    )
+    run()
+    const boards = canvas().pages[0]?.boards ?? []
+    expect(boards.find((b) => b.name === 'S1')).toMatchObject({ x: 0, y: 0 })
+    expect(boards.find((b) => b.name === 'S2')).toMatchObject({ x: 480, y: 0 })
+    expect(boards.find((b) => b.name === 'S3')).toMatchObject({ x: 0, y: 380 })
+    expect(boards.find((b) => b.name === 'S4')).toMatchObject({ x: 480, y: 380 })
+  })
+
+  it('places a new board in a section with subsections near the subsections without outlier gaps or overlaps', () => {
+    add('Other', 'Other', { width: 400, height: 300 })
+    add('SubA1', 'SubA1', { width: 400, height: 300 })
+    add('SubB1', 'SubB1', { width: 400, height: 300 })
+    add('DirectNew', 'DirectNew', { width: 400, height: 300 })
+    writeFileSync(
+      join(dir, 'canvas.json'),
+      JSON.stringify({
+        version: 1,
+        pages: [
+          {
+            id: 'sales',
+            title: 'Sales',
+            sections: [
+              { id: 'quotes', title: 'Quotes' },
+              { id: 'create', title: 'Create', parent: 'quotes' },
+              { id: 'editor', title: 'Editor', parent: 'quotes' },
+            ],
+            boards: [
+              { name: 'Other', title: 'Other', x: 0, y: 2000, width: 400, height: 300 },
+              { name: 'SubA1', title: 'SubA1', x: 3000, y: 0, width: 400, height: 300, section: 'create' },
+              { name: 'SubB1', title: 'SubB1', x: 3000, y: 600, width: 400, height: 300, section: 'editor' },
+              { name: 'DirectNew', section: 'quotes' },
+            ],
+          },
+        ],
+        overrides: { colors: {}, radius: {}, type: {} },
+        bindings: {},
+      }),
+    )
+    run()
+    const boards = canvas().pages[0]?.boards ?? []
+    const placed = boards.find((b) => b.name === 'DirectNew')
+    expect(placed).toBeDefined()
+    // Must stay near the subsections (around x ~ 2400..3600, y ~ 0..1200), NOT at x=0, y=2380 outlier
+    expect(placed!.x).toBeGreaterThan(2000)
+    expect(placed!.y).toBeLessThan(1500)
+    // Must not overlap SubA1 or SubB1 padded subsection boxes
+    const subABox = { x: 3000 - 64, y: 0 - 48 - 64, width: 400 + 128, height: 300 + 48 + 128 }
+    const subBBox = { x: 3000 - 64, y: 600 - 48 - 64, width: 400 + 128, height: 300 + 48 + 128 }
+    const drawn = { x: placed!.x, y: placed!.y - 48, width: placed!.width, height: placed!.height + 48 }
+    const hits = (a: typeof drawn, b: typeof drawn) =>
+      a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height
+    expect(hits(drawn, subABox)).toBe(false)
+    expect(hits(drawn, subBBox)).toBe(false)
+  })
 })
