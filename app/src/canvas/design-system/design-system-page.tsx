@@ -7,14 +7,18 @@ import type {
   CuratedSkill,
   DesignRule,
   DesignRuleStatus,
+  DuplicateAuditResult,
   InstalledSkill,
 } from '../../lib/design-system'
 import { Shell } from '../canvas'
+import { copyPlainText } from '../clipboard'
 import { SessionRow } from '../comments/session-row'
 import { useSession } from '../comments/use-session'
+import { sendAsk } from '../page-requests'
 import { SettingsDialog } from '../settings-dialog'
 import { ComponentsTab } from './components-tab'
 import { ImportSkillDialog } from './import-skill-dialog'
+import { NewComponentDialog } from './new-component-dialog'
 import { RuleDialog } from './rule-dialog'
 import { RulesTab } from './rules-tab'
 import { SkillsTab } from './skills-tab'
@@ -27,6 +31,10 @@ export function DesignSystemPage() {
   const session = useSession()
 
   const [componentsData, setComponentsData] = useState<ComponentsOverview | null>(null)
+  const [newCompOpen, setNewCompOpen] = useState(false)
+  const [auditResult, setAuditResult] = useState<DuplicateAuditResult | null>(null)
+  const [auditBusy, setAuditBusy] = useState(false)
+  const [infoBanner, setInfoBanner] = useState<string | null>(null)
   const [rules, setRules] = useState<DesignRule[]>([])
   const [ruleStatuses, setRuleStatuses] = useState<DesignRuleStatus[]>([])
   const [ruleModalOpen, setRuleModalOpen] = useState(false)
@@ -185,6 +193,46 @@ export function DesignSystemPage() {
     }
   }
 
+  const handleAuditDuplicates = async () => {
+    setAuditBusy(true)
+    setErrorBanner(null)
+    try {
+      const res = await fetch('/api/design-system/components/audit', { cache: 'no-store' })
+      if (!res.ok) {
+        setErrorBanner(`Failed to run duplicate audit (${res.status})`)
+        return
+      }
+      setAuditResult((await res.json()) as DuplicateAuditResult)
+    } catch {
+      setErrorBanner('Network error while auditing duplicates')
+    } finally {
+      setAuditBusy(false)
+    }
+  }
+
+  const handleExtractWithAgent = async (customPrompt?: string) => {
+    const prompt =
+      customPrompt ||
+      'Audit all design boards for repeated UI elements (such as status pills, badges, headers, or cards), extract them into reusable component boards in the design-system section, and replace duplicated markup with <import> tags.'
+    setErrorBanner(null)
+    setInfoBanner(null)
+    if (session.sessionId) {
+      try {
+        await sendAsk({ sessionId: session.sessionId, page: '', scope: 'page', prompt })
+        setInfoBanner('Sent extraction request to the connected agent session.')
+        return
+      } catch {
+        // Fall back to clipboard copy below
+      }
+    }
+    try {
+      await copyPlainText(prompt)
+      setInfoBanner('No active agent session — copied the extraction prompt to your clipboard.')
+    } catch {
+      setErrorBanner('Could not send request or copy prompt to clipboard.')
+    }
+  }
+
   const componentsCount = componentsData?.components.length ?? 0
 
   return (
@@ -259,6 +307,25 @@ export function DesignSystemPage() {
               })}
             </div>
             <div className="flex-1" />
+            {tab === 'components' && (
+              <>
+                <button
+                  type="button"
+                  disabled={auditBusy}
+                  onClick={() => void handleAuditDuplicates()}
+                  className="h-[34px] rounded-lg border border-border-strong bg-card px-3 text-[13px] font-medium text-foreground hover:bg-accent disabled:opacity-50"
+                >
+                  {auditBusy ? 'Auditing...' : 'Audit duplicates'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNewCompOpen(true)}
+                  className="h-[34px] rounded-lg border border-primary bg-primary px-3.5 text-[13px] font-medium text-primary-foreground hover:opacity-90"
+                >
+                  + New component
+                </button>
+              </>
+            )}
             {tab === 'rules' && (
               <>
                 <button
@@ -304,7 +371,28 @@ export function DesignSystemPage() {
             </div>
           ) : null}
 
-          {tab === 'components' && <ComponentsTab data={componentsData} />}
+          {infoBanner ? (
+            <div className="mb-4 flex items-center justify-between rounded-lg border border-border bg-info px-3.5 py-2 text-[13px] text-info-foreground">
+              <span>{infoBanner}</span>
+              <button
+                type="button"
+                onClick={() => setInfoBanner(null)}
+                className="text-xs font-medium underline"
+              >
+                Dismiss
+              </button>
+            </div>
+          ) : null}
+
+          {tab === 'components' && (
+            <ComponentsTab
+              data={componentsData}
+              auditResult={auditResult}
+              onNewComponent={() => setNewCompOpen(true)}
+              onExtractWithAgent={(p) => void handleExtractWithAgent(p)}
+              onClearAudit={() => setAuditResult(null)}
+            />
+          )}
           {tab === 'rules' && (
             <RulesTab
               rules={rules}
@@ -328,6 +416,16 @@ export function DesignSystemPage() {
           )}
         </main>
       </div>
+
+      {newCompOpen ? (
+        <NewComponentDialog
+          onClose={() => setNewCompOpen(false)}
+          onCreated={(overview) => {
+            setComponentsData(overview)
+            setNewCompOpen(false)
+          }}
+        />
+      ) : null}
 
       {ruleModalOpen ? (
         <RuleDialog

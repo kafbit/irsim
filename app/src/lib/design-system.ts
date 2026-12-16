@@ -70,6 +70,19 @@ export interface ComponentsOverview {
   pageCount: number
 }
 
+export interface DuplicateCandidate {
+  id: string
+  tag: string
+  snippet: string
+  boards: string[]
+  count: number
+}
+
+export interface DuplicateAuditResult {
+  candidates: DuplicateCandidate[]
+  scannedBoards: number
+}
+
 export interface InstalledSkill {
   name: string
   source: 'Built-in' | 'Curated' | 'Imported'
@@ -697,4 +710,177 @@ export const removeDesignSkill = (name: string, root: string = projectRoot()): v
   if (existsSync(targetDir)) {
     rmSync(targetDir, { recursive: true, force: true })
   }
+}
+
+const VALID_BOARD_NAME = /^[A-Za-z][A-Za-z0-9]{1,63}$/
+
+const componentTemplate = (name: string, title: string): string => `<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<title>${title.replace(/[<>&]/g, '')}</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<board>
+<helmet>
+<style>
+body{margin:0}
+.cv-root{--background:#ffffff;--foreground:#14161a;--card:#ffffff;--muted:#efefeb;--muted-foreground:#5a606b;--border:#e4e4e0;--surface:#fafaf8}
+.cv-root.dark{--background:#111214;--foreground:#ecece8;--card:#1a1b1e;--muted:#26272b;--muted-foreground:#a3a7ae;--border:#2d2e33;--surface:#121315}
+</style>
+</helmet>
+<div dir="ltr" lang="en" class="cv-root {{themeClass}}" style="display:flex;align-items:center;justify-content:center;width:100%;min-height:100vh;background:var(--surface);font-family:system-ui,sans-serif;color:var(--foreground);font-size:14px;">
+  <div style="padding:10px 14px;border:1px solid var(--border);border-radius:10px;background:var(--card);font-weight:500;">${title.replace(/[<>&]/g, '')}</div>
+</div>
+</board>
+<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"$preview":{"width":320,"height":180}}'>
+class Component extends BoardLogic {
+  renderVals() {
+    return {
+      theme: this.props.theme || 'light',
+      themeClass: this.props.theme === 'dark' ? 'dark' : '',
+    }
+  }
+}
+</script>
+</body>
+</html>
+`
+
+export const createComponentBoard = (
+  input: { name: string; title?: string | undefined },
+  dir: string = designDir(),
+): { name: string; title: string; file: string; pageId: string } => {
+  const name = input.name.trim()
+  if (!VALID_BOARD_NAME.test(name)) {
+    throw new Error('Component name must start with a letter and use letters and digits only')
+  }
+  const title = (input.title?.trim() || name).slice(0, 120)
+  mkdirSync(dir, { recursive: true })
+  const file = `${name}.html`
+  const filePath = join(dir, file)
+  if (!isInsideRoot(filePath, dir, false)) {
+    throw new Error('Component path escapes design directory')
+  }
+  if (existsSync(filePath) || existsSync(join(dir, `${name}.dc.html`))) {
+    throw new Error(`Board ${name} already exists`)
+  }
+  const tmpBoard = join(dir, `.${file}.${process.pid}.${Date.now()}.tmp`)
+  writeFileSync(tmpBoard, componentTemplate(name, title), 'utf8')
+  renameSync(tmpBoard, filePath)
+
+  // Register in design/canvas.json under a design-system or components page/section
+  const canvasPath = join(dir, 'canvas.json')
+  let pageId = 'design-system'
+  if (existsSync(canvasPath)) {
+    const raw = JSON.parse(readFileSync(canvasPath, 'utf8')) as {
+      version?: number
+      pages?: Array<{
+        id: string
+        title: string
+        icon?: string
+        sections?: Array<{ id: string; title: string; color?: string }>
+        boards: Array<{ name: string; title?: string; width?: number; height?: number; section?: string }>
+      }>
+      overrides?: unknown
+      bindings?: unknown
+    }
+    const pages = Array.isArray(raw.pages) ? raw.pages : []
+    let targetPage = pages.find((p) => isComponentContainer(p.id, p.title))
+    let targetSection: string | undefined
+
+    if (!targetPage) {
+      for (const p of pages) {
+        const sec = (p.sections ?? []).find((s) => isComponentContainer(s.id, s.title))
+        if (sec) {
+          targetPage = p
+          targetSection = sec.id
+          break
+        }
+      }
+    }
+
+    if (!targetPage) {
+      targetPage = {
+        id: 'design-system',
+        title: 'Design system',
+        icon: 'component',
+        sections: [{ id: 'components', title: 'Components', color: 'purple' }],
+        boards: [],
+      }
+      pages.push(targetPage)
+      targetSection = 'components'
+    }
+
+    pageId = targetPage.id
+    if (!targetPage.boards.some((b) => b.name === name)) {
+      targetPage.boards.push({
+        name,
+        title,
+        width: 320,
+        height: 180,
+        ...(targetSection ? { section: targetSection } : {}),
+      })
+    }
+    raw.pages = pages
+    const tmpCanvas = join(dir, `.canvas.json.${process.pid}.${Date.now()}.tmp`)
+    writeFileSync(tmpCanvas, `${JSON.stringify(raw, null, 2)}\n`, 'utf8')
+    renameSync(tmpCanvas, canvasPath)
+  }
+
+  return { name, title, file, pageId }
+}
+
+const ELEMENT_BLOCK_RE = /<(div|span|button|a|section|header|nav)\b([^>]*\b(?:style|class)=["'][^"']{24,}["'][^>]*)>([\s\S]{0,160}?)<\/\1>/gi
+
+export const auditDuplicateElements = (dir: string = designDir()): DuplicateAuditResult => {
+  if (!existsSync(dir)) return { candidates: [], scannedBoards: 0 }
+  const files = readdirSync(dir).filter((f) => f.endsWith('.html'))
+  const occurrences = new Map<string, { tag: string; snippet: string; boards: Set<string> }>()
+  let scannedBoards = 0
+
+  for (const file of files) {
+    const boardName = file.replace(/(?:\.dc)?\.html$/, '')
+    let text = ''
+    try {
+      text = readFileSync(join(dir, file), 'utf8')
+    } catch {
+      continue
+    }
+    const boardMatch = /<board>([\s\S]*?)<\/board>/i.exec(text)
+    if (!boardMatch?.[1]) continue
+    scannedBoards++
+    const body = boardMatch[1]
+    ELEMENT_BLOCK_RE.lastIndex = 0
+    let m: RegExpExecArray | null
+    while ((m = ELEMENT_BLOCK_RE.exec(body)) !== null) {
+      const tag = (m[1] ?? 'div').toLowerCase()
+      const attrs = (m[2] ?? '').replace(/\s+/g, ' ').trim()
+      const inner = (m[3] ?? '').replace(/\s+/g, ' ').trim()
+      if (!attrs || inner.includes('<import') || inner.includes('<dc-import')) continue
+      const key = `${tag}|${attrs}`
+      const existing = occurrences.get(key)
+      if (existing) {
+        existing.boards.add(boardName)
+      } else {
+        const snippet = `<${tag} ${attrs.slice(0, 90)}${attrs.length > 90 ? '…' : ''}>${inner.slice(0, 40)}${inner.length > 40 ? '…' : ''}</${tag}>`
+        occurrences.set(key, { tag, snippet, boards: new Set([boardName]) })
+      }
+    }
+  }
+
+  const candidates: DuplicateCandidate[] = Array.from(occurrences.entries())
+    .filter(([, entry]) => entry.boards.size >= 2)
+    .map(([key, entry], idx) => ({
+      id: `dup-${idx + 1}-${slugifyId(entry.tag)}-${key.length}`,
+      tag: entry.tag,
+      snippet: entry.snippet,
+      boards: Array.from(entry.boards).sort(),
+      count: entry.boards.size,
+    }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, 20)
+
+  return { candidates, scannedBoards }
 }

@@ -4,8 +4,10 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import { PATCH as patchRule, POST as postRule } from '../app/api/design-system/rules/route'
 import {
+  auditDuplicateElements,
   checkDesignRules,
   computeUsedByMap,
+  createComponentBoard,
   DEFAULT_DESIGN_RULES,
   fetchSafeSkillText,
   importDesignSkill,
@@ -189,5 +191,33 @@ describe('design-system', () => {
       body: JSON.stringify({ id: 'use-design-tokens-only', severity: 'invalid' }),
     })
     expect((await patchRule(patchReq)).status).toBe(400)
+  })
+
+  test('createComponentBoard validates name, scaffolds board, and registers in canvas.json', () => {
+    const dir = makeTemp()
+    writeFileSync(
+      join(dir, 'canvas.json'),
+      JSON.stringify({ version: 1, pages: [], overrides: { colors: {}, radius: {}, type: {} }, bindings: {} }),
+    )
+    const created = createComponentBoard({ name: 'StatusPill', title: 'Status pill' }, dir)
+    expect(created.name).toBe('StatusPill')
+    expect(created.pageId).toBe('design-system')
+    expect(existsSync(join(dir, 'StatusPill.html'))).toBe(true)
+
+    expect(() => createComponentBoard({ name: 'StatusPill' }, dir)).toThrow('already exists')
+    expect(() => createComponentBoard({ name: '../Evil' }, dir)).toThrow('start with a letter')
+  })
+
+  test('auditDuplicateElements detects repeated styled elements across 2+ boards', () => {
+    const dir = makeTemp()
+    const pill = '<span style="padding:2px 8px;border-radius:999px;background:var(--success)">Active</span>'
+    writeFileSync(join(dir, 'BoardA.html'), `<board><div>${pill}</div></board>`)
+    writeFileSync(join(dir, 'BoardB.html'), `<board><div>${pill}</div></board>`)
+    writeFileSync(join(dir, 'BoardC.html'), '<board><span style="padding:4px 12px;border-radius:6px;background:var(--muted)">Unique</span></board>')
+
+    const audit = auditDuplicateElements(dir)
+    expect(audit.scannedBoards).toBe(3)
+    expect(audit.candidates.length).toBe(1)
+    expect(audit.candidates[0]?.boards).toEqual(['BoardA', 'BoardB'])
   })
 })

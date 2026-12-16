@@ -2,10 +2,22 @@
 
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
-import type { ComponentEntry, ComponentsOverview } from '../../lib/design-system'
+import type { ComponentEntry, ComponentsOverview, DuplicateAuditResult } from '../../lib/design-system'
 import { copyPlainText } from '../clipboard'
 
-export function ComponentsTab({ data }: { data: ComponentsOverview | null }) {
+export function ComponentsTab({
+  data,
+  auditResult,
+  onNewComponent,
+  onExtractWithAgent,
+  onClearAudit,
+}: {
+  data: ComponentsOverview | null
+  auditResult: DuplicateAuditResult | null
+  onNewComponent: () => void
+  onExtractWithAgent: (customPrompt?: string) => void
+  onClearAudit: () => void
+}) {
   const [filter, setFilter] = useState('')
   const [category, setCategory] = useState<string>('All')
   const [copiedName, setCopiedName] = useState<string | null>(null)
@@ -57,12 +69,80 @@ export function ComponentsTab({ data }: { data: ComponentsOverview | null }) {
           <code className="rounded bg-muted px-1">components</code> page/section, then import them
           across screens so every board stays in sync.
         </p>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onExtractWithAgent()}
+            className="h-9 rounded-lg border border-primary bg-primary px-3.5 text-[13px] font-medium text-primary-foreground hover:opacity-90"
+          >
+            Extract repeated elements with agent
+          </button>
+          <button
+            type="button"
+            onClick={onNewComponent}
+            className="h-9 rounded-lg border border-border-strong bg-card px-3.5 text-[13px] font-medium text-foreground hover:bg-accent"
+          >
+            + New component
+          </button>
+        </div>
       </div>
     )
   }
 
   return (
     <>
+      {auditResult ? (
+        <div className="mb-4 rounded-xl border border-border bg-card p-4">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <div className="text-sm font-semibold">
+              Duplicate markup audit ({auditResult.candidates.length} repeated{' '}
+              {auditResult.candidates.length === 1 ? 'element' : 'elements'} across{' '}
+              {auditResult.scannedBoards} boards)
+            </div>
+            <button
+              type="button"
+              onClick={onClearAudit}
+              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Close
+            </button>
+          </div>
+          {auditResult.candidates.length === 0 ? (
+            <p className="text-xs text-muted-foreground">
+              No duplicated UI blocks found across boards.
+            </p>
+          ) : (
+            <div className="flex flex-col gap-2">
+              {auditResult.candidates.slice(0, 8).map((cand) => (
+                <div
+                  key={cand.id}
+                  className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-mono text-xs text-foreground">{cand.snippet}</div>
+                    <div className="mt-0.5 text-[11px] text-muted-foreground">
+                      Repeated in {cand.count} boards: {cand.boards.slice(0, 5).join(', ')}
+                      {cand.boards.length > 5 ? ` +${cand.boards.length - 5} more` : ''}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onExtractWithAgent(
+                        `Extract the repeated <${cand.tag}> element found in ${cand.boards.join(', ')} into a reusable component board in the design-system section and import it across those boards.`,
+                      )
+                    }
+                    className="h-7 shrink-0 rounded-[7px] border border-primary bg-primary px-2.5 text-xs font-medium text-primary-foreground hover:opacity-90"
+                  >
+                    Extract with agent
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
+
       <div className="mb-4 flex items-center gap-3 rounded-[10px] border border-border bg-info px-3.5 py-2.5 text-[13px] text-info-foreground">
         <span className="font-semibold">Component library</span>
         <span className="flex-1">
