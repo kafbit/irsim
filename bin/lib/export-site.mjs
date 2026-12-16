@@ -214,7 +214,13 @@ export const exportSite = ({ designDir, outDir, runtimeDir, title = 'irsim previ
   const pages = readCanvas(design).map((page) => ({
     id: page.id,
     title: page.title,
-    boards: page.boards.filter((board) => board && names.includes(sourceOf(board))),
+    boards: page.boards.filter(
+      (board) =>
+        board &&
+        typeof board.name === 'string' &&
+        BOARD_NAME.test(board.name) &&
+        names.includes(sourceOf(board)),
+    ),
   }))
   const assigned = new Set(
     pages.flatMap((page) =>

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { boardFileName, legacyFormOf } from './board-file.mjs'
+import { BOARD_NAME } from './board-name'
 import { designDir } from './design-dir'
 import { readShared, type Shared } from './shared-folder'
 
@@ -69,7 +70,9 @@ const frameConfigOf = async (dir: string, board: string): Promise<FrameConfig> =
           for (const entry of page.boards) {
             if (!isPlainObject(entry) || typeof entry.name !== 'string') continue
             const source =
-              typeof entry.board === 'string' && entry.board !== '' ? entry.board : entry.name
+              typeof entry.board === 'string' && BOARD_NAME.test(entry.board)
+                ? entry.board
+                : entry.name
             const props = isPlainObject(entry.props) ? entry.props : undefined
             const propsKey = props && Object.keys(props).length > 0 ? stableJson(props) : ''
             if (source !== entry.name || propsKey !== '') {

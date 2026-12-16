@@ -278,4 +278,95 @@ describe('frame props in canvas.json', () => {
     expect(html).toContain('"source":"LeadDetail"')
     expect(html).toContain('"props":{"source":"manual","count":3}')
   })
+
+  test('closureOf and /b/[board] reject traversal entry.board values', async () => {
+    const parent = mkdtempSync(join(tmpdir(), 'irsim-traversal-'))
+    roots.push(parent)
+    const dir = join(parent, 'design')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'LeadDetail.html'), SAMPLE_BOARD)
+    writeFileSync(join(parent, 'secret.html'), '<board>TOP_SECRET</board>')
+    process.env.IRSIM_DESIGN_DIR = dir
+    writeFileSync(
+      join(dir, 'canvas.json'),
+      JSON.stringify({
+        version: 1,
+        pages: [
+          {
+            id: 'leads',
+            title: 'Leads',
+            boards: [
+              {
+                name: 'LeadDetailTraversal',
+                board: '../secret',
+                title: 'Traversal',
+                x: 0,
+                y: 0,
+                width: 480,
+                height: 320,
+              },
+            ],
+          },
+        ],
+        overrides: { colors: {}, radius: {}, type: {} },
+        bindings: {},
+      }),
+    )
+
+    const closure = await closureOf('LeadDetailTraversal')
+    expect(closure.source).toBe('LeadDetailTraversal')
+    expect(closure.boards.LeadDetailTraversal).toBeUndefined()
+    expect(closure.missing).toContain('LeadDetailTraversal')
+
+    const res = await GET(new Request('http://localhost/b/LeadDetailTraversal'), {
+      params: Promise.resolve({ board: 'LeadDetailTraversal' }),
+    })
+    expect(res.status).toBe(404)
+  })
+
+  test('exportSite skips boards with invalid board.name values', () => {
+    const dir = makeDesignDir()
+    const outDir = mkdtempSync(join(tmpdir(), 'irsim-frame-props-out-'))
+    roots.push(outDir)
+    const runtimeDir = join(import.meta.dir, '..', 'public', 'runtime')
+    writeFileSync(
+      join(dir, 'canvas.json'),
+      JSON.stringify({
+        version: 1,
+        pages: [
+          {
+            id: 'leads',
+            title: 'Leads',
+            boards: [
+              {
+                name: '../escape',
+                board: 'LeadDetail',
+                title: 'Escape',
+                x: 0,
+                y: 0,
+                width: 480,
+                height: 320,
+              },
+              {
+                name: 'LeadDetailManual',
+                board: 'LeadDetail',
+                title: 'Lead detail: manual',
+                props: { source: 'manual' },
+                x: 560,
+                y: 0,
+                width: 480,
+                height: 320,
+              },
+            ],
+          },
+        ],
+        overrides: { colors: {}, radius: {}, type: {} },
+        bindings: {},
+      }),
+    )
+
+    exportSite({ designDir: dir, outDir, runtimeDir })
+    expect(existsSync(join(outDir, 'escape.html'))).toBe(false)
+    expect(existsSync(join(outDir, 'b', 'LeadDetailManual.html'))).toBe(true)
+  })
 })
