@@ -106,7 +106,13 @@ const placeInSectionBuild = (board, sectionId, sections, placed) => {
     .map((s) => drawnArea(s.id, sections, placed))
     .filter(Boolean)
   const sectionUnits = [...directMembers.map(drawnRect), ...childAreas]
-  const base = allMembers.length > 0 ? hull(allMembers) : hull(sectionUnits)
+  const storedArea = drawnArea(sectionId, sections, placed)
+  const base =
+    allMembers.length > 0
+      ? hull(allMembers)
+      : sectionUnits.length > 0
+        ? hull(sectionUnits)
+        : (storedArea ?? { x: 0, y: 0, width: 0, height: 0 })
   const unitsHull = sectionUnits.length > 0 ? hull(sectionUnits) : base
   const ownChain = sectionChain(sectionId, sections)
   const foreignAreas = sections
@@ -292,22 +298,25 @@ export const buildCanvas = (designDir) => {
 
     for (const [secId, group] of freshSectioned) {
       const sec = sections.find((entry) => entry.id === secId)
-      const hasExisting =
-        placed.some((b) => b.section && sectionChain(b.section, sections).includes(secId)) ||
-        drawnArea(secId, sections, placed) !== null
+      const hasExisting = placed.some(
+        (b) => b.section && sectionChain(b.section, sections).includes(secId),
+      )
       if (!hasExisting && sec?.layout?.mode !== 'free') {
+        const storedArea = drawnArea(secId, sections, placed)
         const topAreas = sections
-          .filter((s) => !s.parent)
+          .filter((s) => !s.parent && s.id !== secId)
           .map((s) => drawnArea(s.id, sections, placed))
           .filter(Boolean)
         const boxes = [...placed.map(drawnRect), ...topAreas]
-        const origin = {
-          x: boxes.length > 0 ? Math.min(...boxes.map((b) => b.x)) : 0,
-          y:
-            boxes.length > 0
-              ? Math.max(...boxes.map((b) => b.y + b.height)) + SECTION_PAD + GAP + TITLE_BAR
-              : 0,
-        }
+        const origin = storedArea
+          ? { x: Math.round(storedArea.x + SECTION_PAD), y: Math.round(storedArea.y + SECTION_PAD + TITLE_BAR) }
+          : {
+              x: boxes.length > 0 ? Math.min(...boxes.map((b) => b.x)) : 0,
+              y:
+                boxes.length > 0
+                  ? Math.max(...boxes.map((b) => b.y + b.height)) + SECTION_PAD + GAP + TITLE_BAR
+                  : 0,
+            }
         const gap = typeof sec?.layout?.gap === 'number' ? sec.layout.gap : GAP
         const cols = typeof sec?.layout?.columns === 'number' ? sec.layout.columns : undefined
         const positions = placeGrid(group, origin, gap, cols)

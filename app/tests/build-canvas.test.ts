@@ -340,4 +340,38 @@ describe('irsim build', () => {
     expect(hits(drawn, subABox)).toBe(false)
     expect(hits(drawn, subBBox)).toBe(false)
   })
+
+  it('places new boards inside an empty section with a stored area without NaN or Infinity', () => {
+    add('A', 'A', { width: 400, height: 300 })
+    add('B', 'B', { width: 400, height: 300 })
+    writeFileSync(
+      join(dir, 'canvas.json'),
+      JSON.stringify({
+        version: 1,
+        pages: [
+          {
+            id: 'sales',
+            title: 'Sales',
+            sections: [{ id: 'empty', title: 'Empty', x: 500, y: 200, width: 1000, height: 600 }],
+            boards: [
+              { name: 'A', section: 'empty' },
+              { name: 'B', section: 'empty' },
+            ],
+          },
+        ],
+        overrides: { colors: {}, radius: {}, type: {} },
+        bindings: {},
+      }),
+    )
+    run()
+    const boards = canvas().pages[0]?.boards ?? []
+    const a = boards.find((b) => b.name === 'A')
+    const b = boards.find((b) => b.name === 'B')
+    expect(Number.isFinite(a?.x)).toBe(true)
+    expect(Number.isFinite(a?.y)).toBe(true)
+    expect(Number.isFinite(b?.x)).toBe(true)
+    expect(Number.isFinite(b?.y)).toBe(true)
+    expect(a).toMatchObject({ x: 564, y: 312 })
+    expect(b).toMatchObject({ x: 1044, y: 312 })
+  })
 })
