@@ -18,6 +18,8 @@ const isNumber = (value: unknown): boolean => typeof value === 'number' && Numbe
 
 const isOptionalString = (value: unknown): boolean => value === undefined || typeof value === 'string'
 
+const isOptionalRecord = (value: unknown): boolean => value === undefined || isRecord(value)
+
 const isBoard = (value: unknown): boolean =>
   isRecord(value) &&
   typeof value.name === 'string' &&
@@ -26,6 +28,8 @@ const isBoard = (value: unknown): boolean =>
   isNumber(value.y) &&
   isNumber(value.width) &&
   isNumber(value.height) &&
+  isOptionalString(value.board) &&
+  isOptionalRecord(value.props) &&
   isOptionalString(value.section) &&
   isOptionalString(value.variantOf) &&
   isOptionalString(value.variantLabel) &&

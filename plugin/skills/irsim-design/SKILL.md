@@ -58,10 +58,11 @@ class Component extends BoardLogic {
 </html>
 ```
 
-## Props and state boards
+## Props and state frames
 
-- The canvas has no prop switcher. Draw each state as its own board: a wrapper of the base board with fixed props, named `<Board><State>` (`GreetingDark`), with its own title, placed on a page.
-- A wrapper is the example above: one `<import>` with the fixed props, the `theme` prop passed down as `theme="{{theme}}"`, and the same `$preview` size as the base.
+- To render multiple states or data variants of the same board without duplicating `.html` wrapper files, add entries in `design/canvas.json` that set `board` to the base board name and `props` to the prop overrides (with a unique `name` and optional `title`).
+- You can also pass `props` on a regular board entry (without `board`) to override its default props on the canvas.
+- A wrapper `.html` file (`<import>` with fixed props) still works for backward compatibility or when a state needs a different `$preview` size or custom markup.
 - Do not copy the base markup into a state board.
 - Every board has a `theme` prop, `light` or `dark`, when the project has both themes.
 
@@ -89,8 +90,10 @@ Board entry:
 
 | Field | Type | Required | Notes |
 |---|---|---|---|
-| `name` | string | yes | The board file name without `.html`. A name with no file is dropped. |
-| `title` | string | filled | Read from `<title>`. Never write it by hand. |
+| `name` | string | yes | Unique frame identifier (`^[A-Za-z][A-Za-z0-9]*$`). When `board` is omitted, matches `<name>.html`; a name with no file is dropped. |
+| `board` | string | no | Source board file name without `.html`. Lets multiple frames render the same `.html` file with different `props` without duplicate wrapper files. |
+| `props` | object | no | Prop overrides passed to the board component when rendering this frame (coerced according to `data-props`). |
+| `title` | string | filled | Read from `<title>`. Never write it by hand for regular boards; for a frame with `board`, a custom `title` is kept by `irsim build`. |
 | `width`, `height` | number | filled | Read from `$preview`. Never write them by hand. A size under 240 x 160 gets a lint warning and is fine for a small part. |
 | `x`, `y` | number | filled | Canvas position. Leave out for a new board, it is placed below the others. Do not place by hand. |
 | `section` | string | no | The `id` of the innermost section of the same page. |
