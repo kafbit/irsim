@@ -1,5 +1,6 @@
 import {
   checkDesignRules,
+  readBoundedJson,
   readDesignRules,
   slugifyId,
   VALID_RULE_CATEGORIES,
@@ -33,12 +34,12 @@ export async function POST(request: Request): Promise<Response> {
   if (!startedFromCanvas(request)) {
     return Response.json({ error: 'Forbidden origin' }, { status: 403 })
   }
-  const contentType = request.headers.get('content-type') || ''
-  if (!contentType.toLowerCase().includes('application/json')) {
-    return Response.json({ error: 'Content-Type must be application/json' }, { status: 415 })
+  const parsed = await readBoundedJson(request)
+  if (!parsed.ok) {
+    return Response.json({ error: parsed.error }, { status: parsed.status })
   }
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
-  const title = typeof body?.title === 'string' ? body.title.trim() : ''
+  const body = parsed.data
+  const title = typeof body.title === 'string' ? body.title.trim() : ''
   if (!title) {
     return Response.json({ error: 'Rule title is required' }, { status: 400 })
   }
@@ -84,12 +85,12 @@ export async function PATCH(request: Request): Promise<Response> {
   if (!startedFromCanvas(request)) {
     return Response.json({ error: 'Forbidden origin' }, { status: 403 })
   }
-  const contentType = request.headers.get('content-type') || ''
-  if (!contentType.toLowerCase().includes('application/json')) {
-    return Response.json({ error: 'Content-Type must be application/json' }, { status: 415 })
+  const parsed = await readBoundedJson(request)
+  if (!parsed.ok) {
+    return Response.json({ error: parsed.error }, { status: parsed.status })
   }
-  const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
-  const id = typeof body?.id === 'string' ? body.id.trim() : ''
+  const body = parsed.data
+  const id = typeof body.id === 'string' ? body.id.trim() : ''
   if (!id) {
     return Response.json({ error: 'Rule id is required' }, { status: 400 })
   }

@@ -2,6 +2,7 @@ import {
   importDesignSkill,
   installCuratedSkill,
   listDesignSkills,
+  readBoundedJson,
   removeDesignSkill,
 } from '../../../../lib/design-system'
 import { startedFromCanvas } from '../../../../lib/local-request'
@@ -10,7 +11,6 @@ export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
 
 const VALID_IMPORT_MODES = new Set(['url', 'local', 'paste'])
-const MAX_BODY_BYTES = 256 * 1024
 
 export async function GET(): Promise<Response> {
   return Response.json(listDesignSkills())
@@ -20,23 +20,11 @@ export async function POST(request: Request): Promise<Response> {
   if (!startedFromCanvas(request)) {
     return Response.json({ error: 'Forbidden origin' }, { status: 403 })
   }
-  const contentType = request.headers.get('content-type') || ''
-  if (!contentType.toLowerCase().includes('application/json')) {
-    return Response.json({ error: 'Content-Type must be application/json' }, { status: 415 })
+  const parsed = await readBoundedJson(request)
+  if (!parsed.ok) {
+    return Response.json({ error: parsed.error }, { status: parsed.status })
   }
-  const raw = await request.text().catch(() => '')
-  if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) {
-    return Response.json({ error: 'Request payload too large' }, { status: 413 })
-  }
-  let body: Record<string, unknown> | null = null
-  try {
-    body = JSON.parse(raw) as Record<string, unknown>
-  } catch {
-    return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
-  }
-  if (!body || typeof body !== 'object') {
-    return Response.json({ error: 'Invalid request body' }, { status: 400 })
-  }
+  const body = parsed.data
 
   try {
     if (body.action === 'install-curated') {

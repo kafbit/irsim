@@ -360,19 +360,29 @@ export const readDesignRules = (dir: string = designDir()): DesignRule[] => {
   if (!list) {
     throw new Error('Malformed design/rules.json: expected a rules array')
   }
+  const seenIds = new Set<string>()
   const validated: DesignRule[] = []
   for (const item of list) {
+    if (typeof item !== 'object' || item === null) {
+      throw new Error('Malformed design/rules.json: invalid rule entry')
+    }
+    const r = item as Record<string, unknown>
     if (
-      typeof item !== 'object' ||
-      item === null ||
-      typeof (item as DesignRule).id !== 'string' ||
-      typeof (item as DesignRule).title !== 'string' ||
-      !VALID_RULE_CATEGORIES.has((item as DesignRule).category) ||
-      !VALID_RULE_SEVERITIES.has((item as DesignRule).severity) ||
-      !VALID_RULE_ENFORCEMENTS.has((item as DesignRule).enforcement)
+      typeof r.id !== 'string' ||
+      !r.id.trim() ||
+      seenIds.has(r.id) ||
+      typeof r.title !== 'string' ||
+      !r.title.trim() ||
+      typeof r.description !== 'string' ||
+      typeof r.enabled !== 'boolean' ||
+      !VALID_RULE_CATEGORIES.has(r.category as RuleCategory) ||
+      !VALID_RULE_SEVERITIES.has(r.severity as RuleSeverity) ||
+      !VALID_RULE_ENFORCEMENTS.has(r.enforcement as RuleEnforcement) ||
+      (r.lintCode !== undefined && typeof r.lintCode !== 'string')
     ) {
       throw new Error('Malformed design/rules.json: invalid rule entry')
     }
+    seenIds.add(r.id)
     validated.push(item as DesignRule)
   }
   return validated
@@ -545,7 +555,13 @@ const fetchPinnedHttps = (
         path: `${parsed.pathname}${parsed.search}`,
         method: 'GET',
         servername: parsed.hostname,
-        lookup: (_host, _opts, cb) => cb(null, address, family),
+        lookup: (_host, opts, cb) => {
+          if (opts && typeof opts === 'object' && opts.all) {
+            cb(null, [{ address, family }])
+          } else {
+            cb(null, address, family)
+          }
+        },
         timeout: timeoutMs,
       },
       (res) => {
@@ -728,11 +744,21 @@ export const listDesignSkills = (
   return { installed, curated }
 }
 
+const lstatIfPresent = (target: string) => {
+  try {
+    return lstatSync(target)
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code === 'ENOENT') return null
+    throw err
+  }
+}
+
 const assertNoSymlink = (target: string, stopAt: string): void => {
   const stop = resolve(stopAt)
   let cur = resolve(target)
   for (;;) {
-    if (existsSync(cur) && lstatSync(cur).isSymbolicLink()) {
+    const st = lstatIfPresent(cur)
+    if (st?.isSymbolicLink()) {
       throw new Error('Symlinks are not allowed in skill paths')
     }
     if (cur === stop) break
@@ -761,19 +787,54 @@ const ensureSafeSkillDir = (name: string, root: string): string => {
 const writeSkillFiles = (targetDir: string, content: string, source: 'Curated' | 'Imported'): void => {
   const skillFile = join(targetDir, 'SKILL.md')
   const metaFile = join(targetDir, '.meta.json')
-  if (existsSync(skillFile)) {
-    if (lstatSync(skillFile).isSymbolicLink()) {
-      throw new Error('Symlinks are not allowed in skill paths')
-    }
+  const skillStat = lstatIfPresent(skillFile)
+  if (skillStat) {
+    if (skillStat.isSymbolicLink()) throw new Error('Symlinks are not allowed in skill paths')
     throw new Error(`Skill "${basename(targetDir)}" already exists`)
   }
-  if (existsSync(metaFile) && lstatSync(metaFile).isSymbolicLink()) {
-    throw new Error('Symlinks are not allowed in skill paths')
+  const metaStat = lstatIfPresent(metaFile)
+  if (metaStat) {
+    if (metaStat.isSymbolicLink()) throw new Error('Symlinks are not allowed in skill paths')
+    throw new Error(`Skill "${basename(targetDir)}" metadata already exists`)
   }
+  const dirExisted = lstatIfPresent(targetDir) !== null
   mkdirSync(targetDir, { recursive: true })
   assertNoSymlink(skillFile, targetDir)
-  writeFileSync(skillFile, `${content.trim()}\n`, 'utf8')
-  writeFileSync(metaFile, `${JSON.stringify({ source }, null, 2)}\n`, 'utf8')
+  assertNoSymlink(metaFile, targetDir)
+  let wroteSkill = false
+  let wroteMeta = false
+  try {
+    writeFileSync(skillFile, `${content.trim()}\n`, { encoding: 'utf8', flag: 'wx' })
+    wroteSkill = true
+    writeFileSync(metaFile, `${JSON.stringify({ source }, null, 2)}\n`, {
+      encoding: 'utf8',
+      flag: 'wx',
+    })
+    wroteMeta = true
+  } catch (err) {
+    if (wroteMeta) {
+      try {
+        unlinkSync(metaFile)
+      } catch {
+        // ignore
+      }
+    }
+    if (wroteSkill) {
+      try {
+        unlinkSync(skillFile)
+      } catch {
+        // ignore
+      }
+    }
+    if (!dirExisted) {
+      try {
+        rmdirSync(targetDir)
+      } catch {
+        // ignore
+      }
+    }
+    throw err
+  }
 }
 
 export const installCuratedSkill = (id: string, root: string = projectRoot()): InstalledSkill => {
@@ -910,6 +971,58 @@ class Component extends BoardLogic {
 </html>
 `
 
+export const readBoundedJson = async (
+  request: Request,
+  maxBytes: number = MAX_SKILL_BYTES,
+): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; status: number; error: string }> => {
+  const contentType = request.headers.get('content-type') || ''
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return { ok: false, status: 415, error: 'Content-Type must be application/json' }
+  }
+  const contentLength = Number(request.headers.get('content-length') || '0')
+  if (contentLength > maxBytes) {
+    return { ok: false, status: 413, error: 'Request payload too large' }
+  }
+  let raw = ''
+  if (request.body) {
+    const reader = request.body.getReader()
+    const chunks: Uint8Array[] = []
+    let total = 0
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      if (!value) continue
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel()
+        return { ok: false, status: 413, error: 'Request payload too large' }
+      }
+      chunks.push(value)
+    }
+    const merged = new Uint8Array(total)
+    let offset = 0
+    for (const chunk of chunks) {
+      merged.set(chunk, offset)
+      offset += chunk.byteLength
+    }
+    raw = new TextDecoder().decode(merged)
+  } else {
+    raw = await request.text().catch(() => '')
+    if (Buffer.byteLength(raw, 'utf8') > maxBytes) {
+      return { ok: false, status: 413, error: 'Request payload too large' }
+    }
+  }
+  try {
+    const parsed = JSON.parse(raw) as unknown
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { ok: false, status: 400, error: 'Invalid JSON body' }
+    }
+    return { ok: true, data: parsed as Record<string, unknown> }
+  } catch {
+    return { ok: false, status: 400, error: 'Invalid JSON body' }
+  }
+}
+
 export const createComponentBoard = (
   input: { name: string; title?: string | undefined },
   dir: string = designDir(),
@@ -928,67 +1041,110 @@ export const createComponentBoard = (
   if (existsSync(filePath) || existsSync(join(dir, `${name}.dc.html`))) {
     throw new Error(`Board ${name} already exists`)
   }
+
+  // Validate and prepare canvas.json BEFORE writing the board HTML
+  const canvasPath = join(dir, 'canvas.json')
+  type CanvasShape = {
+    version: number
+    pages: Array<{
+      id: string
+      title: string
+      icon?: string
+      sections?: Array<{ id: string; title: string; color?: string }>
+      boards: Array<{
+        name: string
+        title?: string
+        x?: number
+        y?: number
+        width?: number
+        height?: number
+        section?: string
+      }>
+    }>
+    overrides: { colors: Record<string, unknown>; radius: Record<string, unknown>; type: Record<string, unknown> }
+    bindings: Record<string, unknown>
+  }
+
+  let raw: CanvasShape
+  if (existsSync(canvasPath)) {
+    let parsed: unknown
+    try {
+      parsed = JSON.parse(readFileSync(canvasPath, 'utf8'))
+    } catch {
+      throw new Error('Malformed design/canvas.json: invalid JSON')
+    }
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as CanvasShape).pages)) {
+      throw new Error('Malformed design/canvas.json: expected pages array')
+    }
+    raw = parsed as CanvasShape
+  } else {
+    raw = {
+      version: 1,
+      pages: [],
+      overrides: { colors: {}, radius: {}, type: {} },
+      bindings: {},
+    }
+  }
+
+  let targetPage = raw.pages.find((p) => isComponentContainer(p.id, p.title))
+  let targetSection: string | undefined
+
+  if (!targetPage) {
+    for (const p of raw.pages) {
+      const sec = (p.sections ?? []).find((s) => isComponentContainer(s.id, s.title))
+      if (sec) {
+        targetPage = p
+        targetSection = sec.id
+        break
+      }
+    }
+  }
+
+  if (!targetPage) {
+    targetPage = {
+      id: 'design-system',
+      title: 'Design system',
+      icon: 'component',
+      sections: [{ id: 'components', title: 'Components', color: 'purple' }],
+      boards: [],
+    }
+    raw.pages.push(targetPage)
+    targetSection = 'components'
+  }
+
+  const pageId = targetPage.id
+  if (!targetPage.boards.some((b) => b.name === name)) {
+    const maxBottom = targetPage.boards.reduce((acc, b) => {
+      const bottom = (typeof b.y === 'number' ? b.y : 0) + (typeof b.height === 'number' ? b.height : 180)
+      return Math.max(acc, bottom)
+    }, -80)
+    const nextY = targetPage.boards.length === 0 ? 0 : maxBottom + 80
+    targetPage.boards.push({
+      name,
+      title,
+      x: 0,
+      y: nextY,
+      width: 320,
+      height: 180,
+      ...(targetSection ? { section: targetSection } : {}),
+    })
+  }
+
   const tmpBoard = join(dir, `.${file}.${process.pid}.${Date.now()}.tmp`)
   writeFileSync(tmpBoard, componentTemplate(name, title), 'utf8')
   renameSync(tmpBoard, filePath)
 
-  // Register in design/canvas.json under a design-system or components page/section
-  const canvasPath = join(dir, 'canvas.json')
-  let pageId = 'design-system'
-  if (existsSync(canvasPath)) {
-    const raw = JSON.parse(readFileSync(canvasPath, 'utf8')) as {
-      version?: number
-      pages?: Array<{
-        id: string
-        title: string
-        icon?: string
-        sections?: Array<{ id: string; title: string; color?: string }>
-        boards: Array<{ name: string; title?: string; width?: number; height?: number; section?: string }>
-      }>
-      overrides?: unknown
-      bindings?: unknown
-    }
-    const pages = Array.isArray(raw.pages) ? raw.pages : []
-    let targetPage = pages.find((p) => isComponentContainer(p.id, p.title))
-    let targetSection: string | undefined
-
-    if (!targetPage) {
-      for (const p of pages) {
-        const sec = (p.sections ?? []).find((s) => isComponentContainer(s.id, s.title))
-        if (sec) {
-          targetPage = p
-          targetSection = sec.id
-          break
-        }
-      }
-    }
-
-    if (!targetPage) {
-      targetPage = {
-        id: 'design-system',
-        title: 'Design system',
-        icon: 'component',
-        sections: [{ id: 'components', title: 'Components', color: 'purple' }],
-        boards: [],
-      }
-      pages.push(targetPage)
-      targetSection = 'components'
-    }
-
-    pageId = targetPage.id
-    if (!targetPage.boards.some((b) => b.name === name)) {
-      targetPage.boards.push({
-        name,
-        title,
-        width: 320,
-        height: 180,
-        ...(targetSection ? { section: targetSection } : {}),
-      })
-    }
-    raw.pages = pages
+  try {
     const tmpCanvas = join(dir, `.canvas.json.${process.pid}.${Date.now()}.tmp`)
     writeFileSync(tmpCanvas, `${JSON.stringify(raw, null, 2)}\n`, 'utf8')
     renameSync(tmpCanvas, canvasPath)
+  } catch (err) {
+    try {
+      unlinkSync(filePath)
+    } catch {
+      // ignore rollback failure
+    }
+    throw err
   }
 
   return { name, title, file, pageId }

@@ -205,10 +205,15 @@ export function ComponentsTab({
               key={comp.name}
               className="flex flex-col overflow-hidden rounded-xl border border-border bg-card"
             >
-              <div className="flex h-24 items-center justify-center border-b border-border bg-shell p-3">
-                <div className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 py-1.5 font-mono text-xs font-medium text-foreground">
-                  &lt;{comp.name} /&gt;
-                </div>
+              <div className="relative flex h-24 items-center justify-center overflow-hidden border-b border-border bg-shell p-3">
+                <img
+                  src={`/api/thumbs/${encodeURIComponent(comp.name)}`}
+                  alt={`${comp.title} preview`}
+                  className="max-h-full max-w-full rounded object-contain"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none'
+                  }}
+                />
               </div>
               <div className="flex flex-col gap-2 p-3.5">
                 <div className="flex items-center gap-2">

@@ -1679,6 +1679,24 @@
           "width": 1120,
           "height": 820,
           "section": "design-system"
+        },
+        {
+          "name": "CanvasDesignSystemAudit",
+          "title": "Design system: duplicate audit",
+          "x": 64,
+          "y": 30232,
+          "width": 1120,
+          "height": 820,
+          "section": "design-system"
+        },
+        {
+          "name": "CanvasDesignSystemNewComponent",
+          "title": "Design system: new component",
+          "x": 1264,
+          "y": 30232,
+          "width": 1120,
+          "height": 820,
+          "section": "design-system"
         }
       ]
     },

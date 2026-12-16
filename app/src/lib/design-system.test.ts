@@ -1,7 +1,8 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
+import { POST as postComponent } from '../app/api/design-system/components/route'
 import { PATCH as patchRule, POST as postRule } from '../app/api/design-system/rules/route'
 import { POST as postSkill } from '../app/api/design-system/skills/route'
 import {
@@ -15,10 +16,12 @@ import {
   installCuratedSkill,
   isPrivateIp,
   listDesignSkills,
+  readBoundedJson,
   readDesignRules,
   removeDesignSkill,
   writeDesignRules,
 } from './design-system'
+import { lintDesign } from './lint-design.mjs'
 
 const temps: string[] = []
 
@@ -281,5 +284,100 @@ describe('design-system', () => {
     expect(audit.scannedBoards).toBe(3)
     expect(audit.candidates.length).toBe(1)
     expect(audit.candidates[0]?.boards).toEqual(['BoardA', 'BoardB'])
+  })
+
+  test('dangling symlinks for SKILL.md and .meta.json are rejected without creating outside targets', async () => {
+    const root = makeTemp()
+    const outside = makeTemp()
+    const missingA = join(outside, 'never-created-a.md')
+    const missingB = join(outside, 'never-created-b.json')
+
+    const dirA = join(root, '.agents', 'skills', 'dangle-skill')
+    mkdirSync(dirA, { recursive: true })
+    symlinkSync(missingA, join(dirA, 'SKILL.md'))
+    await expect(
+      importDesignSkill({ mode: 'paste', name: 'dangle-skill', value: '# x' }, root),
+    ).rejects.toThrow('Symlinks')
+    expect(existsSync(missingA)).toBe(false)
+
+    const dirB = join(root, '.agents', 'skills', 'dangle-meta')
+    mkdirSync(dirB, { recursive: true })
+    symlinkSync(missingB, join(dirB, '.meta.json'))
+    await expect(
+      importDesignSkill({ mode: 'paste', name: 'dangle-meta', value: '# y' }, root),
+    ).rejects.toThrow('Symlinks')
+    expect(existsSync(missingB)).toBe(false)
+  })
+
+  test('createComponentBoard places valid x/y passing lintDesign and leaves no orphan HTML on malformed canvas.json', () => {
+    const dir = makeTemp()
+    const created = createComponentBoard({ name: 'MetricBadge', title: 'Metric badge' }, dir)
+    const canvas = JSON.parse(readFileSync(join(dir, 'canvas.json'), 'utf8')) as {
+      pages: Array<{ id: string; boards: Array<{ name: string; x: number; y: number }> }>
+    }
+    const page = canvas.pages.find((p) => p.id === created.pageId)
+    const board = page?.boards.find((b) => b.name === 'MetricBadge')
+    expect(typeof board?.x).toBe('number')
+    expect(typeof board?.y).toBe('number')
+    const lint = lintDesign(dir)
+    expect(lint.problems.filter((p) => p.severity === 'error')).toEqual([])
+
+    const badDir = makeTemp()
+    writeFileSync(join(badDir, 'canvas.json'), '{broken', 'utf8')
+    expect(() => createComponentBoard({ name: 'OrphanTest' }, badDir)).toThrow('Malformed')
+    expect(existsSync(join(badDir, 'OrphanTest.html'))).toBe(false)
+  })
+
+  test('readDesignRules rejects invalid field types and duplicate IDs while preserving file', () => {
+    const dir = makeTemp()
+    const badDesc = JSON.stringify({
+      version: 1,
+      rules: [
+        {
+          id: 'r1',
+          title: 'Rule 1',
+          category: 'Tokens',
+          severity: 'error',
+          enforcement: 'agent-only',
+          enabled: true,
+          description: { not: 'a string' },
+        },
+      ],
+    })
+    writeFileSync(join(dir, 'rules.json'), badDesc, 'utf8')
+    expect(() => readDesignRules(dir)).toThrow('Malformed')
+    expect(readFileSync(join(dir, 'rules.json'), 'utf8')).toBe(badDesc)
+
+    const dupIds = JSON.stringify({
+      version: 1,
+      rules: [
+        { id: 'dup', title: 'A', category: 'Tokens', severity: 'error', enforcement: 'agent-only', enabled: true, description: 'a' },
+        { id: 'dup', title: 'B', category: 'Tokens', severity: 'error', enforcement: 'agent-only', enabled: true, description: 'b' },
+      ],
+    })
+    writeFileSync(join(dir, 'rules.json'), dupIds, 'utf8')
+    expect(() => readDesignRules(dir)).toThrow('Malformed')
+  })
+
+  test('readBoundedJson and component POST return 413 on oversized payload before parsing', async () => {
+    const bigBody = JSON.stringify({ name: 'A', pad: 'x'.repeat(300 * 1024) })
+    const req = new Request('http://localhost/api/design-system/components', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: bigBody,
+    })
+    const res = await postComponent(req)
+    expect(res.status).toBe(413)
+
+    const bounded = await readBoundedJson(
+      new Request('http://localhost/test', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: 'x'.repeat(1024),
+      }),
+      128,
+    )
+    expect(bounded.ok).toBe(false)
+    if (!bounded.ok) expect(bounded.status).toBe(413)
   })
 })
