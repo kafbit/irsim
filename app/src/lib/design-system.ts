@@ -1,17 +1,21 @@
 import { lookup } from 'node:dns/promises'
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   readdirSync,
   readFileSync,
   realpathSync,
   renameSync,
-  rmSync,
+  rmdirSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { request as httpsRequest } from 'node:https'
 import { isIP } from 'node:net'
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import { listBoards } from './board-file.mjs'
 import { readCanvasPages } from './canvas-pages'
 import { designDir, projectRoot } from './design-dir'
 import { lintDesign } from './lint-design.mjs'
@@ -105,11 +109,10 @@ export const DEFAULT_DESIGN_RULES: DesignRule[] = [
     title: 'Reuse repeated UI elements as components',
     category: 'Components',
     severity: 'warning',
-    enforcement: 'agent-lint',
+    enforcement: 'agent-only',
     enabled: true,
     description:
       'Extract UI elements repeated across 2 or more boards into a component board in the design system and import it instead of duplicating markup.',
-    lintCode: 'board-import-missing',
   },
   {
     id: 'use-design-tokens-only',
@@ -146,11 +149,10 @@ export const DEFAULT_DESIGN_RULES: DesignRule[] = [
     title: 'Keep frame content within preview bounds',
     category: 'Layout',
     severity: 'warning',
-    enforcement: 'auto-lint',
+    enforcement: 'agent-only',
     enabled: false,
     description:
       'Rendered board content should fit its $preview dimensions without horizontal or vertical clipping.',
-    lintCode: 'board-rect',
   },
 ]
 
@@ -233,16 +235,15 @@ description: Responsive layout conventions and multi-viewport state boards for i
 
 const IMPORT_TAG_RE = /<(?:dc-)?import\b[^>]*\bname=["']([A-Za-z][A-Za-z0-9]*)["']/g
 const DATA_PROPS_RE = /data-props='([^']*)'/
+const HTML_COMMENT_RE = /<!--[\s\S]*?-->/g
 
 export const computeUsedByMap = (dir: string = designDir()): Map<string, string[]> => {
   const usedBy = new Map<string, string[]>()
   if (!existsSync(dir)) return usedBy
-  const files = readdirSync(dir).filter((f) => f.endsWith('.html'))
-  for (const file of files) {
-    const boardName = file.replace(/(?:\.dc)?\.html$/, '')
+  for (const { name: boardName, file } of listBoards(dir)) {
     let text = ''
     try {
-      text = readFileSync(join(dir, file), 'utf8')
+      text = readFileSync(join(dir, file), 'utf8').replace(HTML_COMMENT_RE, '')
     } catch {
       continue
     }
@@ -343,23 +344,38 @@ export const rulesFilePath = (dir: string = designDir()): string => join(dir, 'r
 export const readDesignRules = (dir: string = designDir()): DesignRule[] => {
   const file = rulesFilePath(dir)
   if (!existsSync(file)) return DEFAULT_DESIGN_RULES.map((r) => ({ ...r }))
+  let parsed: unknown
   try {
-    const parsed = JSON.parse(readFileSync(file, 'utf8')) as { rules?: unknown } | unknown[]
-    const list = Array.isArray(parsed)
-      ? parsed
-      : Array.isArray((parsed as { rules?: unknown })?.rules)
-        ? (parsed as { rules: unknown[] }).rules
-        : []
-    return list.filter(
-      (item): item is DesignRule =>
-        typeof item === 'object' &&
-        item !== null &&
-        typeof (item as DesignRule).id === 'string' &&
-        typeof (item as DesignRule).title === 'string',
-    )
+    parsed = JSON.parse(readFileSync(file, 'utf8'))
   } catch {
-    return DEFAULT_DESIGN_RULES.map((r) => ({ ...r }))
+    throw new Error('Malformed design/rules.json: invalid JSON')
   }
+  const list = Array.isArray(parsed)
+    ? parsed
+    : typeof parsed === 'object' &&
+        parsed !== null &&
+        Array.isArray((parsed as { rules?: unknown }).rules)
+      ? (parsed as { rules: unknown[] }).rules
+      : null
+  if (!list) {
+    throw new Error('Malformed design/rules.json: expected a rules array')
+  }
+  const validated: DesignRule[] = []
+  for (const item of list) {
+    if (
+      typeof item !== 'object' ||
+      item === null ||
+      typeof (item as DesignRule).id !== 'string' ||
+      typeof (item as DesignRule).title !== 'string' ||
+      !VALID_RULE_CATEGORIES.has((item as DesignRule).category) ||
+      !VALID_RULE_SEVERITIES.has((item as DesignRule).severity) ||
+      !VALID_RULE_ENFORCEMENTS.has((item as DesignRule).enforcement)
+    ) {
+      throw new Error('Malformed design/rules.json: invalid rule entry')
+    }
+    validated.push(item as DesignRule)
+  }
+  return validated
 }
 
 export const writeDesignRules = (rules: DesignRule[], dir: string = designDir()): void => {
@@ -480,7 +496,16 @@ const isPrivateHost = (hostname: string): boolean => {
   return false
 }
 
-const validatePublicUrl = async (rawUrl: string): Promise<URL> => {
+const BUILTIN_SKILLS = new Set(['irsim-design', 'irsim-workflow'])
+
+type LookupFn = (host: string) => Promise<Array<{ address: string; family: number }>>
+
+const defaultLookup: LookupFn = async (host) => lookup(host, { all: true })
+
+const validatePublicUrl = async (
+  rawUrl: string,
+  lookupImpl: LookupFn = defaultLookup,
+): Promise<{ parsed: URL; address: string; family: number }> => {
   let parsed: URL
   try {
     parsed = new URL(rawUrl)
@@ -489,14 +514,122 @@ const validatePublicUrl = async (rawUrl: string): Promise<URL> => {
   }
   if (parsed.protocol !== 'https:') throw new Error('URL must start with https://')
   if (isPrivateHost(parsed.hostname)) throw new Error('Private or local URLs are not allowed')
-  const records = await lookup(parsed.hostname, { all: true }).catch(() => [])
+  const ipFamily = isIP(parsed.hostname.replace(/^\[|\]$/g, ''))
+  if (ipFamily) {
+    const clean = parsed.hostname.replace(/^\[|\]$/g, '')
+    if (isPrivateIp(clean)) throw new Error('Private or local IP addresses are not allowed')
+    return { parsed, address: clean, family: ipFamily }
+  }
+  const records = await lookupImpl(parsed.hostname).catch(() => [])
   if (records.length === 0) throw new Error('Could not resolve skill host')
   for (const record of records) {
     if (isPrivateIp(record.address)) {
       throw new Error('Private or local IP addresses are not allowed')
     }
   }
-  return parsed
+  return { parsed, address: records[0]!.address, family: records[0]!.family }
+}
+
+const fetchPinnedHttps = (
+  parsed: URL,
+  address: string,
+  family: number,
+  maxBytes: number,
+  timeoutMs: number,
+): Promise<{ status: number; location: string | null; body: string }> =>
+  new Promise((resolvePromise, rejectPromise) => {
+    const req = httpsRequest(
+      {
+        hostname: parsed.hostname,
+        port: parsed.port ? Number(parsed.port) : 443,
+        path: `${parsed.pathname}${parsed.search}`,
+        method: 'GET',
+        servername: parsed.hostname,
+        lookup: (_host, _opts, cb) => cb(null, address, family),
+        timeout: timeoutMs,
+      },
+      (res) => {
+        const status = res.statusCode ?? 0
+        const locHeader = res.headers.location
+        const location = Array.isArray(locHeader) ? (locHeader[0] ?? null) : (locHeader ?? null)
+        if (status >= 300 && status < 400) {
+          res.resume()
+          resolvePromise({ status, location, body: '' })
+          return
+        }
+        const contentLength = Number(res.headers['content-length'] || '0')
+        if (contentLength > maxBytes) {
+          res.destroy()
+          rejectPromise(
+            new Error(`Skill file exceeds maximum size (${Math.round(maxBytes / 1024)} KB)`),
+          )
+          return
+        }
+        const chunks: Buffer[] = []
+        let total = 0
+        res.on('data', (chunk: Buffer) => {
+          total += chunk.byteLength
+          if (total > maxBytes) {
+            res.destroy()
+            rejectPromise(
+              new Error(`Skill file exceeds maximum size (${Math.round(maxBytes / 1024)} KB)`),
+            )
+            return
+          }
+          chunks.push(chunk)
+        })
+        res.on('end', () => {
+          resolvePromise({ status, location, body: Buffer.concat(chunks).toString('utf8') })
+        })
+        res.on('error', rejectPromise)
+      },
+    )
+    req.on('timeout', () => {
+      req.destroy(new Error('Timed out while fetching skill'))
+    })
+    req.on('error', rejectPromise)
+    req.end()
+  })
+
+export const fetchSafeSkillText = async (
+  rawUrl: string,
+  fetchImpl?: typeof fetch,
+  lookupImpl: LookupFn = defaultLookup,
+): Promise<string> => {
+  let currentUrl = rawUrl
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const { parsed, address, family } = await validatePublicUrl(currentUrl, lookupImpl)
+    if (fetchImpl) {
+      const res = await fetchImpl(parsed.toString(), {
+        redirect: 'manual',
+        signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
+      })
+      if (res.status >= 300 && res.status < 400) {
+        const location = res.headers.get('location')
+        if (!location || hop === MAX_REDIRECTS) {
+          throw new Error('Too many redirects while fetching skill')
+        }
+        currentUrl = new URL(location, parsed).toString()
+        continue
+      }
+      if (!res.ok) throw new Error(`Failed to fetch skill (${res.status})`)
+      return readBoundedText(res, MAX_SKILL_BYTES)
+    }
+
+    const res = await fetchPinnedHttps(parsed, address, family, MAX_SKILL_BYTES, FETCH_TIMEOUT_MS)
+    if (res.status >= 300 && res.status < 400) {
+      if (!res.location || hop === MAX_REDIRECTS) {
+        throw new Error('Too many redirects while fetching skill')
+      }
+      currentUrl = new URL(res.location, parsed).toString()
+      continue
+    }
+    if (res.status < 200 || res.status >= 300) {
+      throw new Error(`Failed to fetch skill (${res.status})`)
+    }
+    return res.body
+  }
+  throw new Error('Too many redirects while fetching skill')
 }
 
 const readBoundedText = async (res: Response, maxBytes: number): Promise<string> => {
@@ -528,31 +661,6 @@ const readBoundedText = async (res: Response, maxBytes: number): Promise<string>
   return new TextDecoder().decode(merged)
 }
 
-export const fetchSafeSkillText = async (
-  rawUrl: string,
-  fetchImpl: typeof fetch = fetch,
-): Promise<string> => {
-  let currentUrl = rawUrl
-  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    const parsed = await validatePublicUrl(currentUrl)
-    const res = await fetchImpl(parsed.toString(), {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
-    })
-    if (res.status >= 300 && res.status < 400) {
-      const location = res.headers.get('location')
-      if (!location || hop === MAX_REDIRECTS) {
-        throw new Error('Too many redirects while fetching skill')
-      }
-      currentUrl = new URL(location, parsed).toString()
-      continue
-    }
-    if (!res.ok) throw new Error(`Failed to fetch skill (${res.status})`)
-    return readBoundedText(res, MAX_SKILL_BYTES)
-  }
-  throw new Error('Too many redirects while fetching skill')
-}
-
 export const listDesignSkills = (
   root: string = projectRoot(),
 ): { installed: InstalledSkill[]; curated: CuratedSkill[] } => {
@@ -582,16 +690,26 @@ export const listDesignSkills = (
       const skillFile = join(dir, entry, 'SKILL.md')
       if (!existsSync(skillFile)) continue
       let description = 'Project design skill'
+      let source: 'Curated' | 'Imported' = 'Imported'
       try {
         const meta = parseSkillFrontmatter(readFileSync(skillFile, 'utf8'))
         if (meta.description) description = meta.description
       } catch {
         // ignore
       }
+      try {
+        const metaFile = join(dir, entry, '.meta.json')
+        if (existsSync(metaFile)) {
+          const parsedMeta = JSON.parse(readFileSync(metaFile, 'utf8')) as { source?: unknown }
+          if (parsedMeta.source === 'Curated') source = 'Curated'
+        }
+      } catch {
+        // ignore
+      }
       installedNames.add(entry)
       installed.push({
         name: entry,
-        source: curatedIds.has(entry) ? 'Curated' : 'Imported',
+        source,
         description,
         path: `.agents/skills/${entry}/SKILL.md`,
         removable: true,
@@ -610,25 +728,59 @@ export const listDesignSkills = (
   return { installed, curated }
 }
 
+const assertNoSymlink = (target: string, stopAt: string): void => {
+  const stop = resolve(stopAt)
+  let cur = resolve(target)
+  for (;;) {
+    if (existsSync(cur) && lstatSync(cur).isSymbolicLink()) {
+      throw new Error('Symlinks are not allowed in skill paths')
+    }
+    if (cur === stop) break
+    const parent = dirname(cur)
+    if (parent === cur) break
+    cur = parent
+  }
+}
+
 const ensureSafeSkillDir = (name: string, root: string): string => {
   if (!VALID_SKILL_NAME.test(name)) throw new Error('Invalid skill name')
+  if (BUILTIN_SKILLS.has(name)) throw new Error('Cannot modify built-in skill')
   const base = skillsDir(root)
+  assertNoSymlink(base, root)
   if (!isInsideRoot(base, root, false)) {
     throw new Error('Skills directory escapes project root')
   }
   const targetDir = join(base, name)
-  if (!isInsideRoot(targetDir, root, false)) {
-    throw new Error('Skill target escapes project root')
+  assertNoSymlink(targetDir, base)
+  if (!isInsideRoot(targetDir, base, false)) {
+    throw new Error('Skill target escapes skills directory')
   }
   return targetDir
+}
+
+const writeSkillFiles = (targetDir: string, content: string, source: 'Curated' | 'Imported'): void => {
+  const skillFile = join(targetDir, 'SKILL.md')
+  const metaFile = join(targetDir, '.meta.json')
+  if (existsSync(skillFile)) {
+    if (lstatSync(skillFile).isSymbolicLink()) {
+      throw new Error('Symlinks are not allowed in skill paths')
+    }
+    throw new Error(`Skill "${basename(targetDir)}" already exists`)
+  }
+  if (existsSync(metaFile) && lstatSync(metaFile).isSymbolicLink()) {
+    throw new Error('Symlinks are not allowed in skill paths')
+  }
+  mkdirSync(targetDir, { recursive: true })
+  assertNoSymlink(skillFile, targetDir)
+  writeFileSync(skillFile, `${content.trim()}\n`, 'utf8')
+  writeFileSync(metaFile, `${JSON.stringify({ source }, null, 2)}\n`, 'utf8')
 }
 
 export const installCuratedSkill = (id: string, root: string = projectRoot()): InstalledSkill => {
   const item = CURATED_SKILL_CATALOG.find((s) => s.id === id)
   if (!item) throw new Error(`Unknown curated skill: ${id}`)
   const targetDir = ensureSafeSkillDir(item.id, root)
-  mkdirSync(targetDir, { recursive: true })
-  writeFileSync(join(targetDir, 'SKILL.md'), item.content, 'utf8')
+  writeSkillFiles(targetDir, item.content, 'Curated')
   return {
     name: item.id,
     source: 'Curated',
@@ -689,8 +841,7 @@ export const importDesignSkill = async (
   const meta = parseSkillFrontmatter(content)
   const slug = slugifyId(meta.name || inferredName || 'custom-skill')
   const targetDir = ensureSafeSkillDir(slug, root)
-  mkdirSync(targetDir, { recursive: true })
-  writeFileSync(join(targetDir, 'SKILL.md'), `${content.trim()}\n`, 'utf8')
+  writeSkillFiles(targetDir, content, 'Imported')
 
   return {
     name: slug,
@@ -703,12 +854,23 @@ export const importDesignSkill = async (
 
 export const removeDesignSkill = (name: string, root: string = projectRoot()): void => {
   if (!VALID_SKILL_NAME.test(name)) throw new Error('Invalid skill name')
-  if (name === 'irsim-design' || name === 'irsim-workflow') {
+  if (BUILTIN_SKILLS.has(name)) {
     throw new Error('Cannot remove built-in skill')
   }
   const targetDir = ensureSafeSkillDir(name, root)
-  if (existsSync(targetDir)) {
-    rmSync(targetDir, { recursive: true, force: true })
+  if (!existsSync(targetDir)) return
+  const st = lstatSync(targetDir)
+  if (st.isSymbolicLink() || !st.isDirectory()) {
+    throw new Error('Refusing to remove non-directory skill target')
+  }
+  for (const managed of ['SKILL.md', '.meta.json']) {
+    const file = join(targetDir, managed)
+    if (existsSync(file) && !lstatSync(file).isSymbolicLink()) {
+      unlinkSync(file)
+    }
+  }
+  if (readdirSync(targetDir).length === 0) {
+    rmdirSync(targetDir)
   }
 }
 
@@ -836,15 +998,13 @@ const ELEMENT_BLOCK_RE = /<(div|span|button|a|section|header|nav)\b([^>]*\b(?:st
 
 export const auditDuplicateElements = (dir: string = designDir()): DuplicateAuditResult => {
   if (!existsSync(dir)) return { candidates: [], scannedBoards: 0 }
-  const files = readdirSync(dir).filter((f) => f.endsWith('.html'))
   const occurrences = new Map<string, { tag: string; snippet: string; boards: Set<string> }>()
   let scannedBoards = 0
 
-  for (const file of files) {
-    const boardName = file.replace(/(?:\.dc)?\.html$/, '')
+  for (const { name: boardName, file } of listBoards(dir)) {
     let text = ''
     try {
-      text = readFileSync(join(dir, file), 'utf8')
+      text = readFileSync(join(dir, file), 'utf8').replace(HTML_COMMENT_RE, '')
     } catch {
       continue
     }

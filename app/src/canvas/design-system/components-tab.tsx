@@ -206,8 +206,8 @@ export function ComponentsTab({
               className="flex flex-col overflow-hidden rounded-xl border border-border bg-card"
             >
               <div className="flex h-24 items-center justify-center border-b border-border bg-shell p-3">
-                <div className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 py-1.5 text-xs font-medium text-foreground">
-                  {comp.title}
+                <div className="inline-flex items-center gap-1.5 rounded-lg border border-border-strong bg-card px-3 py-1.5 font-mono text-xs font-medium text-foreground">
+                  &lt;{comp.name} /&gt;
                 </div>
               </div>
               <div className="flex flex-col gap-2 p-3.5">

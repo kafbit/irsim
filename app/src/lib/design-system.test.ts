@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, test } from 'vitest'
 import { PATCH as patchRule, POST as postRule } from '../app/api/design-system/rules/route'
+import { POST as postSkill } from '../app/api/design-system/skills/route'
 import {
   auditDuplicateElements,
   checkDesignRules,
@@ -35,28 +36,35 @@ afterEach(() => {
 })
 
 describe('design-system', () => {
-  test('computeUsedByMap tracks reverse imports across boards', () => {
+  test('computeUsedByMap tracks reverse imports and ignores non-boards and HTML comments', () => {
     const dir = makeTemp()
     writeFileSync(join(dir, 'StatusPill.html'), '<board><span>Active</span></board>')
     writeFileSync(
       join(dir, 'ScreenA.html'),
-      '<board><import name="StatusPill" theme="{{theme}}"></import></board>',
+      '<board><import name="StatusPill" theme="{{theme}}"></import><!-- <import name="GhostComp"></import> --></board>',
     )
     writeFileSync(
       join(dir, 'ScreenB.html'),
       '<board><import name="StatusPill"></import><import name="StatusPill"></import></board>',
     )
+    writeFileSync(
+      join(dir, 'NotABoard.html'),
+      '<html><body><import name="StatusPill"></import></body></html>',
+    )
     const map = computeUsedByMap(dir)
     expect(map.get('StatusPill')?.sort()).toEqual(['ScreenA', 'ScreenB'])
+    expect(map.get('GhostComp')).toBeUndefined()
     expect(map.get('ScreenA')).toBeUndefined()
   })
 
-  test('readDesignRules returns defaults, recovers from malformed JSON, and persists atomically', () => {
+  test('readDesignRules returns defaults when absent, refuses malformed JSON without overwriting, and persists atomically', () => {
     const dir = makeTemp()
     expect(readDesignRules(dir).length).toBe(DEFAULT_DESIGN_RULES.length)
 
-    writeFileSync(join(dir, 'rules.json'), '{not valid json', 'utf8')
-    expect(readDesignRules(dir).length).toBe(DEFAULT_DESIGN_RULES.length)
+    const malformed = '{not valid json'
+    writeFileSync(join(dir, 'rules.json'), malformed, 'utf8')
+    expect(() => readDesignRules(dir)).toThrow('Malformed design/rules.json')
+    expect(existsSync(join(dir, 'rules.json'))).toBe(true)
 
     const custom = [
       {
@@ -147,29 +155,83 @@ describe('design-system', () => {
     ).rejects.toThrow('project root')
   })
 
-  test('curated skill install, paste import, and remove guards', async () => {
+  test('curated skill install, paste import, provenance, collision, symlink, and remove guards', async () => {
     const root = makeTemp()
+    const outside = makeTemp()
+    const sentinel = join(outside, 'sentinel.txt')
+    writeFileSync(sentinel, 'keep me')
+
     const initial = listDesignSkills(root)
     expect(initial.curated.some((s) => s.id === 'anti-slop-ui' && !s.installed)).toBe(true)
 
-    installCuratedSkill('anti-slop-ui', root)
-    expect(existsSync(join(root, '.agents', 'skills', 'anti-slop-ui', 'SKILL.md'))).toBe(true)
-
-    const imported = await importDesignSkill(
+    // Importing a skill with a catalog ID keeps provenance as Imported, not Curated
+    await importDesignSkill(
       {
         mode: 'paste',
-        name: 'brand-voice',
-        value: '---\nname: brand-voice\ndescription: Concise product copy.\n---\n# Brand voice',
+        name: 'a11y-wcag-aa',
+        value: '---\nname: a11y-wcag-aa\ndescription: Custom copy\n---\n# Custom',
       },
       root,
     )
-    expect(imported.name).toBe('brand-voice')
+    const afterImport = listDesignSkills(root).installed.find((s) => s.name === 'a11y-wcag-aa')
+    expect(afterImport?.source).toBe('Imported')
+
+    // Rejects collision on existing skill name
+    await expect(
+      importDesignSkill({ mode: 'paste', name: 'a11y-wcag-aa', value: '# Dup' }, root),
+    ).rejects.toThrow('already exists')
+
+    // Rejects built-in shadowing
+    await expect(
+      importDesignSkill({ mode: 'paste', name: 'irsim-design', value: '# Shadow' }, root),
+    ).rejects.toThrow('built-in')
+
+    // Rejects symlinked SKILL.md destination
+    const linkedDir = join(root, '.agents', 'skills', 'linked-skill')
+    mkdirSync(linkedDir, { recursive: true })
+    symlinkSync(sentinel, join(linkedDir, 'SKILL.md'))
+    await expect(
+      importDesignSkill({ mode: 'paste', name: 'linked-skill', value: '# Overwrite' }, root),
+    ).rejects.toThrow('Symlinks')
+
+    // Rejects symlinked skill dir on remove and leaves sentinel intact
+    symlinkSync(outside, join(root, '.agents', 'skills', 'linked-dir'))
+    expect(() => removeDesignSkill('linked-dir', root)).toThrow('Symlinks')
+    expect(existsSync(sentinel)).toBe(true)
+
+    installCuratedSkill('anti-slop-ui', root)
+    expect(
+      listDesignSkills(root).installed.find((s) => s.name === 'anti-slop-ui')?.source,
+    ).toBe('Curated')
 
     expect(() => removeDesignSkill('irsim-design', root)).toThrow('built-in')
     expect(() => removeDesignSkill('../evil', root)).toThrow('Invalid')
 
-    removeDesignSkill('brand-voice', root)
-    expect(existsSync(join(root, '.agents', 'skills', 'brand-voice'))).toBe(false)
+    removeDesignSkill('a11y-wcag-aa', root)
+    expect(existsSync(join(root, '.agents', 'skills', 'a11y-wcag-aa'))).toBe(false)
+  })
+
+  test('skills API validates content-type, origin, and import mode', async () => {
+    const badOrigin = new Request('http://localhost/api/design-system/skills', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+      body: JSON.stringify({ action: 'import', mode: 'paste', value: '# x' }),
+    })
+    expect((await postSkill(badOrigin)).status).toBe(403)
+
+    const badCt = new Request('http://localhost/api/design-system/skills', {
+      method: 'POST',
+      headers: { 'content-type': 'text/plain' },
+      body: 'hello',
+    })
+    expect((await postSkill(badCt)).status).toBe(415)
+
+    const badMode = new Request('http://localhost/api/design-system/skills', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'import', mode: 'ftp', value: 'x' }),
+    })
+    expect((await postSkill(badMode)).status).toBe(400)
   })
 
   test('rules API rejects invalid category, severity, enforcement, and lintCode with 400', async () => {

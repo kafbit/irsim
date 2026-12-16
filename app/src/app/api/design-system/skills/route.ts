@@ -4,34 +4,59 @@ import {
   listDesignSkills,
   removeDesignSkill,
 } from '../../../../lib/design-system'
+import { startedFromCanvas } from '../../../../lib/local-request'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
+
+const VALID_IMPORT_MODES = new Set(['url', 'local', 'paste'])
+const MAX_BODY_BYTES = 256 * 1024
 
 export async function GET(): Promise<Response> {
   return Response.json(listDesignSkills())
 }
 
 export async function POST(request: Request): Promise<Response> {
-  const body = (await request.json().catch(() => null)) as
-    | { action: 'install-curated'; id: string }
-    | { action: 'import'; mode: 'url' | 'local' | 'paste'; value: string; name?: string }
-    | null
-
-  if (!body) {
+  if (!startedFromCanvas(request)) {
+    return Response.json({ error: 'Forbidden origin' }, { status: 403 })
+  }
+  const contentType = request.headers.get('content-type') || ''
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return Response.json({ error: 'Content-Type must be application/json' }, { status: 415 })
+  }
+  const raw = await request.text().catch(() => '')
+  if (Buffer.byteLength(raw, 'utf8') > MAX_BODY_BYTES) {
+    return Response.json({ error: 'Request payload too large' }, { status: 413 })
+  }
+  let body: Record<string, unknown> | null = null
+  try {
+    body = JSON.parse(raw) as Record<string, unknown>
+  } catch {
+    return Response.json({ error: 'Invalid JSON body' }, { status: 400 })
+  }
+  if (!body || typeof body !== 'object') {
     return Response.json({ error: 'Invalid request body' }, { status: 400 })
   }
 
   try {
     if (body.action === 'install-curated') {
-      const skill = installCuratedSkill(body.id)
+      if (typeof body.id !== 'string' || !body.id.trim()) {
+        return Response.json({ error: 'Curated skill id is required' }, { status: 400 })
+      }
+      const skill = installCuratedSkill(body.id.trim())
       return Response.json({ skill, ...listDesignSkills() }, { status: 201 })
     }
     if (body.action === 'import') {
+      if (typeof body.mode !== 'string' || !VALID_IMPORT_MODES.has(body.mode)) {
+        return Response.json({ error: 'Invalid import mode' }, { status: 400 })
+      }
+      if (typeof body.value !== 'string' || !body.value.trim()) {
+        return Response.json({ error: 'Skill value is required' }, { status: 400 })
+      }
       const skill = await importDesignSkill({
-        mode: body.mode,
+        mode: body.mode as 'url' | 'local' | 'paste',
         value: body.value,
-        name: body.name,
+        name: typeof body.name === 'string' ? body.name : undefined,
       })
       return Response.json({ skill, ...listDesignSkills() }, { status: 201 })
     }
@@ -43,6 +68,9 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 export async function DELETE(request: Request): Promise<Response> {
+  if (!startedFromCanvas(request)) {
+    return Response.json({ error: 'Forbidden origin' }, { status: 403 })
+  }
   const { searchParams } = new URL(request.url)
   const name = searchParams.get('name')?.trim()
   if (!name) {

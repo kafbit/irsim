@@ -11,6 +11,7 @@ import {
   type RuleEnforcement,
   type RuleSeverity,
 } from '../../../../lib/design-system'
+import { startedFromCanvas } from '../../../../lib/local-request'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -18,12 +19,24 @@ export const runtime = 'nodejs'
 const VALID_LINT_CODE = /^[a-z0-9][a-z0-9-]{0,47}$/
 
 export async function GET(): Promise<Response> {
-  const rules = readDesignRules()
-  const statuses = checkDesignRules()
-  return Response.json({ rules, statuses })
+  try {
+    const rules = readDesignRules()
+    const statuses = checkDesignRules()
+    return Response.json({ rules, statuses })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : 'Failed to read rules'
+    return Response.json({ error: message }, { status: 422 })
+  }
 }
 
 export async function POST(request: Request): Promise<Response> {
+  if (!startedFromCanvas(request)) {
+    return Response.json({ error: 'Forbidden origin' }, { status: 403 })
+  }
+  const contentType = request.headers.get('content-type') || ''
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return Response.json({ error: 'Content-Type must be application/json' }, { status: 415 })
+  }
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   const title = typeof body?.title === 'string' ? body.title.trim() : ''
   if (!title) {
@@ -68,6 +81,13 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 export async function PATCH(request: Request): Promise<Response> {
+  if (!startedFromCanvas(request)) {
+    return Response.json({ error: 'Forbidden origin' }, { status: 403 })
+  }
+  const contentType = request.headers.get('content-type') || ''
+  if (!contentType.toLowerCase().includes('application/json')) {
+    return Response.json({ error: 'Content-Type must be application/json' }, { status: 415 })
+  }
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null
   const id = typeof body?.id === 'string' ? body.id.trim() : ''
   if (!id) {
@@ -110,6 +130,9 @@ export async function PATCH(request: Request): Promise<Response> {
 }
 
 export async function DELETE(request: Request): Promise<Response> {
+  if (!startedFromCanvas(request)) {
+    return Response.json({ error: 'Forbidden origin' }, { status: 403 })
+  }
   const { searchParams } = new URL(request.url)
   const id = searchParams.get('id')?.trim()
   if (!id) {
