@@ -9,6 +9,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -1134,6 +1135,10 @@ writeFileSync(${JSON.stringify(outFile)}, JSON.stringify({
           ANTIGRAVITY_CSRF_TOKEN: 'tok-123',
         },
       )
+      const wakeFile = join(project, 'cache', 'antigravity-wake', '893')
+      if (process.platform !== 'win32') {
+        expect(statSync(wakeFile).mode & 0o777).toBe(0o600)
+      }
       claimBody = {
         count: 1,
         text: 'Wake from hook-captured env',
@@ -1169,9 +1174,22 @@ writeFileSync(${JSON.stringify(outFile)}, JSON.stringify({
         })
         child.stdin.end()
         await closed
+        expect(existsSync(wakeFile)).toBe(false)
       } finally {
         child.kill('SIGKILL')
       }
+    })
+
+    it('does not persist wake secrets inside the repo .irsim directory when antigravity pid is absent', async () => {
+      const noPidEnv: NodeJS.ProcessEnv = {
+        ...env(),
+        IRSIM_CACHE_DIR: join(project, 'cache'),
+        ANTIGRAVITY_LS_ADDRESS: 'localhost:45678',
+        ANTIGRAVITY_CSRF_TOKEN: 'secret-tok',
+      }
+      delete noPidEnv.IRSIM_ANTIGRAVITY_PID
+      await hook('SessionStart', { conversationId: 'conv-no-pid' }, noPidEnv)
+      expect(existsSync(join(project, '.irsim', 'antigravity-wake'))).toBe(false)
     })
 
     it('releases claimed comments when agentapi send-message fails', async () => {

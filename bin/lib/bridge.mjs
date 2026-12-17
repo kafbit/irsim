@@ -1,5 +1,5 @@
 import { execFile, execFileSync, spawn } from 'node:child_process'
-import { accessSync, constants as fsConstants, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { accessSync, chmodSync, constants as fsConstants, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { constants, homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
@@ -815,24 +815,26 @@ const antigravitySessionFile = (root) => {
     : join(root, '.irsim', 'antigravity-session')
 }
 
-const antigravityWakeFile = (root) => {
+const antigravityWakeFile = () => {
   const pid = antigravityPid()
-  return pid
-    ? join(cacheDir(), 'antigravity-wake', safeSessionKey(pid))
-    : join(root, '.irsim', 'antigravity-wake')
+  return pid ? join(cacheDir(), 'antigravity-wake', safeSessionKey(pid)) : ''
 }
 
-const readAntigravityWake = (root) => {
+const readAntigravityWake = () => {
+  const file = antigravityWakeFile()
+  if (!file) return null
   try {
-    const saved = JSON.parse(readFileSync(antigravityWakeFile(root), 'utf8'))
+    const saved = JSON.parse(readFileSync(file, 'utf8'))
     return saved && typeof saved === 'object' ? saved : null
   } catch {
     return null
   }
 }
 
-const rememberAntigravityWake = (root, env = process.env) => {
-  const prev = readAntigravityWake(root) ?? {}
+const rememberAntigravityWake = (env = process.env) => {
+  const file = antigravityWakeFile()
+  if (!file) return
+  const prev = readAntigravityWake() ?? {}
   const next = { ...prev }
   const bin = agentApiBin(null, env)
   if (bin) next.bin = bin
@@ -847,9 +849,9 @@ const rememberAntigravityWake = (root, env = process.env) => {
   }
   if (Object.keys(next).length === 0) return
   try {
-    const file = antigravityWakeFile(root)
-    mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file, JSON.stringify(next))
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    writeFileSync(file, JSON.stringify(next), { mode: 0o600 })
+    chmodSync(file, 0o600)
   } catch {}
 }
 
@@ -859,7 +861,7 @@ const rememberAntigravitySession = (root, session) => {
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, JSON.stringify({ session: String(session), root }))
   } catch {}
-  rememberAntigravityWake(root)
+  rememberAntigravityWake()
 }
 
 /**
@@ -1147,7 +1149,7 @@ const mcpServer = async (agent = 'codex') => {
         const session = process.env.IRSIM_SESSION || found.session
         const root = found.root
         if (!session || !root || isPaused(root, session)) return
-        const wake = readAntigravityWake(root)
+        const wake = readAntigravityWake()
         const bin = agentApiBin(wake)
         if (!bin) return
         const forced = forcedPort()
