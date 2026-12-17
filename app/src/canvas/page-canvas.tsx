@@ -445,13 +445,13 @@ export function PageCanvas({
     (id: string, rect: Rect) => {
       const section = latestEdit.current.sections.find((candidate) => candidate.id === id)
       if (!section) return
-      if (section.layout) {
+      if (section.layout?.mode === 'wrap') {
         const members = directMembers(id, latestEdit.current.boards)
         const widest = Math.max(0, ...members.map((member) => member.width))
         const width = Math.max(rect.width, widest + SECTION_PAD * 2)
         const edits = sectionTidyEdits(section, latestEdit.current.boards, {
           mode: 'wrap',
-          gap: section.layout.gap,
+          gap: section.layout.gap ?? DEFAULT_GAP,
           width: width - SECTION_PAD * 2,
           area: { ...rect, width },
         })

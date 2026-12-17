@@ -32,7 +32,9 @@ It does not apply to a change that alters nothing a person sees (a refactor, a s
 - `color` is one of `gray` (the default), `blue`, `green`, `amber`, `purple` and `red`. Use it to tell groups apart, for example `red` for error states.
 - A page in `design/canvas.json` has an optional `"icon"`, a Lucide icon name in kebab-case. Give every new page an icon that fits its subject, and change it when the user asks.
 - Place boards 80 units apart so frame titles and section labels have room.
-- A new board without x and y is placed under all existing boards of its page, and the canvas pushes apart the boards that your write to `canvas.json` crowds, so do not place boards by hand. A drag on the canvas moves only the frames in it.
+- Sections default to a clean grid/flex layout for newly added boards unless free-moving frames (`"layout": { "mode": "free" }`) or sub-sections are needed.
+- Always omit `x` and `y` on new board entries and run `irsim build` (or `irsim lint --fix`): sectioned boards are placed cleanly inside their section in a grid/flex layout or aligned beside existing sub-sections without collisions or outlier gaps, and loose boards are placed below existing content. Do not place boards by hand. A drag on the canvas moves only the frames in it.
+- Keep new sections and frames well organized: put related screens in the right sub-section rather than leaving stray frames outside sub-sections, and run `irsim lint` to verify there are no `board-overlap` warnings.
 
 ## Variants
 

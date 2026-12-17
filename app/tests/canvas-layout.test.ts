@@ -618,5 +618,65 @@ describe('syncFromDisk', () => {
       expect(out).not.toBeNull()
       expect((out?.pages[0].sections?.[0] as { x: number }).x).toBe(1900)
     })
+
+    it('accepts grid and free section layout modes in applyEdit', () => {
+      const grid = edited(
+        applyEdit(sectioned(), 'sales', {
+          sections: { set: [{ id: 'a', title: 'A', layout: { mode: 'grid', gap: 40, columns: 3 } }] },
+        }),
+      )
+      expect(grid.pages[0]?.sections?.[0]).toMatchObject({
+        id: 'a',
+        layout: { mode: 'grid', gap: 40, columns: 3 },
+      })
+      const free = edited(
+        applyEdit(sectioned(), 'sales', {
+          sections: { set: [{ id: 'a', title: 'A', layout: { mode: 'free' } }] },
+        }),
+      )
+      expect(free.pages[0]?.sections?.[0]).toMatchObject({
+        id: 'a',
+        layout: { mode: 'free' },
+      })
+    })
+
+    it('places a direct board in a parent section clear of its subsection drawn area without outlier gaps', () => {
+      const tree = [
+        { id: 'P', title: 'Parent' },
+        { id: 'S1', title: 'Sub 1', parent: 'P' },
+        { id: 'S2', title: 'Sub 2', parent: 'P' },
+      ]
+      const boards = [
+        box('s1', 3000, 0, 300, 200, 'S1'),
+        box('s2', 3000, 500, 300, 200, 'S2'),
+        box('n', 0, 2500, 300, 200, 'P'),
+      ]
+      const spot = placeInSection(boards, tree, 'n')
+      expect(spot).not.toBeNull()
+      expect(spot!.x).toBeGreaterThan(2400)
+      expect(spot!.y).toBeLessThan(1200)
+      const sub1Area = { x: 3000 - 64, y: 0 - 48 - 64, width: 300 + 128, height: 200 + 48 + 128 }
+      const sub2Area = { x: 3000 - 64, y: 500 - 48 - 64, width: 300 + 128, height: 200 + 48 + 128 }
+      const placedDrawn = { x: spot!.x, y: spot!.y - 48, width: 300, height: 248 }
+      expect(meets(placedDrawn, sub1Area)).toBe(false)
+      expect(meets(placedDrawn, sub2Area)).toBe(false)
+    })
+
+    it('pulls a newly added outlier frame cleanly into its section in syncFromDisk', () => {
+      const tree = [
+        { id: 'P', title: 'Parent' },
+        { id: 'S1', title: 'Sub 1', parent: 'P' },
+      ]
+      const prevBoards = [box('s1', 3000, 0, 300, 200, 'S1')]
+      const nextBoards = [...prevBoards, box('outlier', 0, 2400, 300, 200, 'P')]
+      const out = syncFromDisk(filed(prevBoards, tree), filed(nextBoards, tree))
+      expect(out).not.toBeNull()
+      const pos = out && at(out, 'outlier')
+      expect(pos).toBeDefined()
+      expect(pos!.x).toBeGreaterThan(2400)
+      expect(pos!.y).toBeLessThan(1000)
+      const sub1Area = { x: 3000 - 64, y: 0 - 48 - 64, width: 300 + 128, height: 200 + 48 + 128 }
+      expect(meets(drawn(out!, 'outlier'), sub1Area)).toBe(false)
+    })
   })
 })
