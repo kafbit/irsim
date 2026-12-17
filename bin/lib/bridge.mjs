@@ -815,12 +815,51 @@ const antigravitySessionFile = (root) => {
     : join(root, '.irsim', 'antigravity-session')
 }
 
+const antigravityWakeFile = (root) => {
+  const pid = antigravityPid()
+  return pid
+    ? join(cacheDir(), 'antigravity-wake', safeSessionKey(pid))
+    : join(root, '.irsim', 'antigravity-wake')
+}
+
+const readAntigravityWake = (root) => {
+  try {
+    const saved = JSON.parse(readFileSync(antigravityWakeFile(root), 'utf8'))
+    return saved && typeof saved === 'object' ? saved : null
+  } catch {
+    return null
+  }
+}
+
+const rememberAntigravityWake = (root, env = process.env) => {
+  const prev = readAntigravityWake(root) ?? {}
+  const next = { ...prev }
+  const bin = agentApiBin(null, env)
+  if (bin) next.bin = bin
+  if (typeof env.ANTIGRAVITY_LS_ADDRESS === 'string' && env.ANTIGRAVITY_LS_ADDRESS.trim()) {
+    next.lsAddress = env.ANTIGRAVITY_LS_ADDRESS.trim()
+  }
+  if (typeof env.ANTIGRAVITY_CSRF_TOKEN === 'string') {
+    next.csrfToken = env.ANTIGRAVITY_CSRF_TOKEN
+  }
+  if (typeof env.ANTIGRAVITY_APP_DATA_DIR === 'string' && env.ANTIGRAVITY_APP_DATA_DIR.trim()) {
+    next.appDataDir = env.ANTIGRAVITY_APP_DATA_DIR.trim()
+  }
+  if (Object.keys(next).length === 0) return
+  try {
+    const file = antigravityWakeFile(root)
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file, JSON.stringify(next))
+  } catch {}
+}
+
 const rememberAntigravitySession = (root, session) => {
   try {
     const file = antigravitySessionFile(root)
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, JSON.stringify({ session: String(session), root }))
   } catch {}
+  rememberAntigravityWake(root)
 }
 
 /**
@@ -843,7 +882,9 @@ const forgetAntigravitySession = () => {
   const pid = antigravityPid()
   if (!pid) return
   try {
-    rmSync(join(cacheDir(), 'antigravity-sessions', safeSessionKey(pid)), { force: true })
+    const key = safeSessionKey(pid)
+    rmSync(join(cacheDir(), 'antigravity-sessions', key), { force: true })
+    rmSync(join(cacheDir(), 'antigravity-wake', key), { force: true })
   } catch {}
 }
 
@@ -857,8 +898,8 @@ const isExecutableFile = (path) => {
   }
 }
 
-const findOnPath = (command) => {
-  const pathEnv = process.env.PATH || ''
+const findOnPath = (command, env = process.env) => {
+  const pathEnv = env.PATH || ''
   const sep = process.platform === 'win32' ? ';' : ':'
   const exts = process.platform === 'win32' ? ['.exe', '.cmd', '.bat', ''] : ['']
   for (const dir of pathEnv.split(sep)) {
@@ -875,31 +916,46 @@ const findOnPath = (command) => {
  * Resolves Antigravity's `agentapi` CLI used to push-wake an idle conversation.
  * IRSIM_AGENTAPI_BIN overrides it (set to "" to disable push-wake).
  */
-const agentApiBin = () => {
-  if (process.env.IRSIM_AGENTAPI_BIN !== undefined) {
-    const override = process.env.IRSIM_AGENTAPI_BIN.trim()
+const agentApiBin = (wake = null, env = process.env) => {
+  if (env.IRSIM_AGENTAPI_BIN !== undefined) {
+    const override = env.IRSIM_AGENTAPI_BIN.trim()
     if (!override) return ''
     if (override.includes('/') || override.includes('\\')) {
       return isExecutableFile(override) ? override : ''
     }
-    return findOnPath(override)
+    return findOnPath(override, env)
   }
-  const appData = process.env.ANTIGRAVITY_APP_DATA_DIR
+  const name = process.platform === 'win32' ? 'agentapi.exe' : 'agentapi'
+  const appData = env.ANTIGRAVITY_APP_DATA_DIR || wake?.appDataDir
   if (appData) {
-    const name = process.platform === 'win32' ? 'agentapi.exe' : 'agentapi'
     const candidate = join(appData, 'bin', name)
     if (isExecutableFile(candidate)) return candidate
   }
-  return findOnPath('agentapi')
+  if (wake?.bin && isExecutableFile(wake.bin)) return wake.bin
+  if (env.PLUGIN_DATA) {
+    const candidate = join(dirname(dirname(env.PLUGIN_DATA)), 'bin', name)
+    if (isExecutableFile(candidate)) return candidate
+  }
+  return findOnPath('agentapi', env)
 }
 
-const wakeAntigravity = (bin, session, text) =>
+const wakeAntigravity = (bin, session, text, wake = null) =>
   new Promise((done) => {
     try {
+      const env = { ...process.env }
+      if (!env.ANTIGRAVITY_LS_ADDRESS && wake?.lsAddress) {
+        env.ANTIGRAVITY_LS_ADDRESS = wake.lsAddress
+      }
+      if (env.ANTIGRAVITY_CSRF_TOKEN === undefined && wake?.csrfToken !== undefined) {
+        env.ANTIGRAVITY_CSRF_TOKEN = wake.csrfToken
+      }
+      if (!env.ANTIGRAVITY_APP_DATA_DIR && wake?.appDataDir) {
+        env.ANTIGRAVITY_APP_DATA_DIR = wake.appDataDir
+      }
       execFile(
         bin,
         ['send-message', '--title', 'irsim canvas', session, text],
-        { timeout: WAKE_TIMEOUT_MS, maxBuffer: 1024 * 1024 },
+        { timeout: WAKE_TIMEOUT_MS, maxBuffer: 1024 * 1024, env },
         (error) => done(!error),
       )
     } catch {
@@ -1085,14 +1141,15 @@ const mcpServer = async (agent = 'codex') => {
   }
   const pollComments = () => {
     if (leaving || pollInFlight) return
-    const bin = agentApiBin()
-    if (!bin) return
     pollInFlight = (async () => {
       try {
         const found = readAntigravitySession(rootOf(process.cwd()))
         const session = process.env.IRSIM_SESSION || found.session
         const root = found.root
         if (!session || !root || isPaused(root, session)) return
+        const wake = readAntigravityWake(root)
+        const bin = agentApiBin(wake)
+        if (!bin) return
         const forced = forcedPort()
         const port = forced ?? readRecorded(root)
         if (!(await isPortAlive(root, port, forced))) return
@@ -1110,7 +1167,7 @@ const mcpServer = async (agent = 'codex') => {
           await release(port, session, claimed).catch(() => undefined)
           return
         }
-        const delivered = await wakeAntigravity(bin, session, claimed.text)
+        const delivered = await wakeAntigravity(bin, session, claimed.text, wake)
         if (!delivered) {
           await release(port, session, claimed).catch(() => undefined)
         }
