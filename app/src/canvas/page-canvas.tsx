@@ -66,6 +66,8 @@ import { pendingOf } from './approvals/pending'
 import { TopBar } from './top-bar'
 import { FocusBar } from './focus-bar'
 import { Toast, useNotice } from './toast'
+import { resolveToast, visibleQueuedThumbs } from './server-status'
+import { useServerStatus } from './use-server-status'
 import { type Tool, Toolbar } from './toolbar'
 import type { Device } from '../lib/device-frame'
 import type { PageManifest, PageSummary } from './types'
@@ -277,6 +279,11 @@ export function PageCanvas({
     onCanvasChange?.()
   }, [reloadAllBoards, refreshFlags, refetchApprovals, onCanvasChange])
   const thumbs = useThumbs()
+  const server = useServerStatus()
+  const onEventsOpen = useCallback(() => {
+    server.onOpen()
+    thumbs.onOpen()
+  }, [server.onOpen, thumbs.onOpen])
   const copyThumbError = useCallback(
     (name: string, reason: string) => {
       const prompt = thumbPrompt({
@@ -299,7 +306,8 @@ export function PageCanvas({
     onComments: comments.refetch,
     onApprovals: refetchApprovals,
     onThumb: thumbs.onThumb,
-    onOpen: thumbs.onOpen,
+    onOpen: onEventsOpen,
+    onError: server.onError,
     ...(onCanvasChange ? { onCanvas: onCanvasChange } : {}),
   })
   useCommentMode(commenting, camera, setPick)
@@ -1231,10 +1239,14 @@ export function PageCanvas({
             onExit={() => stopPlay(playingOnCanvas)}
           />
         ) : null}
-        <Toast
-          message={edit.error ?? notice?.message ?? null}
-          tone={edit.error ? 'error' : (notice?.tone ?? 'error')}
-        />
+        {(() => {
+          const toast = resolveToast({
+            serverDown: server.serverDown,
+            editError: edit.error,
+            notice,
+          })
+          return <Toast message={toast?.message ?? null} tone={toast?.tone ?? 'error'} />
+        })()}
         <ViewControls
           camera={camera}
           layout={placedLayout}
@@ -1245,7 +1257,8 @@ export function PageCanvas({
           onFitSelection={commands['fit-selection'] ?? (() => {})}
           minimap={minimap}
           onToggleMinimap={toggleMinimap}
-          queued={thumbs.queued}
+          queued={visibleQueuedThumbs(thumbs.queued, server.serverDown)}
+          offline={server.serverDown}
           layoutMode={layoutMode}
         />
       </div>
