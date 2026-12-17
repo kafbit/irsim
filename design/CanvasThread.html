@@ -17,10 +17,21 @@ body{margin:0}
 </helmet>
 <div dir="ltr" lang="en" class="cv-root {{themeClass}}" style="display: flex; width: 100%; min-height: 100vh; background: var(--shell); font-family: system-ui, sans-serif; color: var(--foreground); font-size: 14px;">
 <aside aria-label="Comments" style="display: flex; flex-direction: column; flex-shrink: 0; width: 320px; height: 100vh; box-sizing: border-box; border-left: 1px solid var(--border); background: var(--card);">
+<sc-if value="{{showTabs}}" hint-placeholder-val="{{false}}">
+<div style="display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--border);">
+<div role="tablist" aria-label="Right panel" style="display: flex; flex: 1; min-width: 0; align-items: center; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 10px;">
+<button type="button" role="tab" aria-selected="false" style="display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: transparent; color: var(--muted-foreground); font: inherit; font-size: 12px; font-weight: 500; cursor: pointer;">Inspector</button>
+<button type="button" role="tab" aria-selected="true" style="display: inline-flex; flex: 1; align-items: center; justify-content: center; gap: 6px; height: 26px; padding: 0 8px; border: 0; border-radius: 6px; background: var(--secondary); color: var(--foreground); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;">Comments<span style="font-weight: 400; color: var(--muted-foreground); font-variant-numeric: tabular-nums;">{{count}}</span></button>
+</div>
+<button type="button" aria-label="Hide inspector" title="Hide inspector" style="display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; flex-shrink: 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted-foreground); cursor: pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"></path></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{showStandaloneHeader}}" hint-placeholder-val="{{true}}">
 <header style="display: flex; align-items: center; justify-content: space-between; padding: 16px; border-bottom: 1px solid var(--border);">
 <h2 style="margin: 0; font-size: 16px; font-weight: 600;">Comments ({{count}})</h2>
 <button type="button" aria-label="Close" style="display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; color: var(--muted-foreground); cursor: pointer;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
 </header>
+</sc-if>
 <div style="display: flex; flex: 1; flex-direction: column; gap: 16px; justify-content: {{bodyJustify}}; min-height: 0; overflow-y: auto; padding: 16px;">
 <sc-if value="{{isEmpty}}" hint-placeholder-val="{{false}}">
 <p style="margin: 0; font-size: 14px; color: var(--muted-foreground);">Press C, then click an element in a board to comment on it.</p>
@@ -99,7 +110,7 @@ body{margin:0}
 </aside>
 </div>
 </board>
-<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"state":{"editor":"enum","default":"open","options":["open","resolved","empty"]},"viewing":{"editor":"enum","default":"no","options":["no","yes"]},"sessions":{"editor":"enum","default":"one","options":["none","one","several"]},"resolve":{"editor":"enum","default":"closed","options":["closed","open"]},"drafts":{"editor":"enum","default":"shown","options":["shown","hidden"]},"reply":{"editor":"enum","default":"empty","options":["empty","images"]},"attach":{"editor":"enum","default":"button","options":["paste","button"]},"$preview":{"width":320,"height":820}}'>
+<script type="text/x-board" data-props='{"theme":{"editor":"enum","default":"light","options":["light","dark"]},"state":{"editor":"enum","default":"open","options":["open","resolved","empty"]},"viewing":{"editor":"enum","default":"no","options":["no","yes"]},"sessions":{"editor":"enum","default":"one","options":["none","one","several"]},"resolve":{"editor":"enum","default":"closed","options":["closed","open"]},"drafts":{"editor":"enum","default":"shown","options":["shown","hidden"]},"reply":{"editor":"enum","default":"empty","options":["empty","images"]},"attach":{"editor":"enum","default":"button","options":["paste","button"]},"tabs":{"editor":"enum","default":"no","options":["no","yes"]},"$preview":{"width":320,"height":820}}'>
 class Component extends BoardLogic {
   renderVals() {
     const state = this.props.state
@@ -107,7 +118,10 @@ class Component extends BoardLogic {
     const isEmpty = state === 'empty'
     const resolvedOpen = state === 'resolved'
     const noSession = this.props.sessions === 'none'
+    const showTabs = this.props.tabs === 'yes'
     return {
+      showTabs,
+      showStandaloneHeader: !showTabs,
       themeClass: this.props.theme === 'dark' ? 'dark' : '',
       theme: this.props.theme === 'dark' ? 'dark' : 'light',
       several: this.props.sessions === 'several',
