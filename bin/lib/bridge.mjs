@@ -479,7 +479,7 @@ const resolveTarget = async (port, wanted) => {
   throw new Error(`no page or board named "${name}", pages: ${ids}`)
 }
 
-const TOOL_ACTIONS = ['open', 'stop', 'page', 'comments', 'reply', 'resolve', 'check', 'lint', 'doctor']
+const TOOL_ACTIONS = ['open', 'stop', 'page', 'comments', 'reply', 'resolve', 'approve', 'check', 'lint', 'doctor']
 
 /** The actions that read or change the calling session. */
 const SESSION_ACTIONS = ['open', 'stop', 'reply', 'resolve']
@@ -568,6 +568,20 @@ const runTool = async ({ action, ...args }) => {
         body: { status: 'resolved' },
       })
       return `Resolved ${args.id}.`
+    case 'approve': {
+      if (!args.board && !args.page) throw new Error('approve needs --board or --page')
+      const approved = await request(port, '/api/approvals', {
+        method: 'POST',
+        body: {
+          deliver: false,
+          ...(args.page ? { page: args.page } : {}),
+          ...(args.board ? { board: args.board } : {}),
+          ...(args.session ? { sessionId: args.session } : {}),
+        },
+      })
+      if (!Array.isArray(approved) || approved.length === 0) return 'No boards to approve.'
+      return `Approved ${approved.map((one) => one.board).join(', ')}.`
+    }
     case 'check': {
       if (!args.board && !args.page) throw new Error('check needs --board or --page')
       const path = args.board
@@ -1044,7 +1058,7 @@ const mcpTool = (agent) => {
   return {
     name: 'design_canvas',
     description:
-      `Reads and answers design canvas comments, checks boards, lints the design folder, and checks the project. Actions: ${actions.join(', ')}. check renders a board (or every board of a page) in headless Chromium and returns errors, warnings and a screenshot path to look at, after the format and layout problems of the design folder. lint lists the format and layout problems of the board files and design/canvas.json. doctor checks the project rules, git setup and config. Reply in at most three short sentences. Put long detail in the board or a file and link to it, not in the reply.`,
+      `Reads and answers design canvas comments, approves boards, checks boards, lints the design folder, and checks the project. Actions: ${actions.join(', ')}. approve marks a board (or every board of a page) as approved on the canvas when confirmed in chat. check renders a board (or every board of a page) in headless Chromium and returns errors, warnings and a screenshot path to look at, after the format and layout problems of the design folder. lint lists the format and layout problems of the board files and design/canvas.json. doctor checks the project rules, git setup and config. Reply in at most three short sentences. Put long detail in the board or a file and link to it, not in the reply.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -1052,8 +1066,8 @@ const mcpTool = (agent) => {
           type: 'string',
           enum: actions,
         },
-        page: { type: 'string', description: 'Page id, for open, page, comments and check.' },
-        board: { type: 'string', description: 'Board name, for open and check.' },
+        page: { type: 'string', description: 'Page id, for open, page, comments, approve and check.' },
+        board: { type: 'string', description: 'Board name, for open, approve and check.' },
         target: { type: 'string', description: 'Page id or board name to resolve, for open.' },
         open: { type: 'boolean', description: 'Open the canvas in a browser, for open.' },
         status: {
@@ -1407,7 +1421,7 @@ export const runBridge = async (args) => {
           '  claim --session <id> [--json]                          claim queued comments',
           '  release --session <id> --claim <json>                  put a claim that was not delivered back',
           '  leave --session <id>                                   unregister a session',
-          '  tool --action <name> [--page] [--board] [--id] [--body] run a design_canvas action (open, stop, page, comments, reply, resolve, check, lint, doctor)',
+          '  tool --action <name> [--page] [--board] [--id] [--body] run a design_canvas action (open, stop, page, comments, reply, resolve, approve, check, lint, doctor)',
           '  hook codex <Event>                                     serve one Codex hook (stdin JSON)',
           '  hook antigravity <Event>                               serve one Antigravity hook (stdin JSON)',
           '  mcp [--agent <id>]                                     serve design_canvas over MCP (stdio)',
