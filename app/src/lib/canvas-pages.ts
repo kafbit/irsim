@@ -9,6 +9,10 @@ import { readBoardMeta } from './lint-design.mjs'
 
 export type CanvasBoard = {
   name: string
+  /** Source board file name when this frame renders another board with custom props. */
+  board?: string
+  /** Prop overrides passed to the board component when rendering this frame. */
+  props?: Record<string, unknown>
   title: string
   x: number
   y: number
@@ -75,7 +79,8 @@ const normalizePage = async (dir: string, raw: unknown): Promise<CanvasPage | nu
   const resolved: { board: Record<string, unknown>; name: string; meta: Awaited<ReturnType<typeof metaOf>> }[] = []
   for (const entry of rawBoards) {
     if (!isObject(entry) || typeof entry.name !== 'string') continue
-    const file = boardFileName(dir, entry.name)
+    const sourceName = typeof entry.board === 'string' && entry.board !== '' ? entry.board : entry.name
+    const file = boardFileName(dir, sourceName)
     if (file === null) continue
     const complete =
       typeof entry.title === 'string' &&

@@ -227,7 +227,11 @@ export const needsRegistration = (designDir) => {
   const file = join(designDir, 'canvas.json')
   if (!existsSync(file)) return true
   const previous = readPrevious(file)
-  const assigned = new Set((previous.pages ?? []).flatMap((page) => page.boards.map((b) => b.name)))
+  const assigned = new Set(
+    (previous.pages ?? []).flatMap((page) =>
+      page.boards.flatMap((b) => (typeof b.board === 'string' && b.board !== '' ? [b.name, b.board] : [b.name])),
+    ),
+  )
   return boardsOnDisk(designDir).some((name) => !assigned.has(name))
 }
 
@@ -243,7 +247,11 @@ export const buildCanvas = (designDir) => {
     (previous.pages ?? []).flatMap((page) => page.boards.map((board) => [board.name, board])),
   )
   const known = new Set(boardsOnDisk(designDir))
-  const assigned = new Set((previous.pages ?? []).flatMap((page) => page.boards.map((b) => b.name)))
+  const assigned = new Set(
+    (previous.pages ?? []).flatMap((page) =>
+      page.boards.flatMap((b) => (typeof b.board === 'string' && b.board !== '' ? [b.name, b.board] : [b.name])),
+    ),
+  )
   const loose = [...known].filter((name) => !assigned.has(name)).sort()
   const layout = (previous.pages ?? []).map((page) => ({
     id: page.id,
@@ -259,9 +267,22 @@ export const buildCanvas = (designDir) => {
   }
 
   const pages = layout.map((page) => {
+    const sourceOf = (name) => {
+      const kept = earlier.get(name)
+      return typeof kept?.board === 'string' && kept.board !== '' ? kept.board : name
+    }
     const sized = page.boards
-      .filter((name) => known.has(name))
-      .map((name) => ({ name, ...readBoard(readFileSync(join(designDir, boardFileName(designDir, name) ?? `${name}.html`), 'utf8')) }))
+      .filter((name) => known.has(sourceOf(name)))
+      .map((name) => {
+        const source = sourceOf(name)
+        const meta = readBoard(readFileSync(join(designDir, boardFileName(designDir, source) ?? `${source}.html`), 'utf8'))
+        const kept = earlier.get(name)
+        const title =
+          typeof kept?.board === 'string' && kept.board !== '' && typeof kept?.title === 'string' && kept.title.trim() !== ''
+            ? kept.title
+            : meta.title
+        return { name, ...meta, title }
+      })
     const sections = page.sections ?? []
     const sectionIds = new Set(sections.map((entry) => entry.id))
     const boards = []
@@ -351,6 +372,10 @@ export const buildCanvas = (designDir) => {
       const spot = spots.get(board.name)
       boards.push({
         name: board.name,
+        ...(typeof kept?.board === 'string' && kept.board !== '' ? { board: kept.board } : {}),
+        ...(kept?.props && typeof kept.props === 'object' && !Array.isArray(kept.props)
+          ? { props: kept.props }
+          : {}),
         title: board.title,
         x: spot ? spot.x : kept.x,
         y: spot ? spot.y : kept.y,

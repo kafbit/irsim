@@ -39,7 +39,12 @@ import { patchPage } from './page-menu'
 import { PagePopovers, type PagePopover } from './page-popover'
 import { sendAsk, sendPageRequest } from './page-requests'
 import { PlayView } from './play-view'
-import { NO_SELECTION, reduceSelection, type Selection } from './selection'
+import { reduceSelection, type Selection } from './selection'
+import {
+  clearStaleBoardParam,
+  initialBoardSelection,
+  missingBoardNotice,
+} from './board-focus'
 import {
   assignEdits,
   colorEdits,
@@ -132,10 +137,12 @@ export function PageCanvas({
   const onPage = useMemo(() => new Set(boards.map((board) => board.name)), [boards])
   const [selection, dispatch] = useReducer(
     reduceSelection,
-    play === 'canvas' && focus ? { names: [focus], interacting: true } : NO_SELECTION,
+    initialBoardSelection(focus, play, onPage),
     (initial: Selection) => initial,
   )
-  const [fullPlay, setFullPlay] = useState<string | null>(play === 'full' ? focus : null)
+  const [fullPlay, setFullPlay] = useState<string | null>(
+    play === 'full' && focus && onPage.has(focus) ? focus : null,
+  )
   const [playStart, setPlayStart] = useState<{ view: CommentView; commentId: string } | null>(null)
   const [notice, setNotice] = useNotice()
   const router = useRouter()
@@ -584,6 +591,25 @@ export function PageCanvas({
     url.searchParams.delete('play')
     window.history.replaceState(null, '', url)
   }, [playing])
+  const prevFocusRef = useRef<string | null | undefined>(undefined)
+  useEffect(() => {
+    const isInitial = prevFocusRef.current === undefined
+    if (!isInitial && prevFocusRef.current === focus) return
+    prevFocusRef.current = focus
+    if (!focus) return
+    if (!onPage.has(focus)) {
+      setNotice(missingBoardNotice(focus))
+      return
+    }
+    if (!isInitial) focusBoard(focus)
+  }, [focus, onPage, focusBoard, setNotice])
+  const prevOnlyRef = useRef(only)
+  useEffect(() => {
+    if (prevOnlyRef.current === only) return
+    prevOnlyRef.current = only
+    const next = clearStaleBoardParam(window.location.href, only)
+    if (next) window.history.replaceState(null, '', next)
+  }, [only])
   // A link in a played board moves Play to its target: in place on this page, else on its page.
   usePlayLinks((from, target) => {
     const full = fullPlay === from
